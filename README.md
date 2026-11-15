@@ -18,14 +18,14 @@ A test loads a module's packages, picks the units to judge, states conditions an
 ![Load, choose, narrow, state the conditions, check](chain.svg)
 
 ```go
-func Test_eseb1te5_RtmCoreIsPure(t *testing.T) {
+func Test_fg1ny721_CorePackagesArePure(t *testing.T) {
 	t.Parallel()
 	// Arrange: rtm's core packages
 	code := ssca.Load(t, "../rtm/...")
 	core := []string{"10kpm/rtm/trace", "10kpm/rtm/view"}
 
 	// Act
-	rule := code.Packages().That().HaveImportPath(core...).Must().NotImport("os", "net/...").NotCall("time.Now")
+	rule := code.Packages().That().HaveEachImportPath(core...).Must().NotImport("os", "net/...").NotCall("time.Now")
 
 	// Assert
 	rule.Check(t)
@@ -34,8 +34,10 @@ func Test_eseb1te5_RtmCoreIsPure(t *testing.T) {
 
 `Check(t)` reports one `t.Errorf` per violation, naming its `file:line:col`. A rule whose
 selection matches nothing fails unless it says `AllowEmpty()`: a rule that matches nothing
-proves nothing. The test above is a shortened form of one in [`code/checks`](../checks/), where
-the repository applies ssca's rules to its parts.
+proves nothing; `HaveEachImportPath` also fails for each pattern that matches no package. The
+test above is a much shortened form of one in [`code/checks`](../checks/), where the repository
+applies ssca's rules to every module: there the core packages are read from the decisions in
+`rtm/`, and what they may import is an allowlist (decision `wprzh17j`).
 
 What it offers today:
 
