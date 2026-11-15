@@ -28,7 +28,7 @@ type (
 	Loose   int
 )
 
-// Shapes are a group with a doc of its own, which documents none of its members.
+// Shapes are a group with a doc of its own, which starts with neither member's name.
 type (
 	// Circle is documented.
 	Circle int

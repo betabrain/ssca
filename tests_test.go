@@ -151,3 +151,46 @@ func Test_xy4pfscg_HaveAAAMarkersJudgesEachCaseLiteral(t *testing.T) {
 		})
 	}
 }
+
+func Test_dfk611fv_TestsJudgesLowerCaseByTheFirstRune(t *testing.T) {
+	t.Parallel()
+	// Arrange: é is a lower-case letter outside ASCII, so go test does not run Testé; É is upper
+	// case, so it runs TestÉtat. Neither carries a marker.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod":    "module runes\n\ngo 1.27\n",
+		"a_test.go": "package runes\n\nimport \"testing\"\n\nfunc Testé(t *testing.T) {}\n\nfunc TestÉtat(t *testing.T) {}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Tests().Must().HaveAAAMarkers().Check(rec)
+
+	// Assert
+	if len(rec.fatals) != 0 || len(rec.errors) != 3 {
+		t.Fatalf("fatal failures %q and errors %q, want three errors and no fatal one", rec.fatals, rec.errors)
+	}
+	for _, e := range rec.errors {
+		if !strings.Contains(e, "/a_test.go:7:6: test TestÉtat: no // ") {
+			t.Errorf("error %q, want one about TestÉtat alone", e)
+		}
+	}
+}
+
+func Test_rz1fpv4e_HaveAAAMarkersJudgesCasesRunThroughHelpers(t *testing.T) {
+	t.Parallel()
+	// Arrange: testdata/helpers runs subtests through helpers of its package: run passes its
+	// literal to t.Run, wrapped calls it inside a t.Run literal, through hands it to run, and the
+	// method each passes it to t.Run; direct calls its literal itself, so that is no case.
+	rec := record(t)
+	code := ssca.Load(rec, "./testdata/helpers/...")
+
+	// Act
+	code.Tests().Must().HaveAAAMarkers().Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/helpers/h_test.go:49:16: test Test_bbbbbbbb_HelperCaseMissesAMarker: no // Assert marker in the run literal [HaveAAAMarkers]",
+		"ssca: testdata/helpers/h_test.go:56:2: test Test_cccccccc_MarkerOutsideAHelperCase: // Arrange outside the run literal [HaveAAAMarkers]",
+	})
+}

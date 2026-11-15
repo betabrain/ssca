@@ -241,6 +241,34 @@ func Test_s25nbf3g_EachPackageImportsOnlyItsListedPackages(t *testing.T) {
 	}
 }
 
+func Test_fhw1480x_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		pkg     string
+		allowed []string
+	}{
+		{"10kpm/ssca/internal/model", []string{"go/ast", "go/token", "go/types", "maps", "slices"}},
+		{"10kpm/ssca", []string{
+			"cmp", "errors", "fmt", "go/ast", "go/token", "go/types", "path", "regexp", "slices", "strconv", "strings",
+			"testing", "unicode", "10kpm/ssca/internal/load", "10kpm/ssca/internal/model",
+		}},
+		{"10kpm/ssca/internal/load", []string{"std", "10kpm/ssca/internal/model"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.pkg, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			code := ssca.Load(t, "./...")
+
+			// Act
+			rule := code.Packages().That().HaveImportPath(tc.pkg).Must().OnlyImport(tc.allowed...)
+
+			// Assert
+			rule.Check(t)
+		})
+	}
+}
+
 func Test_cpzc07bh_OwnTestFilesImportOnlyTheStandardLibraryAndThePublicPackage(t *testing.T) {
 	t.Parallel()
 	// Arrange: internal/load's in-package tests import the standard library alone, as every other
