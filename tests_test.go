@@ -83,31 +83,6 @@ func Test_demdvhpc_HaveAAAMarkersReportsMarkerFaults(t *testing.T) {
 	}
 }
 
-func Test_tga0yjhk_HaveAAAMarkersWantsActAndAssertInCaseLiteral(t *testing.T) {
-	t.Parallel()
-	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/table/bad/...", []string{
-			"ssca: testdata/conditions/table/bad/table_test.go:9:3: test Test_aaaaaaaa_ActOutside: // Act outside the t.Run literal [HaveAAAMarkers]",
-			"ssca: testdata/conditions/table/bad/table_test.go:28:2: test Fuzz_bbbbbbbb_AssertOutside: // Assert outside the f.Fuzz literal [HaveAAAMarkers]",
-		}},
-		{"good", "./testdata/conditions/table/good/...", nil},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			// Arrange
-			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
-
-			// Act
-			code.Tests().Must().HaveAAAMarkers().Check(rec)
-
-			// Assert
-			wantErrors(t, rec, tc.want)
-		})
-	}
-}
-
 func Test_yvmam7f1_HaveAAAMarkersWantsEveryMarkerInACaseLiteral(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{

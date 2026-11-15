@@ -32,9 +32,12 @@ func (r TestRule) HaveIDInName() TestRule {
 	return TestRule{r.c.with("HaveIDInName()", "HaveIDInName", idFindings)}
 }
 
-// HaveAAAMarkers reports each test whose body does not hold // Arrange, // Act and // Assert, each
-// once and in this order, or that passes a function literal to t.Run or f.Fuzz while its // Act or
-// // Assert lies outside that literal.
+// HaveAAAMarkers reports each test whose markers // Arrange, // Act and // Assert break GO-32. A test
+// without a function literal passed to t.Run or f.Fuzz holds each marker once, in this order, in
+// its body. A test with such literals holds every marker inside them, and each outermost literal
+// holds each marker once, in this order: two subtests in sequence carry three markers each, and a
+// literal nested in another belongs to the outer one. A marker outside the literals is reported
+// alone, since it belongs in one of them.
 func (r TestRule) HaveAAAMarkers() TestRule {
 	return TestRule{r.c.with("HaveAAAMarkers()", "HaveAAAMarkers", aaaFindings)}
 }

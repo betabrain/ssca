@@ -78,7 +78,7 @@ func (r PackageRule) HaveNameMatching(expr string) PackageRule {
 // name), an exported method of its interface. Members promoted from embedded types are not names
 // of their own.
 func (r PackageRule) ExportExactly(names ...string) PackageRule {
-	return PackageRule{r.c.invalid(call("ExportExactly", quoted(names)...), "not implemented")}
+	return PackageRule{withExports(r.c, names)}
 }
 
 // Check reports every violation of the rule through t.

@@ -47,8 +47,9 @@ func idFindings(units []testUnit) []finding {
 // phases returns the markers in the order a test holds them.
 func phases() []string { return []string{"Arrange", "Act", "Assert"} }
 
-// aaaFindings judges the markers of each test: each phase once, in order, and Act and Assert inside
-// the case literal of a table test or fuzz target.
+// aaaFindings judges the markers of each test (GO-32): a test without a case literal holds each
+// phase once and in order in its body; a test with case literals holds every marker inside them,
+// each outermost literal each phase once and in order.
 func aaaFindings(units []testUnit) []finding {
 	var found []finding
 	for _, u := range units {
@@ -57,34 +58,82 @@ func aaaFindings(units []testUnit) []finding {
 	return found
 }
 
+// mark is one phase marker of a test: its phase and where it is.
+type mark struct {
+	phase string
+	pos   token.Pos
+}
+
+// caseLiteral is a function literal a test passes to t.Run or f.Fuzz, with the call's name.
+type caseLiteral struct {
+	lit *ast.FuncLit
+	via string
+}
+
+// holds reports whether pos lies inside the literal's body.
+func (c caseLiteral) holds(pos token.Pos) bool {
+	return pos > c.lit.Body.Lbrace && pos < c.lit.Body.Rbrace
+}
+
 func aaaOf(u testUnit) []finding {
+	marks := marksOf(u)
+	cases := caseLiterals(u)
+	if len(cases) == 0 {
+		return judgePhases(u, marks, u.decl.Name.Pos(), "")
+	}
+	var outside []finding
+	for _, m := range marks {
+		if !slices.ContainsFunc(cases, func(c caseLiteral) bool { return c.holds(m.pos) }) {
+			outside = append(outside, finding{m.pos, u.label() + ": // " + m.phase + " outside the " + cases[0].via + " literal"})
+		}
+	}
+	if len(outside) > 0 {
+		return outside
+	}
+	var found []finding
+	for _, c := range cases {
+		inside := slices.DeleteFunc(slices.Clone(marks), func(m mark) bool { return !c.holds(m.pos) })
+		found = append(found, judgePhases(u, inside, c.lit.Pos(), " in the "+c.via+" literal")...)
+	}
+	return found
+}
+
+// marksOf returns the markers in a test's body, in source order.
+func marksOf(u testUnit) []mark {
 	body := u.decl.Body
-	at := map[string][]token.Pos{}
+	var marks []mark
 	for _, group := range u.file.Syntax().Comments {
 		for _, comment := range group.List {
 			if comment.Pos() < body.Lbrace || comment.Pos() > body.Rbrace {
 				continue
 			}
 			if m := marker.FindStringSubmatch(comment.Text); m != nil {
-				at[m[1]] = append(at[m[1]], comment.Pos())
+				marks = append(marks, mark{phase: m[1], pos: comment.Pos()})
 			}
 		}
 	}
+	return marks
+}
+
+// judgePhases judges the markers of one body: each phase once, then in order. A missing phase is
+// reported at missingAt, its message ending in where.
+func judgePhases(u testUnit, marks []mark, missingAt token.Pos, where string) []finding {
+	at := map[string][]token.Pos{}
+	for _, m := range marks {
+		at[m.phase] = append(at[m.phase], m.pos)
+	}
 	var found []finding
-	once := true
 	order := phases()
 	for _, phase := range order {
 		switch len(at[phase]) {
 		case 0:
-			found = append(found, finding{u.decl.Name.Pos(), u.label() + ": no // " + phase + " marker"})
-			once = false
+			found = append(found, finding{missingAt, u.label() + ": no // " + phase + " marker" + where})
 		case 1:
 		default:
 			found = append(found, finding{at[phase][1], u.label() + ": // " + phase + " more than once"})
-			once = false
 		}
 	}
-	if !once {
+	if len(found) > 0 {
 		return found
 	}
 	for i := range len(order) - 1 {
@@ -93,25 +142,14 @@ func aaaOf(u testUnit) []finding {
 			found = append(found, finding{at[earlier][0], u.label() + ": // " + earlier + " after // " + later})
 		}
 	}
-	if lit, via := caseLiteral(u); lit != nil {
-		for _, phase := range []string{"Act", "Assert"} {
-			if pos := at[phase][0]; pos < lit.Body.Lbrace || pos > lit.Body.Rbrace {
-				found = append(found, finding{pos, u.label() + ": // " + phase + " outside the " + via + " literal"})
-			}
-		}
-	}
 	return found
 }
 
-// caseLiteral finds the first function literal the test passes to t.Run (*testing.T) or f.Fuzz
-// (*testing.F), and names the call.
-func caseLiteral(u testUnit) (*ast.FuncLit, string) {
-	var lit *ast.FuncLit
-	var via string
+// caseLiterals finds the outermost function literals the test passes to t.Run (on a *testing.T) or
+// f.Fuzz (on a *testing.F), in source order; a literal inside one of them belongs to it.
+func caseLiterals(u testUnit) []caseLiteral {
+	var cases []caseLiteral
 	ast.Inspect(u.decl.Body, func(node ast.Node) bool {
-		if lit != nil {
-			return false
-		}
 		callExpr, ok := node.(*ast.CallExpr)
 		if !ok || len(callExpr.Args) == 0 {
 			return true
@@ -127,13 +165,15 @@ func caseLiteral(u testUnit) (*ast.FuncLit, string) {
 		recv := u.file.Info().TypeOf(sel.X)
 		switch {
 		case sel.Sel.Name == "Run" && recv != nil && isTestingPointer(recv, "T"):
-			lit, via = arg, "t.Run"
+			cases = append(cases, caseLiteral{lit: arg, via: "t.Run"})
 		case sel.Sel.Name == "Fuzz" && recv != nil && isTestingPointer(recv, "F"):
-			lit, via = arg, "f.Fuzz"
+			cases = append(cases, caseLiteral{lit: arg, via: "f.Fuzz"})
+		default:
+			return true
 		}
-		return lit == nil
+		return false
 	})
-	return lit, via
+	return cases
 }
 
 // uniqueFindings reports every test whose ID an earlier test carries, earlier by position.
