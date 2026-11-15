@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"strings"
 
 	"10kpm/ssca/internal/model"
@@ -24,7 +25,7 @@ func withExports(c chain[model.Package], names []string) chain[model.Package] {
 	listed := map[string]bool{}
 	for _, name := range names {
 		if !validExport(name) {
-			return c.invalid(text, fmt.Sprintf("invalid name %q: want an exported identifier, or two joined by a dot", name))
+			return c.invalid(text, fmt.Sprintf("invalid name %q: want an exported identifier, or an identifier and an exported one joined by a dot", name))
 		}
 		if listed[name] {
 			return c.invalid(text, fmt.Sprintf("%q listed twice", name))
@@ -52,24 +53,29 @@ func withExports(c chain[model.Package], names []string) chain[model.Package] {
 	})
 }
 
-// validExport reports whether name is an exported identifier, or two joined by a dot.
+// validExport reports whether name is an exported identifier, or an identifier and an exported one
+// joined by a dot: the type may be unexported when the exported names reach it.
 func validExport(name string) bool {
 	parts := strings.Split(name, ".")
 	if len(parts) > 2 {
 		return false
 	}
 	for _, part := range parts {
-		if !token.IsIdentifier(part) || !token.IsExported(part) {
+		if !token.IsIdentifier(part) {
 			return false
 		}
 	}
-	return true
+	return token.IsExported(parts[len(parts)-1])
 }
 
-// exportsOf returns the names the non-test files of a package export, in declaration order.
+// exportsOf returns the names the non-test files of a package export, in declaration order: its
+// exported top-level names, and the members of its exported types and of the unexported types
+// those reach.
 func exportsOf(pkg model.Package) []export {
+	files := nonTestFiles(pkg)
+	reached := reachedTypes(files)
 	var out []export
-	for _, file := range nonTestFiles(pkg) {
+	for _, file := range files {
 		for _, decl := range file.Syntax().Decls {
 			switch d := decl.(type) {
 			case *ast.FuncDecl:
@@ -77,12 +83,12 @@ func exportsOf(pkg model.Package) []export {
 				switch {
 				case base == "":
 					out = exported(out, d.Name.Name, d.Name.Pos())
-				case token.IsExported(base):
+				case token.IsExported(base) || reached[base]:
 					out = exported(out, base+"."+d.Name.Name, d.Name.Pos())
 				}
 			case *ast.GenDecl:
 				for _, spec := range d.Specs {
-					out = append(out, specExports(spec)...)
+					out = append(out, specExports(file.Info(), spec, reached)...)
 				}
 			}
 		}
@@ -90,9 +96,10 @@ func exportsOf(pkg model.Package) []export {
 	return out
 }
 
-// specExports returns the exported names of a const, var or type spec, an exported type's
-// declared fields and interface methods included.
-func specExports(spec ast.Spec) []export {
+// specExports returns the exported names of a const, var or type spec: an exported type's name,
+// and the members of an exported or a reached type: its declared fields and interface methods,
+// and the members promoted into it from unexported embedded types.
+func specExports(info *types.Info, spec ast.Spec, reached map[string]bool) []export {
 	var out []export
 	switch s := spec.(type) {
 	case *ast.ValueSpec:
@@ -100,12 +107,15 @@ func specExports(spec ast.Spec) []export {
 			out = exported(out, name.Name, name.Pos())
 		}
 	case *ast.TypeSpec:
-		if !s.Name.IsExported() {
+		if !s.Name.IsExported() && !reached[s.Name.Name] {
 			return nil
 		}
 		out = exported(out, s.Name.Name, s.Name.Pos())
 		for _, member := range members(s.Type) {
 			out = exported(out, s.Name.Name+"."+member.Name, member.Pos())
+		}
+		for _, member := range promoted(info, s) {
+			out = exported(out, s.Name.Name+"."+member.name, member.pos)
 		}
 	}
 	return out

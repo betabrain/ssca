@@ -86,8 +86,11 @@ func (r PackageRule) HaveNameMatching(expr string) PackageRule {
 // each listed name the package does not export. A name is a top-level const, var, func or type
 // ("Load"), or a member of an exported type qualified by the type ("Code.Packages"): an exported
 // method declared on the type, an exported field of its struct (an embedded one by its type's
-// name), an exported method of its interface. Members promoted from embedded types are not names
-// of their own.
+// name), an exported method of its interface, and an exported field or method it gains from an
+// unexported type it embeds. Members promoted from an exported embedded type are not names of their
+// own: they are pinned where they are declared. The exported members of an unexported type that
+// the exported names reach, through a type or a signature a caller sees, are qualified by that
+// type ("impl.Do").
 func (r PackageRule) ExportExactly(names ...string) PackageRule {
 	return PackageRule{withExports(r.c, names)}
 }
