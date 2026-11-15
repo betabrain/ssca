@@ -49,8 +49,8 @@ func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	want := []string{
-		"aaa", "act", "assert", "calls", "docs", "exports", "init", "members", "names", "notimport", "onlyimport", "skip",
-		"subtests", "table", "testcalls", "vars",
+		"aaa", "act", "assert", "calls", "docs", "early", "exports", "init", "members", "names", "notimport", "onlyimport",
+		"skip", "subtests", "table", "testcalls", "vars",
 	}
 
 	// Act

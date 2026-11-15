@@ -383,8 +383,42 @@ func Test_fx6ze2je_HaveAssertionReportsAssertPhasesThatCannotFail(t *testing.T) 
 			"ssca: testdata/conditions/assert/bad/assert_test.go:28:2: test Test_cccccccc_Nothing: the Assert phase holds no statement that can fail the test [HaveAssertion]",
 			"ssca: testdata/conditions/assert/bad/assert_test.go:37:3: test Test_dddddddd_HollowCase: the Assert phase in the t.Run literal holds no statement that can fail the test [HaveAssertion]",
 			"ssca: testdata/conditions/assert/bad/assert_test.go:42:6: test Test_eeeeeeee_NoMarkers: no Assert phase to judge: its markers are not // Arrange, // Act and // Assert, once each and in order [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:53:2: test Test_ffffffff_DiscardedLiteral: the Assert phase holds no statement that can fail the test [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:62:2: test Test_gggggggg_LiteralCalledByName: the Assert phase holds no statement that can fail the test [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:76:2: test Test_hhhhhhhh_LiteralPassedOn: the Assert phase holds no statement that can fail the test [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:89:2: test Test_jjjjjjjj_HelperInLiteral: the Assert phase holds no statement that can fail the test [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:98:2: test Test_kkkkkkkk_GoStatement: the Assert phase holds no statement that can fail the test [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:108:3: test Test_mmmmmmmm_LiteralInCase: the Assert phase in the t.Run literal holds no statement that can fail the test [HaveAssertion]",
 		}},
 		{"good", "./testdata/conditions/assert/good/...", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			code.Tests().Must().HaveAssertion().Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_phpjs9dt_HaveAssertionReportsReturnsBeforeTheAssert(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/early/bad/...", []string{
+			"ssca: testdata/conditions/early/bad/early_test.go:9:3: test Test_aaaaaaaa_ReturnInArrange: a return before the // Assert marker can end the test before its Assert [HaveAssertion]",
+			"ssca: testdata/conditions/early/bad/early_test.go:24:4: test Test_bbbbbbbb_ReturnInLoopOfArrange: a return before the // Assert marker can end the test before its Assert [HaveAssertion]",
+			"ssca: testdata/conditions/early/bad/early_test.go:40:3: test Test_cccccccc_ReturnInAct: a return before the // Assert marker can end the test before its Assert [HaveAssertion]",
+			"ssca: testdata/conditions/early/bad/early_test.go:51:4: test Test_dddddddd_ReturnBeforeArrangeInCase: a return before the // Assert marker in the t.Run literal can end the test before its Assert [HaveAssertion]",
+			"ssca: testdata/conditions/early/bad/early_test.go:67:4: test Test_eeeeeeee_ReturnOutsideCases: a return in the test's body, outside its case literals, can end the test before their Asserts [HaveAssertion]",
+		}},
+		{"good", "./testdata/conditions/early/good/...", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

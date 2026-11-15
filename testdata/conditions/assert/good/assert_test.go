@@ -57,6 +57,63 @@ func Test_eeeeeeee_ThroughTB(t *testing.T) {
 	}
 }
 
+func Test_ffffffff_CalledLiteral(t *testing.T) {
+	// Arrange
+	x := 1
+	// Act
+	y := x + 1
+	// Assert
+	func() {
+		if y != 2 {
+			t.Errorf("y = %d", y)
+		}
+	}()
+}
+
+func Test_gggggggg_DeferredLiteral(t *testing.T) {
+	// Arrange
+	x := 1
+	// Act
+	y := x + 1
+	// Assert
+	defer func() {
+		if y != 2 {
+			t.Errorf("y = %d", y)
+		}
+	}()
+}
+
+func Test_hhhhhhhh_Subtest(t *testing.T) {
+	t.Run("case", func(t *testing.T) {
+		// Arrange
+		x := 1
+		// Act
+		y := x + 1
+		// Assert
+		t.Run("two", func(t *testing.T) {
+			if y != 2 {
+				t.Errorf("y = %d", y)
+			}
+		})
+	})
+}
+
+func Test_jjjjjjjj_CaseHelper(t *testing.T) {
+	s := suite{t}
+	t.Run("case", func(t *testing.T) {
+		// Arrange
+		x := 1
+		// Act
+		y := x + 1
+		// Assert
+		s.run(func(t *testing.T) {
+			if y != 2 {
+				t.Errorf("y = %d", y)
+			}
+		})
+	})
+}
+
 // wantTwo fails the test unless n is two.
 func wantTwo(t *testing.T, n int) {
 	t.Helper()
@@ -64,3 +121,9 @@ func wantTwo(t *testing.T, n int) {
 		t.Errorf("%d, want 2", n)
 	}
 }
+
+// suite runs cases on the test it holds.
+type suite struct{ t *testing.T }
+
+// run runs f as a case.
+func (s suite) run(f func(*testing.T)) { s.t.Run("sub", f) }
