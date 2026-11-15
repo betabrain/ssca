@@ -69,11 +69,12 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
 
 - **Only the standard library and this module.** A file that imports another module fails the
   load, so ssca cannot yet check gitsqlite or `code/checks`.
-- **Slow loads.** Each `Load` type-checks the standard library again, several seconds per call.
+- **The standard library stays in memory.** It is type-checked once per test process and shared
+  by every `Load` (decision `nehegqjq`): the one package-level var of ssca besides sentinel errors
+  and regexps, by the owner's choice, and the one `HaveNoVarsExcept` never reports.
 - **Only what the host builds.** Files for another operating system, or behind build tags, are
   invisible to every rule.
-- **Open review findings** (backlog entry `n7799w7k`): vendored `golang.org/x` imports can pass
-  `OnlyImport("std")`; `ExportExactly` misses members promoted from unexported embedded types;
-  `NotCall` accepts names that can never match, so a typo passes silently; and some fixtures
-  prove less than their criteria claim. The self-checking loop review (`p2y26eva`) adds that
+- **Open review findings** (backlog entry `n7799w7k`): `ExportExactly` misses members promoted
+  from unexported embedded types; `NotCall` accepts names that can never match, so a typo passes
+  silently; and some fixtures prove less than their criteria claim. The self-checking loop review (`p2y26eva`) adds that
   rules select parts by fixed lists, which shrink silently when a package is added or renamed.

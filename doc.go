@@ -14,7 +14,8 @@
 // nothing.
 //
 // Loading uses only the standard library: go/build picks the files (cgo disabled), go/parser
-// parses them and go/types type-checks them, the standard library from GOROOT's source. Imports
+// parses them and go/types type-checks them, the standard library from GOROOT's source, once per
+// process and shared by every Load. Imports
 // from other modules are not supported: a file, a test file included, that imports one fails the
 // load. ssca judges code shape; a test's ID in its name is linkage, which rtm check decides.
 package ssca

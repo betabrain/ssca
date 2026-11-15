@@ -59,7 +59,8 @@ func (r PackageRule) NotCall(names ...string) PackageRule {
 }
 
 // HaveNoVarsExcept reports each package-level var of a non-test file that is not of one of the
-// kinds; the blank identifier is never reported.
+// kinds; the blank identifier is never reported, nor ssca's own standard-library cache, the var
+// stdlibs of 10kpm/ssca/internal/load: the one exception to ssca's rule against package-level state.
 func (r PackageRule) HaveNoVarsExcept(kinds ...VarKind) PackageRule {
 	return PackageRule{withVars(r.c, kinds, nonTestFiles)}
 }

@@ -53,7 +53,9 @@ func (r FileRule) NotCall(names ...string) FileRule {
 	return FileRule{withNotCall(r.c, names, fileOf)}
 }
 
-// HaveNoVarsExcept reports each package-level var that is not of one of the kinds.
+// HaveNoVarsExcept reports each package-level var that is not of one of the kinds. It never reports
+// ssca's own standard-library cache, the var stdlibs of 10kpm/ssca/internal/load: the one exception
+// to ssca's rule against package-level state.
 func (r FileRule) HaveNoVarsExcept(kinds ...VarKind) FileRule {
 	return FileRule{withVars(r.c, kinds, fileOf)}
 }

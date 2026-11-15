@@ -1,7 +1,8 @@
 // Package load is ssca's edge: it resolves a pattern against the working directory, reads the
 // module's go.mod, picks the files with go/build (cgo disabled), parses them with go/parser and
-// type-checks them with go/types, the standard library from GOROOT's source. It is the only
-// package of ssca that touches the file system, and it runs no program.
+// type-checks them with go/types, the standard library from GOROOT's source, once per process and
+// shared by every Load (stdlib.go). It is the only package of ssca that touches the file system,
+// and it runs no program.
 package load
 
 import (
@@ -19,7 +20,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"10kpm/ssca/internal/model"
 )
@@ -40,27 +40,11 @@ func hostContext() build.Context {
 }
 
 // hostStdlib is the standard library of the host's configuration that every Load shares.
-func hostStdlib() *stdlib { return newStdlib(hostContext(), nil) }
+func hostStdlib() *stdlib { return stdlibs.of(hostContext()) }
 
-// stdlib is the standard library of one build configuration, read from GOROOT through a file
-// system (decision nehegqjq), by directory below GOROOT/src. Not implemented yet: it stays empty,
-// and every Load reads GOROOT anew.
-type stdlib struct {
-	mu   sync.Mutex
-	pkgs map[string]*future
-}
-
-// future is the result of one package's check, published when done is closed.
-type future struct {
-	done chan struct{}
-	pkg  *types.Package
-}
-
-// newStdlib returns an empty standard library of ctxt's configuration, read from goroot.
-func newStdlib(_ build.Context, _ fs.FS) *stdlib { return &stdlib{} }
-
-// loadWith loads pattern as Load does, taking the standard library from std.
-func loadWith(pattern string, _ *stdlib) (model.Module, error) {
+// loadWith loads pattern as Load does, taking the standard library from std. Nothing of the
+// module is kept in std: its packages, files and type information are built anew.
+func loadWith(pattern string, std *stdlib) (model.Module, error) {
 	wd, err := os.Getwd()
 	if err != nil {
 		return model.Module{}, fmt.Errorf("working directory: %w", err)
@@ -74,10 +58,9 @@ func loadWith(pattern string, _ *stdlib) (model.Module, error) {
 	}
 	base = filepath.Clean(base)
 	l := &loader{
-		fset: token.NewFileSet(), wd: wd, ctxt: build.Default, checked: map[string]*types.Package{},
+		fset: token.NewFileSet(), wd: wd, ctxt: hostContext(), std: std, checked: map[string]*types.Package{},
 		busy: map[string]bool{}, standard: map[string]bool{}, dirs: map[string]*dir{},
 	}
-	l.ctxt.CgoEnabled = false
 	if !isDir(base) {
 		return model.Module{}, fmt.Errorf("directory %s does not exist", l.rel(base))
 	}
@@ -91,18 +74,19 @@ func loadWith(pattern string, _ *stdlib) (model.Module, error) {
 	return l.load(pattern, dirs)
 }
 
-// loader holds the state of one Load; nothing survives it.
+// loader holds the state of one Load; nothing survives it but what std keeps.
 type loader struct {
 	fset     *token.FileSet
 	wd       string
 	ctxt     build.Context
+	std      *stdlib
 	root     string // the module's directory
 	path     string // the module's path
 	version  string // the module's go version, "" when go.mod names none
 	dirs     map[string]*dir
 	checked  map[string]*types.Package // the non-test variant of every package checked, by import path
 	busy     map[string]bool           // the import paths being checked, to catch cycles
-	standard map[string]bool
+	standard map[string]bool           // the module's imports that resolved to the standard library
 	errs     []error
 }
 
@@ -387,10 +371,9 @@ func (l *loader) Import(path string) (*types.Package, error) {
 }
 
 // ImportFrom implements types.ImporterFrom: the module's packages from its directories, with
-// their bodies and type information; the standard library from GOROOT's source, without bodies.
-// from is the directory of the importing file; only the standard library may use GOROOT's vendor
-// directory.
-func (l *loader) ImportFrom(path, from string, _ types.ImportMode) (*types.Package, error) {
+// their bodies and type information; the standard library from std, without bodies, and never a
+// package of GOROOT's vendor directory.
+func (l *loader) ImportFrom(path, _ string, _ types.ImportMode) (*types.Package, error) {
 	if path == "unsafe" {
 		l.standard[path] = true
 		return types.Unsafe, nil
@@ -408,10 +391,13 @@ func (l *loader) ImportFrom(path, from string, _ types.ImportMode) (*types.Packa
 	if l.inModule(path) {
 		pkg, err = l.checkModule(path)
 	} else {
-		pkg, err = l.checkStandard(path, from)
+		pkg, err = l.std.forModule(path, l.path)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !l.inModule(path) {
+		l.standard[path] = true
 	}
 	l.checked[path] = pkg
 	return pkg, nil
@@ -427,44 +413,6 @@ func (l *loader) checkModule(path string) (*types.Package, error) {
 	// Every error went to the configuration's Error; Check returns only the first of them.
 	pkg, _ := l.config(l).Check(path, l.fset, d.files, d.info)
 	return pkg, nil
-}
-
-func (l *loader) checkStandard(path, from string) (*types.Package, error) {
-	if l.ctxt.GOROOT == "" {
-		return nil, errors.New("GOROOT is unknown, so the standard library cannot be loaded")
-	}
-	src := filepath.Join(l.ctxt.GOROOT, "src")
-	directory := filepath.Join(src, filepath.FromSlash(path))
-	if !isDir(directory) && strings.HasPrefix(from, src+string(filepath.Separator)) {
-		directory = filepath.Join(src, "vendor", filepath.FromSlash(path))
-	}
-	if !isDir(directory) {
-		return nil, fmt.Errorf("%s is neither in the standard library nor in module %s; ssca loads no other module", path, l.path)
-	}
-	pkg, err := l.ctxt.ImportDir(directory, 0)
-	if err != nil {
-		return nil, fmt.Errorf("standard library package %s: %w", path, err)
-	}
-	before := len(l.errs)
-	// Absolute names: go/types derives the importing directory from them, which the vendor lookup
-	// above relies on.
-	files := l.parseFiles(directory, pkg.GoFiles, 0, filepath.Clean)
-	if len(l.errs) > before {
-		return nil, fmt.Errorf("standard library package %s does not parse", path)
-	}
-	var errs []error
-	config := &types.Config{
-		Importer:         l,
-		IgnoreFuncBodies: true,
-		Sizes:            types.SizesFor("gc", l.ctxt.GOARCH),
-		Error:            func(err error) { errs = append(errs, err) },
-	}
-	checked, _ := config.Check(path, l.fset, files, nil) // the errors are in errs
-	if len(errs) > 0 {
-		return nil, fmt.Errorf("standard library package %s: %w", path, errs[0])
-	}
-	l.standard[path] = true
-	return checked, nil
 }
 
 func isDir(path string) bool {

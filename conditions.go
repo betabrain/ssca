@@ -139,7 +139,8 @@ func withVars[U any](c chain[U], kinds []VarKind, files func(U) []model.File) ch
 	})
 }
 
-// vars finds every package-level var of a file that is not blank and not of an allowed kind.
+// vars finds every package-level var of a file that is not blank, not of an allowed kind and not
+// ssca's own standard-library cache.
 func vars(file model.File, allowed map[VarKind]bool) []finding {
 	var found []finding
 	for _, decl := range file.Syntax().Decls {
@@ -153,7 +154,7 @@ func vars(file model.File, allowed map[VarKind]bool) []finding {
 				continue
 			}
 			for i, name := range value.Names {
-				if name.Name == "_" {
+				if name.Name == "_" || isStdlibCache(file.Info(), name) {
 					continue
 				}
 				kind, known := varKind(file.Info(), gen, value, i)
@@ -164,6 +165,19 @@ func vars(file model.File, allowed map[VarKind]bool) []finding {
 		}
 	}
 	return found
+}
+
+// isStdlibCache reports whether name declares ssca's standard-library cache, the var stdlibs of
+// package 10kpm/ssca/internal/load. It is the one exception to ssca's rule against package-level
+// state, by the owner's choice (decision nehegqjq), and it is named here, by its name and its
+// package's path, so that every rule applied to ssca sees it as allowed and nothing else as allowed
+// with it.
+func isStdlibCache(info *types.Info, name *ast.Ident) bool {
+	if info == nil {
+		return false
+	}
+	obj := info.Defs[name]
+	return obj != nil && obj.Pkg() != nil && obj.Pkg().Path() == "10kpm/ssca/internal/load" && obj.Name() == "stdlibs"
 }
 
 // varKind tells the kind of the i-th var of a spec, if it is one.

@@ -176,18 +176,6 @@ func Test_ve34d8aj_OwnCodeCallsNoForbiddenFunctions(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_xjzekzvs_OwnCodeHasOnlyAllowedVars(t *testing.T) {
-	t.Parallel()
-	// Arrange
-	code := ssca.Load(t, "./...")
-
-	// Act
-	rule := code.Files().Must().HaveNoVarsExcept(ssca.SentinelError, ssca.CompiledRegexp)
-
-	// Assert
-	rule.Check(t)
-}
-
 func Test_kdcv0ype_OwnCodeHasOnlyAllowedVarsAndTheCache(t *testing.T) {
 	t.Parallel()
 	// Arrange: internal/load's stdlibs, the standard-library cache, is the one var the condition
@@ -251,18 +239,6 @@ func Test_s25nbf3g_EachPackageImportsOnlyItsListedPackages(t *testing.T) {
 			rule.Check(t)
 		})
 	}
-}
-
-func Test_wrf0zawe_OwnTestFilesImportOnlyTheStandardLibraryAndTheAPI(t *testing.T) {
-	t.Parallel()
-	// Arrange
-	code := ssca.Load(t, "./...")
-
-	// Act
-	rule := code.Files().That().AreTests().Must().OnlyImport("std", "10kpm/ssca").NotImport("reflect", "unsafe")
-
-	// Assert
-	rule.Check(t)
 }
 
 func Test_cpzc07bh_OwnTestFilesImportOnlyTheStandardLibraryAndThePublicPackage(t *testing.T) {
