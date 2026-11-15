@@ -39,22 +39,40 @@ func (r TestRule) HaveAAAMarkers() TestRule {
 	return TestRule{r.c.with("HaveAAAMarkers()", "HaveAAAMarkers", aaaFindings)}
 }
 
-// NotSkip reports each skip of a test. Declared; not implemented yet.
-func (r TestRule) NotSkip() TestRule { return TestRule{r.c.invalid("NotSkip()", "not implemented")} }
+// NotSkip reports each call of Skip, Skipf or SkipNow, on any value of package testing, that a
+// test makes in its body or in a function or method of its package it calls, directly or through
+// others: a skipped test proves nothing, and a helper's skip skips its caller. A call is reported
+// at its position, naming the test, and once for each test that reaches it.
+func (r TestRule) NotSkip() TestRule {
+	return TestRule{withNotSkip(r.c)}
+}
 
-// AllowingSkip allows the skips of one function. Declared; not implemented yet.
+// AllowingSkip allows the skips of one function for the NotSkip right before it: name is the
+// function's package's import path and its name joined by a dot ("10kpm/x/store.requireGit"), a
+// method's with its receiver's type ("10kpm/x/store.fixture.needGo"), and reason says why it may
+// skip. An empty reason, a malformed name, or an AllowingSkip that does not follow NotSkip or another
+// AllowingSkip is an invalid argument; an allowance whose function no judged test reaches with a
+// skip fails the rule, so that no stale exemption stays.
 func (r TestRule) AllowingSkip(name, reason string) TestRule {
-	return TestRule{r.c.invalid(call("AllowingSkip", quoted([]string{name, reason})...), "not implemented")}
+	return TestRule{withSkipAllowance(r.c, name, reason)}
 }
 
-// HaveOneAct reports each Act phase of other than one operation. Declared; not implemented yet.
+// HaveOneAct reports each test body, a test's own or that of a case literal HaveAAAMarkers judges,
+// whose Act phase, the statements between its // Act and // Assert markers, is not exactly one
+// statement that is an assignment, a var declaration or a call, and each whose one statement calls
+// a function literal: the Act is the one operation the criterion is about (GO-32). A body whose
+// markers HaveAAAMarkers reports has no phases to judge and is reported as such.
 func (r TestRule) HaveOneAct() TestRule {
-	return TestRule{r.c.invalid("HaveOneAct()", "not implemented")}
+	return TestRule{r.c.with("HaveOneAct()", "HaveOneAct", actFindings)}
 }
 
-// HaveAssertion reports each Assert phase that cannot fail. Declared; not implemented yet.
+// HaveAssertion reports each test body, a test's own or that of a case literal HaveAAAMarkers
+// judges, whose Assert phase, the statements after its // Assert marker, holds no statement that can
+// fail the test: one that calls Error, Errorf, Fatal, Fatalf, Fail or FailNow of package testing, or
+// passes a *testing.T, *testing.B, *testing.F or testing.TB to a call, which can then fail it. A body
+// whose markers HaveAAAMarkers reports has no phases to judge and is reported as such.
 func (r TestRule) HaveAssertion() TestRule {
-	return TestRule{r.c.invalid("HaveAssertion()", "not implemented")}
+	return TestRule{r.c.with("HaveAssertion()", "HaveAssertion", assertFindings)}
 }
 
 // Check reports every violation of the rule through t.

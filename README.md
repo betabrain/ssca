@@ -41,11 +41,11 @@ What it offers today:
 
 | Units | Narrowed by | Conditions |
 |---|---|---|
-| `Packages()` | `HaveImportPath`, `HaveNameSuffix` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `HaveNameMatching`, `ExportExactly` |
+| `Packages()` | `HaveImportPath`, `HaveEachImportPath`, `HaveNameSuffix` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `HaveNameMatching`, `ExportExactly` |
 | `Files()` | `InPackage`, `AreTests`, `AreNotTests` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `HaveNameMatching` |
 | `Funcs()` | `InPackage`, `AreExported` | `HaveDocComment`, `HaveNameMatching` |
 | `Types()` | `InPackage`, `AreExported` | `HaveDocComment`, `HaveNameMatching` |
-| `Tests()` | `InPackage` | `HaveAAAMarkers` |
+| `Tests()` | `InPackage` | `HaveAAAMarkers`, `NotSkip` (with `AllowingSkip`), `HaveOneAct`, `HaveAssertion` |
 
 The package documentation (`go doc 10kpm/ssca`) describes each.
 
@@ -78,5 +78,8 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   `AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")`.
 - **Only what the host builds.** Files for another operating system, or behind build tags, are
   invisible to every rule.
-- **Fixed lists** (backlog entry `p2y26eva`, the self-checking loop review): rules select parts
-  by fixed lists, which shrink silently when a package is added or renamed.
+- **What a test phase is.** `HaveOneAct` and `HaveAssertion` read the statements between the
+  markers of the innermost block that holds them; an Assert "can fail" when it calls a failing
+  method of package `testing` or hands a testing value to a call, whatever that call does with it.
+  `NotSkip` follows a test into the functions of its own package, not through function values or
+  other packages.

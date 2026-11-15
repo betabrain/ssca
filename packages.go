@@ -2,6 +2,8 @@ package ssca
 
 import (
 	"go/token"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -27,9 +29,21 @@ func (s Packages) HaveImportPath(patterns ...string) Packages {
 
 // HaveEachImportPath keeps the packages whose import path matches one of the patterns, as
 // HaveImportPath does, and fails the rule for each pattern that matches no package of the
-// selection. Declared; not implemented yet.
+// selection, AllowEmpty or not: the patterns name a set the rule requires, so a package that is
+// renamed or removed fails the rule instead of falling out of it.
 func (s Packages) HaveEachImportPath(patterns ...string) Packages {
-	return Packages{s.c.invalid(call("HaveEachImportPath", quoted(patterns)...), "not implemented")}
+	text := call("HaveEachImportPath", quoted(patterns)...)
+	parsed, err := parsePatterns(patterns)
+	if err != nil {
+		return Packages{s.c.invalid(text, err.Error())}
+	}
+	c := s.c
+	for i, p := range parsed {
+		if !slices.ContainsFunc(c.units, func(pkg model.Package) bool { return p.matches(pkg.Path(), false) }) {
+			c.unmatched = append(slices.Clone(c.unmatched), text+": pattern "+strconv.Quote(patterns[i])+" matches no package")
+		}
+	}
+	return Packages{c.narrow(text, func(p model.Package) bool { return matchesAny(parsed, p.Path(), false) })}
 }
 
 // HaveNameSuffix keeps the packages whose name ends in suffix.

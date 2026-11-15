@@ -25,15 +25,19 @@ type chain[U any] struct {
 	allowEmpty bool
 	conditions []condition[U]
 	problems   []string // invalid arguments; Check reports them and evaluates nothing
+	unmatched  []string // the patterns of HaveEachImportPath that matched nothing; Check reports them and evaluates nothing
 	afterVars  bool     // the last step was HaveNoVarsExcept or AllowingVar, which an AllowingVar may follow
+	afterSkip  bool     // the last step was NotSkip or AllowingSkip, which an AllowingSkip may follow
 }
 
 // condition is one condition of a rule: its name, for the report, and its judgement of the
-// selection. allow, set on HaveNoVarsExcept alone, returns the condition with one more var allowed.
+// selection. allow, set on HaveNoVarsExcept alone, returns the condition with one more var allowed;
+// allowSkip, set on NotSkip alone, the condition with one more function allowed to skip.
 type condition[U any] struct {
-	name  string
-	judge func(units []U) []finding
-	allow func(a varAllowance) condition[U]
+	name      string
+	judge     func(units []U) []finding
+	allow     func(a varAllowance) condition[U]
+	allowSkip func(a skipAllowance) condition[U]
 }
 
 // finding is one place where the code breaks a condition. A finding of no place, a stale
@@ -50,7 +54,7 @@ func start[U any](code Code, text string, units []U) chain[U] {
 // step records a step that changes nothing but the text, such as That() or Must().
 func (c chain[U]) step(text string) chain[U] {
 	c.text += "." + text
-	c.afterVars = false
+	c.afterVars, c.afterSkip = false, false
 	return c
 }
 
@@ -76,7 +80,7 @@ func (c chain[U]) with(text, name string, judge func(units []U) []finding) chain
 func (c chain[U]) add(text string, cond condition[U]) chain[U] {
 	c.text += "." + text
 	c.conditions = append(slices.Clone(c.conditions), cond)
-	c.afterVars = false
+	c.afterVars, c.afterSkip = false, false
 	return c
 }
 
@@ -84,7 +88,7 @@ func (c chain[U]) add(text string, cond condition[U]) chain[U] {
 func (c chain[U]) invalid(text, problem string) chain[U] {
 	c.text += "." + text
 	c.problems = append(slices.Clone(c.problems), text+": "+problem)
-	c.afterVars = false
+	c.afterVars, c.afterSkip = false, false
 	return c
 }
 
@@ -94,8 +98,9 @@ type violation struct {
 	text string
 }
 
-// check reports through t: every invalid argument; else a rule without a condition or with an
-// empty selection; else one Errorf per violation, by file, line, column and text.
+// check reports through t: every invalid argument; else a rule without a condition; else every
+// pattern of HaveEachImportPath that matched nothing; else an empty selection; else one Errorf per
+// violation, by file, line, column and text.
 func (c chain[U]) check(t testing.TB) {
 	t.Helper()
 	if len(c.problems) > 0 {
@@ -106,6 +111,12 @@ func (c chain[U]) check(t testing.TB) {
 	}
 	if len(c.conditions) == 0 {
 		t.Errorf("ssca: %s: no condition after Must(), and a rule without a condition proves nothing", c.text)
+		return
+	}
+	if len(c.unmatched) > 0 {
+		for _, miss := range c.unmatched {
+			t.Errorf("ssca: %s: %s, and a rule that names what it does not find proves less than it says", c.text, miss)
+		}
 		return
 	}
 	if len(c.units) == 0 {
