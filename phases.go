@@ -164,18 +164,24 @@ func callsLiteral(stmt ast.Stmt) bool {
 }
 
 // assertFindings judges the Assert phase of each body: at least one statement that can fail the
-// test.
+// test, and no return that can end the test before it.
 func assertFindings(units []testUnit) []finding {
 	var found []finding
 	helpersFor := helperCache()
 	for _, u := range units {
-		for _, b := range phaseBodies(u, helpersFor(u)) {
+		h := helpersFor(u)
+		bodies := phaseBodies(u, h)
+		found = append(found, outerReturns(u, h)...)
+		for _, b := range bodies {
 			if !b.ok {
 				found = append(found, unjudged(u, b, "Assert"))
 				continue
 			}
+			for _, ret := range returnsIn(b.body, b.marks["Assert"]) {
+				found = append(found, finding{ret.Pos(), u.label() + ": a return before the // Assert marker" + b.where + " can end the test before its Assert"})
+			}
 			stmts := b.statementsAfter(b.marks["Assert"], token.NoPos)
-			if !slices.ContainsFunc(stmts, func(stmt ast.Stmt) bool { return canFail(u.file.Info(), stmt) }) {
+			if !slices.ContainsFunc(stmts, func(stmt ast.Stmt) bool { return canFail(u.file.Info(), h, stmt) }) {
 				found = append(found, finding{b.marks["Assert"], u.label() + ": the Assert phase" + b.where + " holds no statement that can fail the test"})
 			}
 		}
@@ -183,26 +189,100 @@ func assertFindings(units []testUnit) []finding {
 	return found
 }
 
-// canFail reports whether a statement holds a call that can fail the test: a failing method of
-// package testing, or a call given a testing value.
-func canFail(info *types.Info, stmt ast.Stmt) bool {
+// outerReturns reports each return of a test with case literals that lies in its own body, outside
+// every function literal: a test returns nothing, so such a return ends it before the cases it has
+// not run yet, or does nothing.
+func outerReturns(u testUnit, h helpers) []finding {
+	if len(caseLiterals(u, h)) == 0 {
+		return nil
+	}
+	var found []finding
+	for _, ret := range returnsIn(u.decl.Body, token.NoPos) {
+		found = append(found, finding{ret.Pos(), u.label() + ": a return in the test's body, outside its case literals, can end the test before their Asserts"})
+	}
+	return found
+}
+
+// returnsIn returns the return statements of a body that start before the position before, or
+// anywhere in it when before is token.NoPos, leaving out those of the function literals inside it,
+// which return from the literal alone.
+func returnsIn(body *ast.BlockStmt, before token.Pos) []*ast.ReturnStmt {
+	var rets []*ast.ReturnStmt
+	ast.Inspect(body, func(node ast.Node) bool {
+		switch n := node.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.ReturnStmt:
+			if before == token.NoPos || n.Pos() < before {
+				rets = append(rets, n)
+			}
+		}
+		return true
+	})
+	return rets
+}
+
+// canFail reports whether a statement runs a call that can fail the test: a failing method of
+// package testing, or a call given a testing value. The body of a function literal counts only
+// where the statement runs it: called where it stands (func() { ... }(), deferred too), or passed
+// to t.Run or f.Fuzz, or to a helper that runs it as a case, as HaveAAAMarkers reads case literals.
+// A literal that is assigned, discarded or handed to any other call may never run, and a name it
+// is bound to is not followed; a go statement's call may run after the test has ended.
+func canFail(info *types.Info, h helpers, stmt ast.Stmt) bool {
 	fails := false
+	runs := map[*ast.FuncLit]bool{}
 	ast.Inspect(stmt, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if fails || !ok {
-			return !fails
+		if fails {
+			return false
 		}
-		if fn := calledFunc(info, call); fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "testing" && slices.Contains(failing(), fn.Name()) {
-			fails = true
-		}
-		for _, arg := range call.Args {
-			if isTestingValue(info.TypeOf(arg)) {
-				fails = true
+		switch n := node.(type) {
+		case *ast.GoStmt:
+			return false
+		case *ast.FuncLit:
+			return runs[n]
+		case *ast.CallExpr:
+			fails = callFails(info, n)
+			for _, lit := range runLiterals(info, h, n) {
+				runs[lit] = true
 			}
 		}
 		return !fails
 	})
 	return fails
+}
+
+// callFails reports whether a call can fail the test by itself: it is a failing method of package
+// testing, or it is given a testing value.
+func callFails(info *types.Info, call *ast.CallExpr) bool {
+	if fn := calledFunc(info, call); fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "testing" && slices.Contains(failing(), fn.Name()) {
+		return true
+	}
+	return slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return isTestingValue(info.TypeOf(arg)) })
+}
+
+// runLiterals returns the function literals a call runs: the one it calls, the one it passes last
+// to t.Run or f.Fuzz, and those it passes to a helper that runs them as cases.
+func runLiterals(info *types.Info, h helpers, call *ast.CallExpr) []*ast.FuncLit {
+	if lit, ok := ast.Unparen(call.Fun).(*ast.FuncLit); ok {
+		return []*ast.FuncLit{lit}
+	}
+	if testingCall(info, call) != "" {
+		if lit, ok := call.Args[len(call.Args)-1].(*ast.FuncLit); ok {
+			return []*ast.FuncLit{lit}
+		}
+		return nil
+	}
+	callee := calledFunc(info, call)
+	if callee == nil {
+		return nil
+	}
+	var lits []*ast.FuncLit
+	for i, arg := range call.Args {
+		if lit, ok := arg.(*ast.FuncLit); ok && h.runsCase(callee, i, map[*types.Func]bool{}) {
+			lits = append(lits, lit)
+		}
+	}
+	return lits
 }
 
 // failing are the methods of package testing that fail a test.

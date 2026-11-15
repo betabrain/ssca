@@ -73,9 +73,15 @@ func (r TestRule) HaveOneAct() TestRule {
 
 // HaveAssertion reports each test body, a test's own or that of a case literal HaveAAAMarkers
 // judges, whose Assert phase, the statements after its // Assert marker, holds no statement that can
-// fail the test: one that calls Error, Errorf, Fatal, Fatalf, Fail or FailNow of package testing, or
-// passes a *testing.T, *testing.B, *testing.F or testing.TB to a call, which can then fail it. A body
-// whose markers HaveAAAMarkers reports has no phases to judge and is reported as such.
+// fail the test: one that runs a call of Error, Errorf, Fatal, Fatalf, Fail or FailNow of package
+// testing, or a call that is passed a *testing.T, *testing.B, *testing.F or testing.TB, which can
+// then fail it. The body of a function literal counts only where the statement runs it: a literal
+// called where it stands (func() { ... }(), deferred too), or passed to t.Run, f.Fuzz or a helper
+// that runs it as a case; one that is discarded, bound to a name or passed to any other call does
+// not, nor does the call of a go statement. It also reports each return that can end a test before
+// its Assert: one before the // Assert marker of a body, outside the function literals in it, and,
+// in a test with case literals, one in the test's own body outside them. A body whose markers
+// HaveAAAMarkers reports has no phases to judge and is reported as such.
 func (r TestRule) HaveAssertion() TestRule {
 	return TestRule{r.c.with("HaveAssertion()", "HaveAssertion", assertFindings)}
 }
