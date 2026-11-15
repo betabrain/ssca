@@ -87,8 +87,9 @@ func Test_fd33sdjk_LoadSkipsVendorDirectories(t *testing.T) {
 
 func Test_ah731fk6_LoadHonoursBuildConstraints(t *testing.T) {
 	t.Parallel()
-	// Arrange: besides a.go, testdata/load/constraints holds a file behind //go:build ignore and a
-	// plan9-only file, both with type errors that would fail the load.
+	// Arrange: besides a.go, testdata/load/constraints holds a file behind //go:build ignore, a
+	// plan9-only file (_GOOS) and a mips-only file (_GOARCH), each with a type error that would fail
+	// the load.
 	rec := record(t)
 
 	// Act
