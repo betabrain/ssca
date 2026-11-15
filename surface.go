@@ -206,7 +206,7 @@ func promotedFields(named *types.Named, st *types.Struct) []member {
 }
 
 // candidates are the exported names of the fields and methods of the unexported types of pkg that
-// st embeds, directly or through other such types.
+// st embeds, directly or through other such types, an interface's own methods included.
 func candidates(st *types.Struct, pkg *types.Package, walked map[*types.Named]bool) []string {
 	var names []string
 	for field := range st.Fields() {
@@ -220,27 +220,37 @@ func candidates(st *types.Struct, pkg *types.Package, walked map[*types.Named]bo
 				names = append(names, method.Name())
 			}
 		}
-		if inner, ok := named.Underlying().(*types.Struct); ok {
+		switch inner := named.Underlying().(type) {
+		case *types.Struct:
 			for f := range inner.Fields() {
 				if f.Exported() {
 					names = append(names, f.Name())
 				}
 			}
 			names = append(names, candidates(inner, pkg, walked)...)
+		case *types.Interface:
+			for _, method := range ownMethods(inner, pkg) {
+				names = append(names, method.Name())
+			}
 		}
 	}
 	return names
 }
 
 // throughUnexported reports whether every embedded field the path of indexes passes, starting in
-// st, holds an unexported type.
+// st, holds an unexported type: a struct, or last an interface, whose method ends the path.
 func throughUnexported(st *types.Struct, path []int) bool {
-	for _, i := range path {
+	for n, i := range path {
 		named, ok := embeddedNamed(st.Field(i).Type())
 		if !ok || named.Obj().Exported() {
 			return false
 		}
-		if st, ok = named.Underlying().(*types.Struct); !ok {
+		switch under := named.Underlying().(type) {
+		case *types.Struct:
+			st = under
+		case *types.Interface:
+			return n == len(path)-1
+		default:
 			return false
 		}
 	}
@@ -255,14 +265,26 @@ func promotedMethods(obj *types.TypeName, iface *types.Interface) []member {
 		declared[method.Name()] = true
 	}
 	var out []member
+	for _, method := range ownMethods(iface, obj.Pkg()) {
+		if !declared[method.Name()] {
+			out = append(out, member{name: method.Name(), pos: method.Pos()})
+		}
+	}
+	return out
+}
+
+// ownMethods are the exported methods of an interface that an unexported interface of pkg declares,
+// the interface itself or one it embeds: a method an exported interface declares is pinned there.
+func ownMethods(iface *types.Interface, pkg *types.Package) []*types.Func {
+	var out []*types.Func
 	for method := range iface.Methods() {
 		recv := method.Signature().Recv()
-		if !method.Exported() || declared[method.Name()] || recv == nil {
+		if !method.Exported() || recv == nil {
 			continue
 		}
 		from, ok := types.Unalias(recv.Type()).(*types.Named)
-		if ok && from.Obj().Pkg() == obj.Pkg() && !from.Obj().Exported() {
-			out = append(out, member{name: method.Name(), pos: method.Pos()})
+		if ok && from.Obj().Pkg() == pkg && !from.Obj().Exported() {
+			out = append(out, method)
 		}
 	}
 	return out

@@ -87,8 +87,9 @@ func unjudged(u testUnit, b phaseBody, phase string) finding {
 	return finding{b.at, u.label() + ": no " + phase + " phase to judge" + b.where + ": its markers are not // Arrange, // Act and // Assert, once each and in order"}
 }
 
-// actFindings judges the Act phase of each body: exactly one statement, an assignment, a var
-// declaration or a call, that calls no function literal.
+// actFindings judges the Act phase of each body: its markers in the body's own block, and between
+// them exactly one statement, an assignment, a var declaration or a call, that calls no function
+// literal anywhere in it.
 func actFindings(units []testUnit) []finding {
 	var found []finding
 	helpersFor := helperCache()
@@ -100,6 +101,10 @@ func actFindings(units []testUnit) []finding {
 			}
 			stmts := b.statementsAfter(b.marks["Act"], b.marks["Assert"])
 			switch {
+			case innermostBlock(b.body, b.marks["Act"]) != b.body:
+				found = append(found, finding{b.marks["Act"], u.label() + ": the // Act marker" + b.where + " lies in a nested block, not in the body beside // Assert"})
+			case innermostBlock(b.body, b.marks["Assert"]) != b.body:
+				found = append(found, finding{b.marks["Assert"], u.label() + ": the // Assert marker" + b.where + " lies in a nested block, not in the body beside // Act"})
 			case len(stmts) != 1:
 				found = append(found, finding{b.marks["Act"], fmt.Sprintf("%s: the Act phase%s holds %d statements, want one", u.label(), b.where, len(stmts))})
 			case !isOperation(stmts[0]):
@@ -128,8 +133,8 @@ func isOperation(stmt ast.Stmt) bool {
 	}
 }
 
-// callsLiteral reports whether an operation calls a function literal: as its call, or as a value it
-// assigns or declares.
+// callsLiteral reports whether an operation calls a function literal anywhere in it: as its call,
+// inside an argument, or in a value it assigns or declares.
 func callsLiteral(stmt ast.Stmt) bool {
 	var exprs []ast.Expr
 	switch s := stmt.(type) {
@@ -144,14 +149,18 @@ func callsLiteral(stmt ast.Stmt) bool {
 	case *ast.ExprStmt:
 		exprs = []ast.Expr{s.X}
 	}
+	calls := false
 	for _, expr := range exprs {
-		if call, ok := ast.Unparen(expr).(*ast.CallExpr); ok {
-			if _, lit := ast.Unparen(call.Fun).(*ast.FuncLit); lit {
-				return true
+		ast.Inspect(expr, func(node ast.Node) bool {
+			if call, ok := node.(*ast.CallExpr); ok {
+				if _, lit := ast.Unparen(call.Fun).(*ast.FuncLit); lit {
+					calls = true
+				}
 			}
-		}
+			return !calls
+		})
 	}
-	return false
+	return calls
 }
 
 // assertFindings judges the Assert phase of each body: at least one statement that can fail the

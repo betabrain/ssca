@@ -14,8 +14,10 @@ type pattern struct {
 	standard bool
 }
 
-// parsePatterns parses import path patterns; it rejects an empty list, an empty pattern and "..."
-// anywhere but as a trailing "/...".
+// parsePatterns parses import path patterns; it rejects an empty list, and a pattern that is
+// neither std nor an import path, optionally followed by "/...", whose elements are none of them
+// empty, "." or "..", and hold only the characters an import path may (validPath); "..." is
+// allowed only as the trailing "/...".
 func parsePatterns(raw []string) ([]pattern, error) {
 	if len(raw) == 0 {
 		return nil, errors.New("no pattern")
@@ -27,7 +29,7 @@ func parsePatterns(raw []string) ([]pattern, error) {
 			continue
 		}
 		path, tree := strings.CutSuffix(text, "/...")
-		if path == "" || strings.Contains(path, "...") || strings.HasPrefix(path, "/") || strings.HasSuffix(path, "/") {
+		if !validPath(path) || strings.Contains(path, "...") {
 			return nil, fmt.Errorf("invalid import path pattern %q", text)
 		}
 		patterns = append(patterns, pattern{path: path, tree: tree})

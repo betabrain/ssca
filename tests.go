@@ -58,10 +58,12 @@ func (r TestRule) AllowingSkip(name, reason string) TestRule {
 }
 
 // HaveOneAct reports each test body, a test's own or that of a case literal HaveAAAMarkers judges,
-// whose Act phase, the statements between its // Act and // Assert markers, is not exactly one
-// statement that is an assignment, a var declaration or a call, and each whose one statement calls
-// a function literal: the Act is the one operation the criterion is about (GO-32). A body whose
-// markers HaveAAAMarkers reports has no phases to judge and is reported as such.
+// whose // Act or // Assert marker lies in a block nested in the body, as one in a loop of the
+// Arrange does; whose Act phase, the statements between its // Act and // Assert markers, is not
+// exactly one statement that is an assignment, a var declaration or a call; and each whose one
+// statement calls a function literal anywhere in it: the Act is the one operation the criterion is
+// about, and shares the body's block with the Assert (GO-32). A body whose markers HaveAAAMarkers
+// reports has no phases to judge and is reported as such.
 func (r TestRule) HaveOneAct() TestRule {
 	return TestRule{r.c.with("HaveOneAct()", "HaveOneAct", actFindings)}
 }

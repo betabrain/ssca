@@ -294,15 +294,24 @@ func withAllowance[U any](c chain[U], name, reason string) chain[U] {
 // "." or "..", and a Go identifier other than the blank one.
 func parseVarName(name string) (qualifiedVar, bool) {
 	path, ident, found := cutLastDot(name)
-	if !found || path == "" || !token.IsIdentifier(ident) || ident == "_" {
+	if !found || !validPath(path) || !token.IsIdentifier(ident) || ident == "_" {
 		return qualifiedVar{}, false
+	}
+	return qualifiedVar{path: path, name: ident}, true
+}
+
+// validPath reports whether path is an import path: not empty, and none of its elements empty, "."
+// or "..", or holding a character that may not appear in one.
+func validPath(path string) bool {
+	if path == "" {
+		return false
 	}
 	for _, elem := range strings.Split(path, "/") {
 		if elem == "" || elem == "." || elem == ".." || strings.ContainsFunc(elem, notPathRune) {
-			return qualifiedVar{}, false
+			return false
 		}
 	}
-	return qualifiedVar{path: path, name: ident}, true
+	return true
 }
 
 // notPathRune reports whether r may not appear in an element of an import path.
