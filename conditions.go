@@ -218,6 +218,12 @@ func hasEmbed(doc *ast.CommentGroup) bool {
 	return false
 }
 
+// withNoInit adds HaveNoInit.
+func withNoInit[U any](c chain[U], files func(U) []model.File) chain[U] {
+	_ = files
+	return c.invalid("HaveNoInit()", "not implemented")
+}
+
 // withNameMatching adds HaveNameMatching; named returns a unit's label, name and position.
 func withNameMatching[U any](c chain[U], expr string, named func(U) (label, name string, pos token.Pos)) chain[U] {
 	text := call("HaveNameMatching", quoted([]string{expr})...)

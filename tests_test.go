@@ -9,18 +9,25 @@ import (
 func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/tests holds TestMain, a benchmark, an example, helpers, a method, a
-	// misnamed and a mistyped function, and a test function in a non-test file.
+	// misnamed and a mistyped function, and a test function in a non-test file. None carries a
+	// marker, so HaveAAAMarkers reports every test selected.
 	rec := record(t)
 	code := ssca.Load(rec, "./testdata/tests/...")
 
 	// Act
-	code.Tests().Must().HaveIDInName().Check(rec)
+	code.Tests().Must().HaveAAAMarkers().Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
-		"ssca: testdata/tests/a_test.go:9:6: test TestPlain: name is not Test_{id}_{Slug} [HaveIDInName]",
-		"ssca: testdata/tests/a_test.go:11:6: test Test: name is not Test_{id}_{Slug} [HaveIDInName]",
-		"ssca: testdata/tests/a_test.go:15:6: test FuzzThing: name is not Fuzz_{id}_{Slug} [HaveIDInName]",
+		"ssca: testdata/tests/a_test.go:9:6: test TestPlain: no // Act marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:9:6: test TestPlain: no // Arrange marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:9:6: test TestPlain: no // Assert marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:11:6: test Test: no // Act marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:11:6: test Test: no // Arrange marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:11:6: test Test: no // Assert marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:15:6: test FuzzThing: no // Act marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:15:6: test FuzzThing: no // Arrange marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:15:6: test FuzzThing: no // Assert marker [HaveAAAMarkers]",
 	})
 }
 

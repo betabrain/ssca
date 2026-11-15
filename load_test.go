@@ -131,3 +131,26 @@ func Test_vmg0435b_LoadFailureIsOneFatalf(t *testing.T) {
 		}
 	}
 }
+
+func Test_q62497et_LoadFailsOnThirdPartyImportsOfTestFiles(t *testing.T) {
+	t.Parallel()
+	// Arrange: in testdata/load/thirdparty, a.go imports nothing, the in-package test file imports
+	// testify's assert and the external test file testify's require.
+	rec := record(t)
+
+	// Act
+	ssca.Load(rec, "./testdata/load/thirdparty/...")
+
+	// Assert
+	if len(rec.fatals) != 1 {
+		t.Fatalf("fatal failures %q, want exactly one", rec.fatals)
+	}
+	for _, want := range []string{
+		"testdata/load/thirdparty/a_test.go:6:2: ", "github.com/stretchr/testify/assert",
+		"testdata/load/thirdparty/x_test.go:6:2: ", "github.com/stretchr/testify/require",
+	} {
+		if !strings.Contains(rec.fatals[0], want) {
+			t.Errorf("fatal failure %q does not name %q", rec.fatals[0], want)
+		}
+	}
+}

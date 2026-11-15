@@ -64,6 +64,12 @@ func (r PackageRule) HaveNoVarsExcept(kinds ...VarKind) PackageRule {
 	return PackageRule{withVars(r.c, kinds, nonTestFiles)}
 }
 
+// HaveNoInit reports each func init declared at the top level of a file of the package, its test
+// files included: an init runs in the test binary as well, and no test needs one.
+func (r PackageRule) HaveNoInit() PackageRule {
+	return PackageRule{withNoInit(r.c, model.Package.Files)}
+}
+
 // HaveNameMatching reports each package whose name the regular expression does not match.
 func (r PackageRule) HaveNameMatching(expr string) PackageRule {
 	return PackageRule{withNameMatching(r.c, expr, func(p model.Package) (string, string, token.Pos) {

@@ -58,6 +58,11 @@ func (r FileRule) HaveNoVarsExcept(kinds ...VarKind) FileRule {
 	return FileRule{withVars(r.c, kinds, fileOf)}
 }
 
+// HaveNoInit reports each func init declared at the top level of the file.
+func (r FileRule) HaveNoInit() FileRule {
+	return FileRule{withNoInit(r.c, fileOf)}
+}
+
 // HaveNameMatching reports each file whose base name the regular expression does not match.
 func (r FileRule) HaveNameMatching(expr string) FileRule {
 	return FileRule{withNameMatching(r.c, expr, func(u fileUnit) (string, string, token.Pos) {

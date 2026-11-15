@@ -374,3 +374,82 @@ func Test_wjqfw16f_FilesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
 		})
 	}
 }
+
+func Test_j8mftq10_PackagesHaveNoInitReportsInitFunctions(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/init/bad/...", []string{
+			"ssca: testdata/conditions/init/bad/core/core.go:3:6: declares func init [HaveNoInit]",
+			"ssca: testdata/conditions/init/bad/core/core.go:10:6: declares func init [HaveNoInit]",
+			"ssca: testdata/conditions/init/bad/core/core_test.go:5:6: declares func init [HaveNoInit]",
+			"ssca: testdata/conditions/init/bad/core/x_test.go:9:6: declares func init [HaveNoInit]",
+		}},
+		{"good", "./testdata/conditions/init/good/...", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			code.Packages().Must().HaveNoInit().Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_k05c7f74_FilesHaveNoInitReportsInitFunctions(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/init/bad/...", []string{
+			"ssca: testdata/conditions/init/bad/core/core.go:3:6: declares func init [HaveNoInit]",
+			"ssca: testdata/conditions/init/bad/core/core.go:10:6: declares func init [HaveNoInit]",
+		}},
+		{"good", "./testdata/conditions/init/good/...", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange: only the non-test files are selected, so the test files' inits must not count.
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			code.Files().That().AreNotTests().Must().HaveNoInit().Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_m9ny54z0_TestFilesNotCallReportsUsesInTests(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/testcalls/bad/...", []string{
+			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:10:2: uses time.Sleep [NotCall]",
+			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:15:7: uses os.Setenv [NotCall]",
+			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:19:32: uses os.TempDir [NotCall]",
+			"ssca: testdata/conditions/testcalls/bad/clock/x_test.go:9:6: uses reflect.DeepEqual [NotCall]",
+		}},
+		{"good", "./testdata/conditions/testcalls/good/...", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange: clock.go, a non-test file, uses time.Sleep and os.TempDir on both sides.
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			code.Files().That().AreTests().Must().NotCall("time.Sleep", "os.Setenv", "os.TempDir", "reflect.DeepEqual").Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}

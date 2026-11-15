@@ -8,7 +8,7 @@ import (
 
 // The selector tests run on one fixture module, testdata/select, and list what a selector kept by
 // a condition that every unit breaks: HaveNameMatching("^$") for packages, files, functions and
-// types, HaveIDInName for tests.
+// types, HaveAAAMarkers for tests, which carry no marker.
 
 const selectFixture = "./testdata/select/..."
 
@@ -103,11 +103,13 @@ func Test_s2sn3p12_TestsInPackageKeepsMatchingPackages(t *testing.T) {
 	code := ssca.Load(rec, selectFixture)
 
 	// Act
-	code.Tests().That().InPackage("select/web").Must().HaveIDInName().Check(rec)
+	code.Tests().That().InPackage("select/web").Must().HaveAAAMarkers().Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
-		"ssca: testdata/select/web/web_test.go:5:6: test TestWeb: name is not Test_{id}_{Slug} [HaveIDInName]",
+		"ssca: testdata/select/web/web_test.go:5:6: test TestWeb: no // Act marker [HaveAAAMarkers]",
+		"ssca: testdata/select/web/web_test.go:5:6: test TestWeb: no // Arrange marker [HaveAAAMarkers]",
+		"ssca: testdata/select/web/web_test.go:5:6: test TestWeb: no // Assert marker [HaveAAAMarkers]",
 	})
 }
 

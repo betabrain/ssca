@@ -49,8 +49,8 @@ func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	want := []string{
-		"aaa", "calls", "docs", "exports", "members", "names", "notimport", "onlyimport", "subtests", "table", "testids",
-		"unique", "vars",
+		"aaa", "calls", "docs", "exports", "init", "members", "names", "notimport", "onlyimport", "subtests", "table",
+		"testcalls", "vars",
 	}
 
 	// Act
@@ -105,6 +105,73 @@ func Test_ej3fva9v_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.HaveNameMatching", "TypeRule.Check",
 		"Tests", "Tests.That", "Tests.InPackage", "Tests.AllowEmpty", "Tests.Must",
 		"TestRule", "TestRule.HaveIDInName", "TestRule.HaveAAAMarkers", "TestRule.HaveUniqueIDs", "TestRule.Check",
+		"VarKind", "VarKind.String", "SentinelError", "CompiledRegexp", "Embedded",
+	}
+
+	// Act
+	rule := code.Packages().That().HaveImportPath("10kpm/ssca").Must().ExportExactly(surface...)
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_ndfmdvts_OwnTestsCarryTheMarkers(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := ssca.Load(t, "./...")
+
+	// Act
+	rule := code.Tests().Must().HaveAAAMarkers()
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_k37gz4gc_OwnFilesDeclareNoInit(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := ssca.Load(t, "./...")
+
+	// Act
+	rule := code.Files().Must().HaveNoInit()
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_bf8nnsfa_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := ssca.Load(t, "./...")
+
+	// Act
+	rule := code.Files().That().AreTests().Must().NotCall("time.Sleep", "os.Setenv", "os.TempDir", "reflect.DeepEqual")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_s4jjg9ea_OwnSurfaceIsTheDecidedOne(t *testing.T) {
+	t.Parallel()
+	// Arrange: the surface criterion w44xy1ca of ssca's interface decision states.
+	code := ssca.Load(t, "./...")
+	surface := []string{
+		"Load",
+		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
+		"Packages", "Packages.That", "Packages.HaveImportPath", "Packages.HaveNameSuffix", "Packages.AllowEmpty",
+		"Packages.Must",
+		"PackageRule", "PackageRule.NotImport", "PackageRule.OnlyImport", "PackageRule.NotCall",
+		"PackageRule.HaveNoVarsExcept", "PackageRule.HaveNoInit", "PackageRule.HaveNameMatching",
+		"PackageRule.ExportExactly", "PackageRule.Check",
+		"Files", "Files.That", "Files.InPackage", "Files.AreTests", "Files.AreNotTests", "Files.AllowEmpty", "Files.Must",
+		"FileRule", "FileRule.NotImport", "FileRule.OnlyImport", "FileRule.NotCall", "FileRule.HaveNoVarsExcept",
+		"FileRule.HaveNoInit", "FileRule.HaveNameMatching", "FileRule.Check",
+		"Funcs", "Funcs.That", "Funcs.InPackage", "Funcs.AreExported", "Funcs.AllowEmpty", "Funcs.Must",
+		"FuncRule", "FuncRule.HaveDocComment", "FuncRule.HaveNameMatching", "FuncRule.Check",
+		"Types", "Types.That", "Types.InPackage", "Types.AreExported", "Types.AllowEmpty", "Types.Must",
+		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.HaveNameMatching", "TypeRule.Check",
+		"Tests", "Tests.That", "Tests.InPackage", "Tests.AllowEmpty", "Tests.Must",
+		"TestRule", "TestRule.HaveAAAMarkers", "TestRule.Check",
 		"VarKind", "VarKind.String", "SentinelError", "CompiledRegexp", "Embedded",
 	}
 
