@@ -407,6 +407,23 @@ func Test_dfhq33z0_HaveNoVarsExceptNoKindReportsEveryVar(t *testing.T) {
 	})
 }
 
+func Test_p62pcsv5_HaveNoVarsExceptExemptsOnlyTheStandardLibraryCache(t *testing.T) {
+	t.Parallel()
+	// Arrange: testdata/exempt is a module with ssca's path; its internal/load declares stdlibs, as
+	// ssca's loader does (nehegqjq), and other, and its package x declares a stdlibs of its own.
+	rec := record(t)
+	code := ssca.Load(rec, "./testdata/exempt/...")
+
+	// Act
+	code.Packages().Must().HaveNoVarsExcept().Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/exempt/x/x.go:4:5: var stdlibs: not of an allowed kind [HaveNoVarsExcept]",
+	})
+}
+
 func Test_yqvvbxnc_HaveNoVarsExceptOneKindReportsTheOthers(t *testing.T) {
 	t.Parallel()
 	// Arrange: only compiled regexps are allowed, so sentinel errors and embed targets are reported.

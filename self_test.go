@@ -188,6 +188,19 @@ func Test_xjzekzvs_OwnCodeHasOnlyAllowedVars(t *testing.T) {
 	rule.Check(t)
 }
 
+func Test_kdcv0ype_OwnCodeHasOnlyAllowedVarsAndTheCache(t *testing.T) {
+	t.Parallel()
+	// Arrange: internal/load's stdlibs, the standard-library cache, is the one var the condition
+	// exempts (nehegqjq); every other var must be a sentinel error or a compiled regexp.
+	code := ssca.Load(t, "./...")
+
+	// Act
+	rule := code.Files().Must().HaveNoVarsExcept(ssca.SentinelError, ssca.CompiledRegexp)
+
+	// Assert
+	rule.Check(t)
+}
+
 func Test_y38xrfqx_OwnCodeImportsOnlyTheStandardLibrary(t *testing.T) {
 	t.Parallel()
 	// Arrange
@@ -243,6 +256,19 @@ func Test_s25nbf3g_EachPackageImportsOnlyItsListedPackages(t *testing.T) {
 func Test_wrf0zawe_OwnTestFilesImportOnlyTheStandardLibraryAndTheAPI(t *testing.T) {
 	t.Parallel()
 	// Arrange
+	code := ssca.Load(t, "./...")
+
+	// Act
+	rule := code.Files().That().AreTests().Must().OnlyImport("std", "10kpm/ssca").NotImport("reflect", "unsafe")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_cpzc07bh_OwnTestFilesImportOnlyTheStandardLibraryAndThePublicPackage(t *testing.T) {
+	t.Parallel()
+	// Arrange: internal/load's in-package tests import the standard library alone, as every other
+	// test file of ssca does besides 10kpm/ssca (nehegqjq).
 	code := ssca.Load(t, "./...")
 
 	// Act

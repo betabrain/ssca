@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"10kpm/ssca/internal/model"
 )
@@ -28,6 +29,38 @@ import (
 // vendor, starting with "." or "_", and nested modules. It returns every error it finds, each
 // naming its position, joined.
 func Load(pattern string) (model.Module, error) {
+	return loadWith(pattern, hostStdlib())
+}
+
+// hostContext is the build configuration of the host, with cgo disabled.
+func hostContext() build.Context {
+	ctxt := build.Default
+	ctxt.CgoEnabled = false
+	return ctxt
+}
+
+// hostStdlib is the standard library of the host's configuration that every Load shares.
+func hostStdlib() *stdlib { return newStdlib(hostContext(), nil) }
+
+// stdlib is the standard library of one build configuration, read from GOROOT through a file
+// system (decision nehegqjq), by directory below GOROOT/src. Not implemented yet: it stays empty,
+// and every Load reads GOROOT anew.
+type stdlib struct {
+	mu   sync.Mutex
+	pkgs map[string]*future
+}
+
+// future is the result of one package's check, published when done is closed.
+type future struct {
+	done chan struct{}
+	pkg  *types.Package
+}
+
+// newStdlib returns an empty standard library of ctxt's configuration, read from goroot.
+func newStdlib(_ build.Context, _ fs.FS) *stdlib { return &stdlib{} }
+
+// loadWith loads pattern as Load does, taking the standard library from std.
+func loadWith(pattern string, _ *stdlib) (model.Module, error) {
 	wd, err := os.Getwd()
 	if err != nil {
 		return model.Module{}, fmt.Errorf("working directory: %w", err)

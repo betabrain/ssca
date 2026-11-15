@@ -142,6 +142,9 @@ func Test_avwn01cy_LoadFailsOnBrokenCode(t *testing.T) {
 		{"package vendored by the standard library", map[string]string{
 			"go.mod": goMod, "a.go": "package broken\n\nimport _ \"golang.org/x/net/dns/dnsmessage\"\n",
 		}, "/...", "golang.org/x/net/dns/dnsmessage is neither in the standard library nor in module broken"},
+		{"package vendored by the standard library, beside the package that vendors it", map[string]string{
+			"go.mod": goMod, "a.go": "package broken\n\nimport (\n\t_ \"net\"\n\n\t_ \"golang.org/x/net/dns/dnsmessage\"\n)\n",
+		}, "/...", "golang.org/x/net/dns/dnsmessage is neither in the standard library nor in module broken"},
 		{"import cycle", map[string]string{
 			"go.mod": goMod, "a.go": "package broken\n\nimport _ \"broken/sub\"\n",
 			"sub/b.go": "package sub\n\nimport _ \"broken\"\n",
