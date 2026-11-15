@@ -229,6 +229,11 @@ func withVars[U any](c chain[U], kinds []VarKind, files func(U) []model.File) ch
 	})
 }
 
+// withAllowance adds AllowingVar to the HaveNoVarsExcept before it.
+func withAllowance[U any](c chain[U], name, reason string) chain[U] {
+	return c.invalid(call("AllowingVar", quoted([]string{name, reason})...), "not implemented")
+}
+
 // vars finds every package-level var of a file that is not blank, not of an allowed kind and not
 // ssca's own standard-library cache.
 func vars(file model.File, allowed map[VarKind]bool) []finding {

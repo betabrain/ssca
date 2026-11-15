@@ -60,6 +60,12 @@ func (r FileRule) HaveNoVarsExcept(kinds ...VarKind) FileRule {
 	return FileRule{withVars(r.c, kinds, fileOf)}
 }
 
+// AllowingVar allows one package-level var for the HaveNoVarsExcept right before it, named and
+// checked as PackageRule.AllowingVar names and checks it.
+func (r FileRule) AllowingVar(name, reason string) FileRule {
+	return FileRule{withAllowance(r.c, name, reason)}
+}
+
 // HaveNoInit reports each func init declared at the top level of the file.
 func (r FileRule) HaveNoInit() FileRule {
 	return FileRule{withNoInit(r.c, fileOf)}

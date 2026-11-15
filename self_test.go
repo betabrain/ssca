@@ -140,6 +140,37 @@ func Test_s4jjg9ea_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	rule.Check(t)
 }
 
+func Test_fg4s661g_OwnSurfaceIsTheDecidedOne(t *testing.T) {
+	t.Parallel()
+	// Arrange: the surface criterion kcckrz6m of ssca's interface decision states.
+	code := ssca.Load(t, "./...")
+	surface := []string{
+		"Load",
+		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
+		"Packages", "Packages.That", "Packages.HaveImportPath", "Packages.HaveNameSuffix", "Packages.AllowEmpty",
+		"Packages.Must",
+		"PackageRule", "PackageRule.NotImport", "PackageRule.OnlyImport", "PackageRule.NotCall",
+		"PackageRule.HaveNoVarsExcept", "PackageRule.AllowingVar", "PackageRule.HaveNoInit",
+		"PackageRule.HaveNameMatching", "PackageRule.ExportExactly", "PackageRule.Check",
+		"Files", "Files.That", "Files.InPackage", "Files.AreTests", "Files.AreNotTests", "Files.AllowEmpty", "Files.Must",
+		"FileRule", "FileRule.NotImport", "FileRule.OnlyImport", "FileRule.NotCall", "FileRule.HaveNoVarsExcept",
+		"FileRule.AllowingVar", "FileRule.HaveNoInit", "FileRule.HaveNameMatching", "FileRule.Check",
+		"Funcs", "Funcs.That", "Funcs.InPackage", "Funcs.AreExported", "Funcs.AllowEmpty", "Funcs.Must",
+		"FuncRule", "FuncRule.HaveDocComment", "FuncRule.HaveNameMatching", "FuncRule.Check",
+		"Types", "Types.That", "Types.InPackage", "Types.AreExported", "Types.AllowEmpty", "Types.Must",
+		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.HaveNameMatching", "TypeRule.Check",
+		"Tests", "Tests.That", "Tests.InPackage", "Tests.AllowEmpty", "Tests.Must",
+		"TestRule", "TestRule.HaveAAAMarkers", "TestRule.Check",
+		"VarKind", "VarKind.String", "SentinelError", "CompiledRegexp", "Embedded",
+	}
+
+	// Act
+	rule := code.Packages().That().HaveImportPath("10kpm/ssca").Must().ExportExactly(surface...)
+
+	// Assert
+	rule.Check(t)
+}
+
 func Test_c94xvz7f_OwnExportedFuncsAreDocumented(t *testing.T) {
 	t.Parallel()
 	// Arrange
@@ -178,12 +209,13 @@ func Test_ve34d8aj_OwnCodeCallsNoForbiddenFunctions(t *testing.T) {
 
 func Test_kdcv0ype_OwnCodeHasOnlyAllowedVarsAndTheCache(t *testing.T) {
 	t.Parallel()
-	// Arrange: internal/load's stdlibs, the standard-library cache, is the one var the condition
-	// exempts (nehegqjq); every other var must be a sentinel error or a compiled regexp.
+	// Arrange: internal/load's stdlibs, the standard-library cache, is the one var the rule allows
+	// by name (nehegqjq); every other var must be a sentinel error or a compiled regexp.
 	code := ssca.Load(t, "./...")
 
 	// Act
-	rule := code.Files().Must().HaveNoVarsExcept(ssca.SentinelError, ssca.CompiledRegexp)
+	rule := code.Files().Must().HaveNoVarsExcept(ssca.SentinelError, ssca.CompiledRegexp).
+		AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")
 
 	// Assert
 	rule.Check(t)

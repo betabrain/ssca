@@ -476,6 +476,158 @@ func Test_p62pcsv5_HaveNoVarsExceptExemptsOnlyTheStandardLibraryCache(t *testing
 	})
 }
 
+// exempt is a module with ssca's path: its internal/load declares stdlibs, as ssca's loader does
+// (nehegqjq), and other in its non-test file and fixture in its test file; its package x declares a
+// stdlibs of its own.
+const exempt = "./testdata/exempt/..."
+
+func Test_qwf0rfrw_HaveNoVarsExceptExemptsNoVarByName(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, exempt)
+
+	// Act
+	code.Packages().Must().HaveNoVarsExcept().Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/exempt/internal/load/load.go:4:5: var stdlibs: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/exempt/x/x.go:4:5: var stdlibs: not of an allowed kind [HaveNoVarsExcept]",
+	})
+}
+
+func Test_ynfyernh_PackagesAllowingVarAllowsTheNamedVar(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, exempt)
+
+	// Act
+	code.Packages().Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/exempt/x/x.go:4:5: var stdlibs: not of an allowed kind [HaveNoVarsExcept]",
+	})
+}
+
+func Test_rwaxf8yd_FilesAllowingVarAllowsEachNamedVar(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, exempt)
+
+	// Act
+	code.Files().Must().HaveNoVarsExcept().
+		AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/x.stdlibs", "its namesake").
+		Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/exempt/internal/load/load_test.go:3:5: var fixture: not of an allowed kind [HaveNoVarsExcept]",
+	})
+}
+
+func Test_v6cqpvd5_InvalidAllowancesFailTheRule(t *testing.T) {
+	t.Parallel()
+	code := ssca.Load(t, exempt)
+	const cache = "10kpm/ssca/internal/load.stdlibs"
+	const reasons = `ssca: Packages().Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "").AllowingVar("10kpm/ssca/internal/load.stdlibs", " \t"): `
+	const names = `ssca: Files().Must().HaveNoVarsExcept().AllowingVar("stdlibs", "r").AllowingVar(".stdlibs", "r").AllowingVar("10kpm/ssca/internal/load", "r").AllowingVar("10kpm/ssca/internal/load.1a", "r").AllowingVar("10kpm/ssca/internal/load._", "r").AllowingVar("10kpm//load.stdlibs", "r").AllowingVar("/abs.stdlibs", "r").AllowingVar("trail/.stdlibs", "r").AllowingVar("a b.stdlibs", "r"): `
+	const malformed = `: a var is named by its package's import path and its name joined by a dot, path.name`
+	const misplaced = `: follows no HaveNoVarsExcept; an allowance qualifies the one right before it`
+	cases := []struct {
+		name string
+		rule checker
+		want []string
+	}{
+		{"reasons", code.Packages().Must().HaveNoVarsExcept().AllowingVar(cache, "").AllowingVar(cache, " \t"), []string{
+			reasons + `AllowingVar("10kpm/ssca/internal/load.stdlibs", ""): an empty reason`,
+			reasons + `AllowingVar("10kpm/ssca/internal/load.stdlibs", " \t"): an empty reason`,
+		}},
+		{"names", code.Files().Must().HaveNoVarsExcept().AllowingVar("stdlibs", "r").AllowingVar(".stdlibs", "r").
+			AllowingVar("10kpm/ssca/internal/load", "r").AllowingVar("10kpm/ssca/internal/load.1a", "r").
+			AllowingVar("10kpm/ssca/internal/load._", "r").AllowingVar("10kpm//load.stdlibs", "r").
+			AllowingVar("/abs.stdlibs", "r").AllowingVar("trail/.stdlibs", "r").AllowingVar("a b.stdlibs", "r"), []string{
+			names + `AllowingVar("stdlibs", "r"): invalid name "stdlibs"` + malformed,
+			names + `AllowingVar(".stdlibs", "r"): invalid name ".stdlibs"` + malformed,
+			names + `AllowingVar("10kpm/ssca/internal/load", "r"): invalid name "10kpm/ssca/internal/load"` + malformed,
+			names + `AllowingVar("10kpm/ssca/internal/load.1a", "r"): invalid name "10kpm/ssca/internal/load.1a"` + malformed,
+			names + `AllowingVar("10kpm/ssca/internal/load._", "r"): invalid name "10kpm/ssca/internal/load._"` + malformed,
+			names + `AllowingVar("10kpm//load.stdlibs", "r"): invalid name "10kpm//load.stdlibs"` + malformed,
+			names + `AllowingVar("/abs.stdlibs", "r"): invalid name "/abs.stdlibs"` + malformed,
+			names + `AllowingVar("trail/.stdlibs", "r"): invalid name "trail/.stdlibs"` + malformed,
+			names + `AllowingVar("a b.stdlibs", "r"): invalid name "a b.stdlibs"` + malformed,
+		}},
+		{"first after Must", code.Packages().Must().AllowingVar(cache, "r").HaveNoVarsExcept(), []string{
+			`ssca: Packages().Must().AllowingVar("10kpm/ssca/internal/load.stdlibs", "r").HaveNoVarsExcept(): ` +
+				`AllowingVar("10kpm/ssca/internal/load.stdlibs", "r")` + misplaced,
+		}},
+		{"after another condition", code.Files().Must().HaveNoVarsExcept().NotImport("os").AllowingVar(cache, "r"), []string{
+			`ssca: Files().Must().HaveNoVarsExcept().NotImport("os").AllowingVar("10kpm/ssca/internal/load.stdlibs", "r"): ` +
+				`AllowingVar("10kpm/ssca/internal/load.stdlibs", "r")` + misplaced,
+		}},
+		{"after an invalid HaveNoVarsExcept", code.Packages().Must().HaveNoVarsExcept(ssca.VarKind(0)).AllowingVar(cache, "r"), []string{
+			`ssca: Packages().Must().HaveNoVarsExcept(VarKind(0)).AllowingVar("10kpm/ssca/internal/load.stdlibs", "r"): ` +
+				`HaveNoVarsExcept(VarKind(0)): unknown var kind VarKind(0)`,
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+
+			// Act
+			tc.rule.Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_z31c163g_StaleAllowancesFailTheRule(t *testing.T) {
+	t.Parallel()
+	code := ssca.Load(t, exempt)
+	const packages = `ssca: Packages().That().HaveImportPath("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.cache", "renamed").AllowingVar("10kpm/ssca/x.stdlibs", "not selected").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"): `
+	cases := []struct {
+		name string
+		rule checker
+		want []string
+	}{
+		{"packages", code.Packages().That().HaveImportPath("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().
+			AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.cache", "renamed").
+			AllowingVar("10kpm/ssca/x.stdlibs", "not selected").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"), []string{
+			packages + `AllowingVar("10kpm/ssca/internal/load.cache", "renamed"): stale: the files judged declare no var cache of package 10kpm/ssca/internal/load [HaveNoVarsExcept]`,
+			packages + `AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"): stale: the files judged declare no var fixture of package 10kpm/ssca/internal/load [HaveNoVarsExcept]`,
+			packages + `AllowingVar("10kpm/ssca/x.stdlibs", "not selected"): stale: the files judged declare no var stdlibs of package 10kpm/ssca/x [HaveNoVarsExcept]`,
+			"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
+		}},
+		{"files", code.Files().That().InPackage("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().
+			AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"), []string{
+			"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+
+			// Act
+			tc.rule.Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
 func Test_yqvvbxnc_HaveNoVarsExceptOneKindReportsTheOthers(t *testing.T) {
 	t.Parallel()
 	// Arrange: only compiled regexps are allowed, those of regexp.MustCompile, so sentinel errors,
