@@ -23,3 +23,36 @@ func Test_bbbbbbbb_Notes(t *testing.T) {
 		t.Fatal(y)
 	}
 }
+
+// runner has methods named like the testing ones, which take no case literal.
+type runner struct{}
+
+func (runner) Run(name string, f func()) { f() }
+
+func (runner) Fuzz(f func()) { f() }
+
+func Test_cccccccc_NoCaseLiterals(t *testing.T) {
+	// Arrange: literals passed to a plain call, to t.Cleanup and to another type's Run, and a
+	// subtest that is a func value, not a literal
+	each := func(f func()) { f() }
+	sub := func(t *testing.T) {}
+	t.Cleanup(func() {})
+	runner{}.Run("x", func() {})
+	each(func() {})
+	// Act
+	ok := t.Run("named", sub)
+	// Assert
+	if !ok {
+		t.Fatal("named failed")
+	}
+}
+
+func Fuzz_dddddddd_NoCaseLiterals(f *testing.F) {
+	// Arrange: literals passed to f.Cleanup and to another type's Fuzz
+	f.Cleanup(func() {})
+	runner{}.Fuzz(func() {})
+	// Act
+	f.Add(1)
+	// Assert
+	_ = f
+}

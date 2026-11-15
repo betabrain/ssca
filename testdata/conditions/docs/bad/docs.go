@@ -27,3 +27,13 @@ type (
 	Grouped int
 	Loose   int
 )
+
+// Shapes are a group with a doc of its own, which documents none of its members.
+type (
+	// Circle is documented.
+	Circle int
+	Square int
+)
+
+//go:noinline
+func Directive() {}

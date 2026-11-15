@@ -12,6 +12,8 @@ import (
 
 func Test_brcdnw46_LoadResolvesDirectoryPatterns(t *testing.T) {
 	t.Parallel()
+	// testdata/load/tree's go.mod quotes its module path and comments its lines; a imports a/b by
+	// that path.
 	cases := []fixtureCase{
 		{"recursive from the module root", "./testdata/load/tree/...", []string{
 			"ssca: testdata/load/tree/a/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
@@ -48,6 +50,41 @@ func Test_brcdnw46_LoadResolvesDirectoryPatterns(t *testing.T) {
 	}
 }
 
+func Test_d2dvjtd2_LoadReadsThreeDotsAsTheWorkingDirectoryAndBelow(t *testing.T) {
+	// Not parallel: it changes the directory the test runs in.
+	// Arrange
+	t.Chdir("testdata/load/tree")
+	rec := record(t)
+
+	// Act
+	code := ssca.Load(rec, "...")
+
+	// Assert
+	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	wantErrors(t, rec, []string{
+		"ssca: a/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: a/a_test.go:1:1: file a_test.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: a/b/b.go:1:1: file b.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: a/x_test.go:1:1: file x_test.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: tree.go:1:1: file tree.go: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_fd33sdjk_LoadSkipsVendorDirectories(t *testing.T) {
+	t.Parallel()
+	// Arrange: testdata/load/vendored holds a.go and a package under vendor/.
+	rec := record(t)
+
+	// Act
+	code := ssca.Load(rec, "./testdata/load/vendored/...")
+
+	// Assert
+	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	wantErrors(t, rec, []string{
+		"ssca: testdata/load/vendored/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
 func Test_ah731fk6_LoadHonoursBuildConstraints(t *testing.T) {
 	t.Parallel()
 	// Arrange: besides a.go, testdata/load/constraints holds a file behind //go:build ignore and a
@@ -66,7 +103,8 @@ func Test_ah731fk6_LoadHonoursBuildConstraints(t *testing.T) {
 
 func Test_qyfn5ss1_LoadSkipsCgoFiles(t *testing.T) {
 	t.Parallel()
-	// Arrange: besides a.go, testdata/load/cgo holds c.go, which imports C.
+	// Arrange: besides a.go, testdata/load/cgo holds c.go, which imports C, and tagged.go, built
+	// only with cgo and holding a type error that would fail the load.
 	rec := record(t)
 
 	// Act
@@ -91,9 +129,34 @@ func Test_avwn01cy_LoadFailsOnBrokenCode(t *testing.T) {
 		{"syntax error", map[string]string{"go.mod": goMod, "a.go": "package broken\n\nfunc f() { return ) }\n"}, "/...", "/a.go:3:19: "},
 		{"type error", map[string]string{"go.mod": goMod, "a.go": "package broken\n\nvar x int = \"s\"\n"}, "/...", "/a.go:3:13: "},
 		{"third-party import", map[string]string{"go.mod": goMod, "a.go": "package broken\n\nimport _ \"github.com/acme/lib\"\n"}, "/...", "/a.go:3:10: "},
+		{"third-party import in two packages", map[string]string{
+			"go.mod": goMod, "a.go": "package broken\n\nimport _ \"github.com/acme/lib\"\n",
+			"sub/b.go": "package sub\n\nimport _ \"github.com/acme/lib\"\n",
+		}, "/...", "/sub/b.go:3:10: could not import github.com/acme/lib (github.com/acme/lib is neither"},
+		{"missing package of the module", map[string]string{
+			"go.mod": goMod, "a.go": "package broken\n\nimport _ \"broken/missing\"\n",
+		}, "/...", "no package broken/missing in module broken"},
+		{"standard library package not built for the host", map[string]string{
+			"go.mod": goMod, "a.go": "package broken\n\nimport _ \"syscall/js\"\n",
+		}, "/...", "standard library package syscall/js: "},
+		{"package vendored by the standard library", map[string]string{
+			"go.mod": goMod, "a.go": "package broken\n\nimport _ \"golang.org/x/net/dns/dnsmessage\"\n",
+		}, "/...", "golang.org/x/net/dns/dnsmessage is neither in the standard library nor in module broken"},
+		{"import cycle", map[string]string{
+			"go.mod": goMod, "a.go": "package broken\n\nimport _ \"broken/sub\"\n",
+			"sub/b.go": "package sub\n\nimport _ \"broken\"\n",
+		}, "/...", "import cycle through broken"},
 		{"no package", map[string]string{"go.mod": goMod}, "/...", "matches no packages"},
 		{"no directory", map[string]string{"go.mod": goMod}, "/missing/...", "does not exist"},
 		{"no module", map[string]string{"a.go": "package a\n"}, "/...", "no go.mod"},
+		{"feature of a later release", map[string]string{
+			"go.mod": "module broken\n\ngo 1.21\n", "a.go": "package broken\n\nfunc f() {\n\tfor range 3 {\n\t}\n}\n",
+		}, "/...", "requires go1.22"},
+		{"two packages in one directory", map[string]string{
+			"go.mod": goMod, "a.go": "package broken\n", "b.go": "package other\n",
+		}, "/...", "found packages broken (a.go) and other (b.go)"},
+		{"no module line", map[string]string{"go.mod": "go 1.27\n", "a.go": "package a\n"}, "/...", "/go.mod: no module line"},
+		{"unreadable module", map[string]string{"go.mod/keep": "", "a.go": "package a\n"}, "/...", "/go.mod: read "},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -115,7 +178,8 @@ func Test_avwn01cy_LoadFailsOnBrokenCode(t *testing.T) {
 
 func Test_vmg0435b_LoadFailureIsOneFatalf(t *testing.T) {
 	t.Parallel()
-	// Arrange: testdata/load/typeerrors holds a type error in each of its two files.
+	// Arrange: testdata/load/typeerrors holds a type error in each of its two files, and a test file,
+	// so that both files are type-checked twice: alone and with the test file.
 	rec := record(t)
 
 	// Act
@@ -126,10 +190,52 @@ func Test_vmg0435b_LoadFailureIsOneFatalf(t *testing.T) {
 		t.Fatalf("fatal failures %q, want exactly one", rec.fatals)
 	}
 	for _, want := range []string{"testdata/load/typeerrors/a.go:3:13: ", "testdata/load/typeerrors/b.go:3:16: "} {
-		if !strings.Contains(rec.fatals[0], want) {
-			t.Errorf("fatal failure %q does not name %q", rec.fatals[0], want)
+		if n := strings.Count(rec.fatals[0], want); n != 1 {
+			t.Errorf("fatal failure %q names %q %d times, want once", rec.fatals[0], want, n)
 		}
 	}
+}
+
+func Test_www8fges_LoadReportsSyntaxErrorsAlone(t *testing.T) {
+	t.Parallel()
+	// Arrange: a.go holds two syntax errors, and b.go uses what a.go would declare.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module broken\n\ngo 1.27\n",
+		"a.go":   "package broken\n\nfunc A() { return ) }\n\nfunc B() { return ) }\n",
+		"b.go":   "package broken\n\nvar b = A\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/...")
+
+	// Assert
+	if len(rec.fatals) != 1 {
+		t.Fatalf("fatal failures %q, want exactly one", rec.fatals)
+	}
+	for _, want := range []string{"/a.go:3:19: ", "/a.go:5:12: "} {
+		if n := strings.Count(rec.fatals[0], want); n != 1 {
+			t.Errorf("fatal failure %q names %q %d times, want once", rec.fatals[0], want, n)
+		}
+	}
+	if n := strings.Count(rec.fatals[0], ".go:"); n != 2 {
+		t.Errorf("fatal failure %q names %d positions, want a.go's two syntax errors alone", rec.fatals[0], n)
+	}
+}
+
+func Test_eyazerq4_LoadTellsTheModuleFromAPrefixOfItsPath(t *testing.T) {
+	t.Parallel()
+	// Arrange: testdata/load/prefix is module str, and its a.go imports strings.
+	rec := record(t)
+
+	// Act
+	code := ssca.Load(rec, "./testdata/load/prefix/...")
+
+	// Assert
+	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	wantErrors(t, rec, []string{
+		"ssca: testdata/load/prefix/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+	})
 }
 
 func Test_q62497et_LoadFailsOnThirdPartyImportsOfTestFiles(t *testing.T) {

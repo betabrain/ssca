@@ -25,3 +25,9 @@ type (
 
 // Single is documented on its declaration.
 type Single int
+
+// An Only
+type Only int
+
+// The
+type The int

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,23 +17,58 @@ import (
 
 // recorder is a testing.TB that keeps what ssca reports instead of failing the test, so that a
 // test can compare the failures of a rule with the ones it expects. Every other method goes to the
-// test's own TB.
+// test's own TB. Like testing's own TB it remembers the functions that called Helper, and records
+// for each failure the function it would be reported at: the first caller that is no helper.
 type recorder struct {
 	testing.TB
-	errors []string
-	fatals []string
+	errors  []string
+	fatals  []string
+	helpers map[string]bool
+	callers []string
 }
 
-func record(t *testing.T) *recorder { return &recorder{TB: t} }
+func record(t *testing.T) *recorder { return &recorder{TB: t, helpers: map[string]bool{}} }
 
-func (r *recorder) Helper() {}
+func (r *recorder) Helper() {
+	if pc, _, _, ok := runtime.Caller(1); ok {
+		r.helpers[runtime.FuncForPC(pc).Name()] = true
+	}
+}
 
 func (r *recorder) Errorf(format string, args ...any) {
 	r.errors = append(r.errors, fmt.Sprintf(format, args...))
+	r.callers = append(r.callers, r.reportedAt())
 }
 
 func (r *recorder) Fatalf(format string, args ...any) {
 	r.fatals = append(r.fatals, fmt.Sprintf(format, args...))
+	r.callers = append(r.callers, r.reportedAt())
+}
+
+// reportedAt is the function a failure is reported at: the first caller of Errorf or Fatalf that
+// did not call Helper.
+func (r *recorder) reportedAt() string {
+	pcs := make([]uintptr, 64)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)])
+	for {
+		frame, more := frames.Next()
+		if !r.helpers[frame.Function] {
+			return frame.Function
+		}
+		if !more {
+			return ""
+		}
+	}
+}
+
+// checker is a rule of any kind, ready to be checked.
+type checker interface{ Check(t testing.TB) }
+
+// checkEach checks every rule through t.
+func checkEach(t testing.TB, rules []checker) {
+	for _, rule := range rules {
+		rule.Check(t)
+	}
 }
 
 // wantErrors fails the test unless the recorded errors are exactly want, in order.

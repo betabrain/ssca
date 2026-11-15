@@ -1,6 +1,7 @@
 package ssca_test
 
 import (
+	"strings"
 	"testing"
 
 	"10kpm/ssca"
@@ -8,9 +9,12 @@ import (
 
 func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
 	t.Parallel()
-	// Arrange: testdata/tests holds TestMain, a benchmark, an example, helpers, a method, a
-	// misnamed and a mistyped function, and a test function in a non-test file. None carries a
-	// marker, so HaveAAAMarkers reports every test selected.
+	// Arrange: testdata/tests holds TestMain, a benchmark, an example, helpers, a method, names
+	// whose rest starts with a lower-case letter (Testlower, Testzed, Testaé), functions of the
+	// wrong shape (a parameter of another type, two parameters, a result, type parameters,
+	// testing.T by value, a fuzz target taking *testing.T, a pointer to a local T, to error and to
+	// a slice), and a test function in a non-test file. TestÄrger is a test: Ä is upper case. None
+	// carries a marker, so HaveAAAMarkers reports every test selected.
 	rec := record(t)
 	code := ssca.Load(rec, "./testdata/tests/...")
 
@@ -28,7 +32,34 @@ func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
 		"ssca: testdata/tests/a_test.go:15:6: test FuzzThing: no // Act marker [HaveAAAMarkers]",
 		"ssca: testdata/tests/a_test.go:15:6: test FuzzThing: no // Arrange marker [HaveAAAMarkers]",
 		"ssca: testdata/tests/a_test.go:15:6: test FuzzThing: no // Assert marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:37:6: test TestÄrger: no // Act marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:37:6: test TestÄrger: no // Arrange marker [HaveAAAMarkers]",
+		"ssca: testdata/tests/a_test.go:37:6: test TestÄrger: no // Assert marker [HaveAAAMarkers]",
 	})
+}
+
+func Test_xc1y668x_TestsLeavesOutTestsWithoutABody(t *testing.T) {
+	t.Parallel()
+	// Arrange: TestNoBody is declared without a body, as a test written in assembly would be.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod":    "module nobody\n\ngo 1.27\n",
+		"a_test.go": "package nobody\n\nimport \"testing\"\n\nfunc TestNoBody(t *testing.T)\n\nfunc TestWithBody(t *testing.T) {}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Tests().Must().HaveAAAMarkers().Check(rec)
+
+	// Assert
+	if len(rec.fatals) > 0 || len(rec.errors) != 3 {
+		t.Fatalf("errors %q, fatal failures %q, want three errors and no fatal one", rec.errors, rec.fatals)
+	}
+	for _, e := range rec.errors {
+		if !strings.Contains(e, "a_test.go:7:6: test TestWithBody: no // ") {
+			t.Errorf("error %q, want one about TestWithBody alone", e)
+		}
+	}
 }
 
 func Test_demdvhpc_HaveAAAMarkersReportsMarkerFaults(t *testing.T) {
@@ -41,6 +72,7 @@ func Test_demdvhpc_HaveAAAMarkersReportsMarkerFaults(t *testing.T) {
 			"ssca: testdata/conditions/aaa/bad/aaa_test.go:27:6: test Test_dddddddd_None: no // Act marker [HaveAAAMarkers]",
 			"ssca: testdata/conditions/aaa/bad/aaa_test.go:27:6: test Test_dddddddd_None: no // Arrange marker [HaveAAAMarkers]",
 			"ssca: testdata/conditions/aaa/bad/aaa_test.go:27:6: test Test_dddddddd_None: no // Assert marker [HaveAAAMarkers]",
+			"ssca: testdata/conditions/aaa/bad/aaa_test.go:32:2: test Test_eeeeeeee_Late: // Act after // Assert [HaveAAAMarkers]",
 		}},
 		{"good", "./testdata/conditions/aaa/good/...", nil},
 	}
@@ -69,6 +101,7 @@ func Test_yvmam7f1_HaveAAAMarkersWantsEveryMarkerInACaseLiteral(t *testing.T) {
 			"ssca: testdata/conditions/table/bad/table_test.go:21:2: test Fuzz_bbbbbbbb_AssertOutside: // Arrange outside the f.Fuzz literal [HaveAAAMarkers]",
 			"ssca: testdata/conditions/table/bad/table_test.go:28:2: test Fuzz_bbbbbbbb_AssertOutside: // Assert outside the f.Fuzz literal [HaveAAAMarkers]",
 			"ssca: testdata/conditions/table/bad/table_test.go:33:2: test Test_cccccccc_ArrangeOutside: // Arrange outside the t.Run literal [HaveAAAMarkers]",
+			"ssca: testdata/conditions/table/bad/table_test.go:48:2: test Test_dddddddd_RunInsideOtherCalls: // Arrange outside the t.Run literal [HaveAAAMarkers]",
 		}},
 		{"good", "./testdata/conditions/table/good/...", nil},
 	}

@@ -23,3 +23,27 @@ func TestWrongParam(n int) {}
 func helper(t *testing.T) {}
 
 func (suite) TestMethod(t *testing.T) {}
+
+func TestTwoParams(t *testing.T, n int) {}
+
+func TestResult(t *testing.T) error { return nil }
+
+func TestGeneric[P any](t *testing.T) {}
+
+func TestValue(t testing.T) {}
+
+func FuzzWrongParam(t *testing.T) {}
+
+func TestÄrger(t *testing.T) {}
+
+func Testzed(t *testing.T) {}
+
+func Testaé(t *testing.T) {}
+
+type T struct{}
+
+func TestLocalT(t *T) {}
+
+func TestPointerToError(e *error) {}
+
+func TestPointerToSlice(t *[]int) {}

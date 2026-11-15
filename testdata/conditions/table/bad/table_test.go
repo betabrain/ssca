@@ -43,3 +43,31 @@ func Test_cccccccc_ArrangeOutside(t *testing.T) {
 		})
 	}
 }
+
+func Test_dddddddd_RunInsideOtherCalls(t *testing.T) {
+	// Arrange
+	each := func(f func()) { f() }
+	each(func() {
+		t.Run("in a plain call's literal", func(t *testing.T) {
+			// Act
+			// Assert
+		})
+	})
+	runner{}.Report(t.Run("as an argument", func(t *testing.T) {
+		// Act
+		// Assert
+	}), "argument")
+	runner{}.Do(func() {
+		t.Run("in a method's literal", func(t *testing.T) {
+			// Act
+			// Assert
+		})
+	})
+}
+
+// runner takes a literal that is not a case, and a result of t.Run.
+type runner struct{}
+
+func (runner) Do(f func()) { f() }
+
+func (runner) Report(ok bool, what string) {}

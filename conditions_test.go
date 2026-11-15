@@ -219,6 +219,7 @@ func Test_cv0js45a_FuncsHaveDocCommentReportsMissingDocs(t *testing.T) {
 			"ssca: testdata/conditions/docs/bad/docs.go:3:6: function Bare: no doc comment [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:6:6: function Wrong: doc comment does not start with Wrong [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:15:13: method Kind.String: doc comment does not start with String [HaveDocComment]",
+			"ssca: testdata/conditions/docs/bad/docs.go:39:6: function Directive: no doc comment [HaveDocComment]",
 		}},
 		{"good", "./testdata/conditions/docs/good/...", nil},
 	}
@@ -245,6 +246,7 @@ func Test_hxky4zfz_TypesHaveDocCommentReportsMissingDocs(t *testing.T) {
 			"ssca: testdata/conditions/docs/bad/docs.go:17:6: type Naked: no doc comment [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:23:6: type Other: doc comment does not start with Other [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:28:2: type Loose: no doc comment [HaveDocComment]",
+			"ssca: testdata/conditions/docs/bad/docs.go:35:2: type Square: no doc comment [HaveDocComment]",
 		}},
 		{"good", "./testdata/conditions/docs/good/...", nil},
 	}
@@ -272,6 +274,7 @@ func Test_nw7kr4dd_PackagesNotCallReportsUses(t *testing.T) {
 			"ssca: testdata/conditions/calls/bad/core/core.go:13:5: uses os.Getenv [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:14:3: uses panic [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:17:2: uses (*strings.Builder).Reset [NotCall]",
+			"ssca: testdata/conditions/calls/bad/core/dot.go:6:31: uses os.Getenv [NotCall]",
 		}},
 		{"good", "./testdata/conditions/calls/good/...", nil},
 	}
@@ -300,6 +303,7 @@ func Test_hk7yj2va_FilesNotCallReportsUses(t *testing.T) {
 			"ssca: testdata/conditions/calls/bad/core/core.go:14:3: uses panic [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:17:2: uses (*strings.Builder).Reset [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core_test.go:8:34: uses time.Now [NotCall]",
+			"ssca: testdata/conditions/calls/bad/core/dot.go:6:31: uses os.Getenv [NotCall]",
 		}},
 		{"good", "./testdata/conditions/calls/good/...", nil},
 	}
@@ -328,6 +332,8 @@ func Test_z8ddgqtt_PackagesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
 			"ssca: testdata/conditions/vars/bad/core/core.go:26:2: var cache: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/core.go:27:2: var enabled: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/core.go:27:11: var verbose: not of an allowed kind [HaveNoVarsExcept]",
+			"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
+			"ssca: testdata/conditions/vars/bad/core/more.go:9:5: var posix: not of an allowed kind [HaveNoVarsExcept]",
 		}},
 		{"good", "./testdata/conditions/vars/good/...", nil},
 	}
@@ -356,6 +362,7 @@ func Test_wjqfw16f_FilesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
 			"ssca: testdata/conditions/vars/bad/core/core.go:27:2: var enabled: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/core.go:27:11: var verbose: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/core_test.go:5:5: var fixture: not of an allowed kind [HaveNoVarsExcept]",
+			"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
 		}},
 		{"good", "./testdata/conditions/vars/good/...", nil},
 	}
@@ -373,6 +380,54 @@ func Test_wjqfw16f_FilesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
 			wantErrors(t, rec, tc.want)
 		})
 	}
+}
+
+func Test_dfhq33z0_HaveNoVarsExceptNoKindReportsEveryVar(t *testing.T) {
+	t.Parallel()
+	// Arrange: with no kind allowed, sentinel errors, regexps and embed targets count too.
+	rec := record(t)
+	code := ssca.Load(rec, "./testdata/conditions/vars/bad/...")
+
+	// Act
+	code.Files().Must().HaveNoVarsExcept().Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/conditions/vars/bad/core/core.go:11:5: var ErrGone: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:14:5: var ErrWrapped: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:16:5: var word: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:19:5: var source: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:23:5: var counter: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:26:2: var cache: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:27:2: var enabled: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:27:11: var verbose: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core_test.go:5:5: var fixture: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/more.go:9:5: var posix: not of an allowed kind [HaveNoVarsExcept]",
+	})
+}
+
+func Test_yqvvbxnc_HaveNoVarsExceptOneKindReportsTheOthers(t *testing.T) {
+	t.Parallel()
+	// Arrange: only compiled regexps are allowed, so sentinel errors and embed targets are reported.
+	rec := record(t)
+	code := ssca.Load(rec, "./testdata/conditions/vars/bad/...")
+
+	// Act
+	code.Files().Must().HaveNoVarsExcept(ssca.CompiledRegexp).Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/conditions/vars/bad/core/core.go:11:5: var ErrGone: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:14:5: var ErrWrapped: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:19:5: var source: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:23:5: var counter: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:26:2: var cache: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:27:2: var enabled: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core.go:27:11: var verbose: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/core_test.go:5:5: var fixture: not of an allowed kind [HaveNoVarsExcept]",
+		"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
+	})
 }
 
 func Test_j8mftq10_PackagesHaveNoInitReportsInitFunctions(t *testing.T) {

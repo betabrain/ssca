@@ -14,12 +14,12 @@ const selectFixture = "./testdata/select/..."
 
 func Test_j04ktwde_HaveImportPathKeepsMatchingPackages(t *testing.T) {
 	t.Parallel()
-	// Arrange
+	// Arrange: select/app/... matches no package; select/appcore only shares its text.
 	rec := record(t)
 	code := ssca.Load(rec, selectFixture)
 
 	// Act
-	code.Packages().That().HaveImportPath("select/core", "select/web/...").Must().HaveNameMatching("^$").Check(rec)
+	code.Packages().That().HaveImportPath("select/core", "select/web/...", "select/app/...").Must().HaveNameMatching("^$").Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
@@ -221,4 +221,35 @@ func Test_m4gpz68b_TypesStartFromNonTestFiles(t *testing.T) {
 		"ssca: testdata/select/core/core.go:16:6: type state: name does not match ^$ [HaveNameMatching]",
 		"ssca: testdata/select/web/web.go:7:6: type Page: name does not match ^$ [HaveNameMatching]",
 	})
+}
+
+func Test_jhrpvy60_StdSelectsNoLoadedPackage(t *testing.T) {
+	t.Parallel()
+	// The loaded packages are the module's own, so std, the standard library, matches none of them.
+	code := ssca.Load(t, selectFixture)
+	cases := []struct {
+		name string
+		rule checker
+		want []string
+	}{
+		{"HaveImportPath", code.Packages().That().HaveImportPath("std").Must().HaveNameMatching("^$"), []string{
+			`ssca: Packages().That().HaveImportPath("std").Must().HaveNameMatching("^$"): the selection is empty, and a rule that matches nothing proves nothing; AllowEmpty() permits it`,
+		}},
+		{"InPackage", code.Files().That().InPackage("std").Must().HaveNameMatching("^$"), []string{
+			`ssca: Files().That().InPackage("std").Must().HaveNameMatching("^$"): the selection is empty, and a rule that matches nothing proves nothing; AllowEmpty() permits it`,
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+
+			// Act
+			tc.rule.Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
 }

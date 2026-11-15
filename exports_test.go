@@ -63,12 +63,33 @@ func Test_dbqrdn1r_ExportExactlyPinsMembersOfExportedTypes(t *testing.T) {
 				"Shape", "Shape.Area",
 				"List", "List.Items", "List.Len",
 				"Wrapped",
+				"Pair", "Holder", "Holder.List", "Holder.Pair", "Holder.Stringer",
 			).Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)
 		})
 	}
+}
+
+func Test_f3xtjzwe_ExportExactlyNamesMethodsOfEveryReceiverForm(t *testing.T) {
+	t.Parallel()
+	// Arrange: receivers in parentheses, which gofmt would remove from a fixture, and of a type with
+	// two type parameters.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module forms\n\ngo 1.27\n",
+		"forms.go": "package forms\n\n// T is a type.\ntype T struct{}\n\n// M has a receiver in parentheses.\n" +
+			"func (t (*T)) M() {}\n\n// Pair has two type parameters.\ntype Pair[K comparable, V any] struct{}\n\n" +
+			"// Swap has a receiver with two type arguments.\nfunc (p Pair[K, V]) Swap() {}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Packages().Must().ExportExactly("T", "T.M", "Pair", "Pair.Swap").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, nil)
 }
 
 func Test_z7ta72a3_ExportExactlyRejectsInvalidNames(t *testing.T) {
@@ -79,16 +100,17 @@ func Test_z7ta72a3_ExportExactlyRejectsInvalidNames(t *testing.T) {
 
 	// Act
 	code.Packages().Must().ExportExactly().ExportExactly("load").ExportExactly("Code.packages").
-		ExportExactly("A.B.C").ExportExactly("Load", "Load").Check(rec)
+		ExportExactly("A.B.C").ExportExactly("Load()").ExportExactly("Load", "Load").Check(rec)
 
 	// Assert
-	const chain = `ssca: Packages().Must().ExportExactly().ExportExactly("load").ExportExactly("Code.packages").ExportExactly("A.B.C").ExportExactly("Load", "Load"): `
+	const chain = `ssca: Packages().Must().ExportExactly().ExportExactly("load").ExportExactly("Code.packages").ExportExactly("A.B.C").ExportExactly("Load()").ExportExactly("Load", "Load"): `
 	const want = ": want an exported identifier, or two joined by a dot"
 	wantErrors(t, rec, []string{
 		chain + "ExportExactly(): no name",
 		chain + `ExportExactly("load"): invalid name "load"` + want,
 		chain + `ExportExactly("Code.packages"): invalid name "Code.packages"` + want,
 		chain + `ExportExactly("A.B.C"): invalid name "A.B.C"` + want,
+		chain + `ExportExactly("Load()"): invalid name "Load()"` + want,
 		chain + `ExportExactly("Load", "Load"): "Load" listed twice`,
 	})
 }
