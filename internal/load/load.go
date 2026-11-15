@@ -6,6 +6,7 @@
 package load
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -16,6 +17,7 @@ import (
 	"go/types"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -27,8 +29,9 @@ import (
 
 // Load loads the packages pattern names, relative to the working directory: a directory, or a
 // directory and every directory below it with "/...", skipping directories named testdata or
-// vendor, starting with "." or "_", and nested modules. It returns every error it finds, each
-// naming its position, joined. With the module it returns an importer that goes on resolving
+// vendor, starting with "." or "_", nested modules, and those go.mod ignores. It returns every
+// error it finds, each naming its position in the file as it is, whatever //line directives say,
+// joined. With the module it returns an importer that goes on resolving
 // import paths as the module's files import them, a package the Load did not check included. A
 // package of a module that go.mod requires is opaque (requires.go).
 func Load(pattern string) (model.Module, types.Importer, error) {
@@ -98,6 +101,7 @@ type loader struct {
 	busy     map[string]bool           // the import paths being checked, to catch cycles
 	standard map[string]bool           // the module's imports that resolved to the standard library
 	requires []string                  // the module paths go.mod requires
+	ignores  []string                  // the directory paths go.mod ignores, as written
 	opaque   map[token.Pos]bool        // the import paths, by position, of the module's imports of a required module
 	errs     []error
 }
@@ -158,13 +162,14 @@ func (l *loader) findModule(start string) error {
 	}
 }
 
-// readGoMod reads go.mod's module path, its go version and the paths of the modules it requires,
-// by require lines and in require blocks; it ignores every other directive.
+// readGoMod reads go.mod's module path, its go version, the paths of the modules it requires and
+// the directories it ignores, by lines and in blocks; it ignores every other directive. A
+// parenthesis is a token of its own, as go reads it: require( opens a block.
 func (l *loader) readGoMod(dir, text string) error {
 	block := ""
 	for _, line := range strings.Split(text, "\n") {
 		line, _, _ = strings.Cut(line, "//")
-		fields := unquoted(strings.Fields(line))
+		fields := unquoted(strings.Fields(strings.NewReplacer("(", " ( ", ")", " ) ").Replace(line)))
 		switch {
 		case len(fields) == 2 && fields[1] == "(":
 			block = fields[0]
@@ -172,9 +177,13 @@ func (l *loader) readGoMod(dir, text string) error {
 			block = ""
 		case block == "require" && len(fields) == 2:
 			l.requires = append(l.requires, fields[0])
+		case block == "ignore" && len(fields) == 1:
+			l.ignores = append(l.ignores, fields[0])
 		case block != "":
 		case len(fields) == 3 && fields[0] == "require":
 			l.requires = append(l.requires, fields[1])
+		case len(fields) == 2 && fields[0] == "ignore":
+			l.ignores = append(l.ignores, fields[1])
 		case len(fields) == 2 && fields[0] == "module":
 			l.path = fields[1]
 		case len(fields) == 2 && fields[0] == "go":
@@ -199,7 +208,8 @@ func unquoted(fields []string) []string {
 	return out
 }
 
-// directories lists base, and with recursive every directory below it that the pattern reaches.
+// directories lists base, and with recursive every directory below it that the pattern reaches:
+// base too only when go.mod does not ignore it.
 func (l *loader) directories(base string, recursive bool) ([]string, error) {
 	if !recursive {
 		return []string{base}, nil
@@ -211,6 +221,9 @@ func (l *loader) directories(base string, recursive bool) ([]string, error) {
 		}
 		if !entry.IsDir() {
 			return nil
+		}
+		if l.ignored(path) {
+			return filepath.SkipDir
 		}
 		if path != base {
 			name := entry.Name()
@@ -228,6 +241,27 @@ func (l *loader) directories(base string, recursive bool) ([]string, error) {
 		return nil, fmt.Errorf("walk %s: %w", l.rel(base), err)
 	}
 	return dirs, nil
+}
+
+// ignored reports whether go.mod's ignore directives name directory, a directory of the module, or
+// one above it, as go matches them: a path that starts with ./ is one directory relative to the
+// module's root, any other path every directory whose path ends in it.
+func (l *loader) ignored(directory string) bool {
+	rel, err := filepath.Rel(l.root, directory)
+	if err != nil {
+		return false
+	}
+	within := "/" + filepath.ToSlash(rel) + "/"
+	for _, ignore := range l.ignores {
+		if fromRoot, ok := strings.CutPrefix(ignore, "./"); ok {
+			if strings.HasPrefix(within, "/"+path.Clean(fromRoot)+"/") {
+				return true
+			}
+		} else if strings.Contains(within, "/"+path.Clean(ignore)+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // importPath is the import path of a directory of the module.
@@ -324,7 +358,7 @@ func (l *loader) checkInternal(importer string, file *ast.File) {
 		parent, internal := internalParent(path)
 		// The standard library's internal packages are rooted in GOROOT, outside every module.
 		if internal && (!l.inModule(path) || !strings.HasPrefix(importer+"/", parent)) {
-			l.errs = append(l.errs, fmt.Errorf("%s: use of internal package %s not allowed", l.fset.Position(spec.Path.Pos()), path))
+			l.errs = append(l.errs, fmt.Errorf("%s: use of internal package %s not allowed", l.fset.PositionFor(spec.Path.Pos(), false), path))
 		}
 	}
 }
@@ -359,6 +393,8 @@ func (l *loader) parseFiles(directory string, names []string, mode parser.Mode, 
 		var list scanner.ErrorList
 		if errors.As(err, &list) {
 			for _, e := range list {
+				// The parser names the position as a //line directive moves it; its offset is the file's own.
+				e.Pos = filePosition(display(path), src, e.Pos.Offset)
 				l.errs = append(l.errs, e)
 			}
 			continue
@@ -372,6 +408,19 @@ func (l *loader) parseFiles(directory string, names []string, mode parser.Mode, 
 	return files
 }
 
+// filePosition is the position at offset in the file name holds src, by its own lines and columns,
+// whatever //line directives it holds.
+func filePosition(name string, src []byte, offset int) token.Position {
+	offset = min(max(offset, 0), len(src))
+	before := src[:offset]
+	return token.Position{
+		Filename: name,
+		Offset:   offset,
+		Line:     1 + bytes.Count(before, []byte("\n")),
+		Column:   offset - bytes.LastIndexByte(before, '\n'),
+	}
+}
+
 func newInfo() *types.Info {
 	return &types.Info{
 		Types: map[ast.Expr]types.TypeAndValue{},
@@ -381,13 +430,26 @@ func newInfo() *types.Info {
 }
 
 // config is the type-checker configuration for the module's own packages.
-func (l *loader) config(importer types.Importer) *types.Config {
+func (l *loader) config(importer types.Importer, report func(error)) *types.Config {
 	return &types.Config{
 		Importer:  importer,
 		GoVersion: l.version,
 		Sizes:     types.SizesFor("gc", l.ctxt.GOARCH),
-		Error:     l.record,
+		Error:     report,
 	}
+}
+
+// check type-checks files as the package path, resolving imports through importer, into info, and
+// keeps every error but those the opaque packages explain (requires.go). It returns the package as
+// far as it type-checks.
+func (l *loader) check(path string, importer types.Importer, files []*ast.File, info *types.Info) *types.Package {
+	var reported []error
+	// Every error goes to the configuration's Error; Check returns only the first of them.
+	pkg, _ := l.config(importer, func(err error) { reported = append(reported, err) }).Check(path, l.fset, files, info)
+	for _, err := range reported {
+		l.record(err, files, info)
+	}
+	return pkg
 }
 
 // checkVariants type-checks a matched package as go test builds it: the package, the package with
@@ -399,28 +461,67 @@ func (l *loader) checkVariants(d *dir) {
 		return
 	}
 	if len(d.tests) > 0 {
+		l.checkTestCycles(d)
 		d.info = newInfo()
-		// Every error went to the configuration's Error; Check returns only the first of them.
-		under, _ = l.config(l).Check(d.path, l.fset, slices.Concat(d.files, d.tests), d.info)
+		under = l.check(d.path, l, slices.Concat(d.files, d.tests), d.info)
 		l.variants[d.path] = under
 	}
 	if len(d.xtests) > 0 {
 		d.xinfo = newInfo()
 		xtest := variant{loader: l, path: d.path, pkg: under, checked: map[string]*types.Package{}}
-		l.variants[d.path+"_test"], _ = l.config(xtest).Check(d.path+"_test", l.fset, d.xtests, d.xinfo)
+		l.variants[d.path+"_test"] = l.check(d.path+"_test", xtest, d.xtests, d.xinfo)
 	}
+}
+
+// checkTestCycles records each import of an in-package test file of d that reaches d's package
+// through the module's packages, directly or not: go test builds no such package.
+func (l *loader) checkTestCycles(d *dir) {
+	for _, file := range d.tests {
+		for _, spec := range file.Imports {
+			path, err := strconv.Unquote(spec.Path.Value)
+			if err != nil || !l.inModule(path) {
+				continue
+			}
+			pkg, err := l.Import(path)
+			if err != nil {
+				continue // the check of the test variant reports it at the import
+			}
+			if path == d.path || reaches(l, pkg, d.path, map[string]bool{}) {
+				l.errs = append(l.errs, fmt.Errorf("%s: import cycle not allowed in test: %s imports %s",
+					l.fset.PositionFor(spec.Path.Pos(), false), path, d.path))
+			}
+		}
+	}
+}
+
+// reaches reports whether pkg, a package of the module, imports the package target, directly or
+// through other packages of the module.
+func reaches(l *loader, pkg *types.Package, target string, seen map[string]bool) bool {
+	for _, imp := range pkg.Imports() {
+		switch {
+		case imp.Path() == target:
+			return true
+		case seen[imp.Path()] || !l.inModule(imp.Path()):
+		default:
+			seen[imp.Path()] = true
+			if reaches(l, imp, target, seen) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (l *loader) modelOf(d *dir) model.Package {
 	files := make([]model.File, 0, len(d.files)+len(d.tests)+len(d.xtests))
 	for _, f := range d.files {
-		files = append(files, model.NewFile(l.fset.Position(f.Package).Filename, f, d.info, false))
+		files = append(files, model.NewFile(l.fset.PositionFor(f.Package, false).Filename, f, d.info, false))
 	}
 	for _, f := range d.tests {
-		files = append(files, model.NewFile(l.fset.Position(f.Package).Filename, f, d.info, true))
+		files = append(files, model.NewFile(l.fset.PositionFor(f.Package, false).Filename, f, d.info, true))
 	}
 	for _, f := range d.xtests {
-		files = append(files, model.NewFile(l.fset.Position(f.Package).Filename, f, d.xinfo, true))
+		files = append(files, model.NewFile(l.fset.PositionFor(f.Package, false).Filename, f, d.xinfo, true))
 	}
 	slices.SortFunc(files, func(a, b model.File) int { return strings.Compare(a.Name(), b.Name()) })
 	return model.NewPackage(d.path, d.name, files)
@@ -451,32 +552,14 @@ func (v variant) ImportFrom(path, from string, mode types.ImportMode) (*types.Pa
 		return pkg, nil
 	}
 	pkg, err := v.loader.ImportFrom(path, from, mode)
-	if err != nil || !v.loader.inModule(path) || !v.reachesTested(pkg, map[string]bool{}) {
+	if err != nil || !v.loader.inModule(path) || !reaches(v.loader, pkg, v.path, map[string]bool{}) {
 		return pkg, err
 	}
 	// The loader has checked the package once and recorded its errors, an import cycle among them;
 	// this check finds the same errors again, and the loader reports each once.
-	again, _ := v.loader.config(v).Check(path, v.loader.fset, v.loader.dirs[path].files, nil)
+	again := v.loader.check(path, v, v.loader.dirs[path].files, newInfo())
 	v.checked[path] = again
 	return again, nil
-}
-
-// reachesTested reports whether pkg, a package of the module, imports the package under test,
-// directly or through other packages of the module.
-func (v variant) reachesTested(pkg *types.Package, seen map[string]bool) bool {
-	for _, imp := range pkg.Imports() {
-		switch {
-		case imp.Path() == v.path:
-			return true
-		case seen[imp.Path()] || !v.loader.inModule(imp.Path()):
-		default:
-			seen[imp.Path()] = true
-			if v.reachesTested(imp, seen) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // Import implements types.Importer.
@@ -530,9 +613,7 @@ func (l *loader) checkModule(path string) (*types.Package, error) {
 		return nil, fmt.Errorf("no package %s in module %s", path, l.path)
 	}
 	d.info = newInfo()
-	// Every error went to the configuration's Error; Check returns only the first of them.
-	pkg, _ := l.config(l).Check(path, l.fset, d.files, d.info)
-	return pkg, nil
+	return l.check(path, l, d.files, d.info), nil
 }
 
 // nestedModule returns the go.mod, relative to the module's root, of the nearest nested module that

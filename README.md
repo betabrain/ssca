@@ -72,7 +72,10 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
 - **Dependencies are opaque.** A package of a module that `go.mod` requires is not read
   (decision `nne2bf1a`): the module's code loads, and every rule judges it, but what it takes from
   a dependency carries no type, so no condition can name a dependency's function or see a call of
-  one. A file that imports a module `go.mod` does not require fails the load.
+  one. The members a type gains from a dependency's type it embeds carry no type either: a
+  selector naming one, or the type's use as an interface value, loads unjudged, even where
+  `go build` would find the member missing. A file that imports a module `go.mod` does not
+  require fails the load.
 - **The standard library stays in memory.** It is type-checked once per test process and shared
   by every `Load` (decision `nehegqjq`): the one package-level var of ssca besides sentinel errors
   and regexps, by the owner's choice. `HaveNoVarsExcept` reports it like any other var; the

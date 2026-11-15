@@ -128,7 +128,7 @@ func (c chain[U]) check(t testing.TB) {
 	var violations []violation
 	for _, cond := range c.conditions {
 		for _, f := range cond.judge(c.units) {
-			violations = append(violations, violation{at: c.module.Fset().Position(f.pos), text: f.detail + " [" + cond.name + "]"})
+			violations = append(violations, violation{at: c.module.Fset().PositionFor(f.pos, false), text: f.detail + " [" + cond.name + "]"})
 		}
 	}
 	slices.SortStableFunc(violations, func(a, b violation) int {

@@ -23,12 +23,16 @@ type Code struct {
 
 // Load loads the packages that pattern names, relative to the directory the test runs in: a
 // directory, or a directory and everything below it with "/...". Below it, directories named
-// testdata or vendor, starting with "." or "_", and nested modules are skipped. Load fails the test
-// with one t.Fatalf listing every error when the pattern matches no package, the code does not
-// parse or type-check, or it imports what go build would not: a package of a module that go.mod
-// does not require, a nested module's included, or an internal package Go's rule forbids. A package
-// of a module that go.mod requires is opaque: Load reads none of its files, and what the module
-// takes from it carries no type, so no condition can name it.
+// testdata or vendor, starting with "." or "_", nested modules, and the directories go.mod's
+// ignore directives name are skipped. Load fails the test with one t.Fatalf listing every error
+// when the pattern matches no package, the code does not parse or type-check, or it imports what
+// go build or go test would not: a package of a module that go.mod does not require, a nested
+// module's included, a package of cmd, the go command's own module, an internal package Go's rule
+// forbids, or, from an in-package test file, a package that imports the package under test. A
+// package of a module that go.mod requires is opaque: Load reads none of its files, and what the
+// module takes from it carries no type, so no condition can name it; nor do the members a type of
+// the module gains from an opaque type it embeds. Positions and file names are the files' own,
+// whatever //line directives they hold.
 func Load(t testing.TB, pattern string) Code {
 	t.Helper()
 	module, imports, err := load.Load(pattern)

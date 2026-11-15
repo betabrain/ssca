@@ -116,12 +116,19 @@ func (s *stdlib) forModule(path, module string) (*types.Package, error) {
 	if s.goroot == "" {
 		return nil, errors.New("GOROOT is unknown, so the standard library cannot be loaded")
 	}
+	if inCmd(path) {
+		return nil, fmt.Errorf("%s is in cmd, the go command's own module, which no module can import", path)
+	}
 	dir, ok := s.dirOf(path, false)
 	if !ok {
 		return nil, fmt.Errorf("%s is neither in the standard library nor in module %s; ssca loads no other module", path, module)
 	}
 	return s.get(dir)
 }
+
+// inCmd reports whether path is cmd or below it: GOROOT/src/cmd holds the module of the go command
+// and its tools, which is no part of the standard library.
+func inCmd(path string) bool { return path == "cmd" || strings.HasPrefix(path, "cmd/") }
 
 // forGoroot returns the package path as a package of GOROOT imports it, which finds what GOROOT
 // vendors as go does.
@@ -153,10 +160,10 @@ func (s *stdlib) dirOf(path string, fromGoroot bool) (string, bool) {
 	return result.dir, result.ok
 }
 
-// findDir looks for the directory of dirOf in GOROOT. A path into the vendor directory itself is
-// never one an importer may name.
+// findDir looks for the directory of dirOf in GOROOT. A path into the vendor directory itself, or
+// into cmd, is never one an importer may name.
 func (s *stdlib) findDir(path string, fromGoroot bool) (string, bool) {
-	if path == "vendor" || strings.HasPrefix(path, "vendor/") {
+	if path == "vendor" || strings.HasPrefix(path, "vendor/") || inCmd(path) {
 		return "", false
 	}
 	if s.isDirName("src/" + path) {
