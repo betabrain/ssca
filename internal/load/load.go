@@ -303,7 +303,25 @@ func (l *loader) load(pattern string, dirs []string) (model.Module, error) {
 	for _, d := range matched {
 		packages = append(packages, l.modelOf(d))
 	}
-	return model.NewModule(l.fset, packages, l.standard), nil
+	return model.NewModule(l.fset, packages, l.imported(matched), l.standard), nil
+}
+
+// imported returns the packages of the module that the loader checked and are not matched, the
+// ones the matched packages import, directly or not, with their non-test files, by import path.
+func (l *loader) imported(matched []*dir) []model.Package {
+	var out []model.Package
+	for path, d := range l.dirs {
+		if slices.Contains(matched, d) {
+			continue
+		}
+		files := make([]model.File, 0, len(d.files))
+		for _, f := range d.files {
+			files = append(files, model.NewFile(l.fset.PositionFor(f.Package, false).Filename, f, d.info, false))
+		}
+		out = append(out, model.NewPackage(path, d.name, files))
+	}
+	slices.SortFunc(out, func(a, b model.Package) int { return strings.Compare(a.Path(), b.Path()) })
+	return out
 }
 
 // joined returns the errors found, each once, in the order found.

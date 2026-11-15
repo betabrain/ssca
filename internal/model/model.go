@@ -11,24 +11,33 @@ import (
 	"slices"
 )
 
-// Module is the set of packages one Load matched. Its zero value holds no package.
+// Module is the set of packages one Load matched, with the packages of the module they import that
+// it did not match. Its zero value holds no package.
 type Module struct {
 	fset     *token.FileSet
 	packages []Package
+	imported []Package
 	standard map[string]bool
 }
 
 // NewModule returns the module of packages, ordered as given, whose positions fset resolves;
-// standard holds the import paths that resolved to the standard library.
-func NewModule(fset *token.FileSet, packages []Package, standard map[string]bool) Module {
-	return Module{fset: fset, packages: slices.Clone(packages), standard: maps.Clone(standard)}
+// imported holds the packages of the module that they import, directly or not, and the pattern
+// did not match, with their non-test files alone; standard holds the import paths that resolved to
+// the standard library.
+func NewModule(fset *token.FileSet, packages, imported []Package, standard map[string]bool) Module {
+	return Module{fset: fset, packages: slices.Clone(packages), imported: slices.Clone(imported), standard: maps.Clone(standard)}
 }
 
 // Fset resolves the positions of the module's syntax trees; it is nil for the zero Module.
 func (m Module) Fset() *token.FileSet { return m.fset }
 
-// Packages returns the module's packages in import path order.
+// Packages returns the packages the Load matched, in import path order.
 func (m Module) Packages() []Package { return slices.Clone(m.packages) }
+
+// Imported returns the packages of the module that the matched ones import, directly or not, and
+// the Load did not match, in import path order: their non-test files, so that a call into them
+// can be followed. No rule selects them.
+func (m Module) Imported() []Package { return slices.Clone(m.imported) }
 
 // IsStandard reports whether path resolved to a package of the standard library.
 func (m Module) IsStandard(path string) bool { return m.standard[path] }

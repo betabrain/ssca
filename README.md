@@ -87,5 +87,6 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   and reads the one statement between them; `HaveAssertion` reads the statements after the Assert
   marker in the innermost block that holds it. An Assert "can fail" when it calls a failing
   method of package `testing` or hands a testing value to a call, whatever that call does with it.
-  `NotSkip` follows a test into the functions of its own package, not through function values or
-  other packages.
+  `NotSkip` follows a test into the functions of every package of its module that the load
+  holds, through calls and through functions taken as values; it does not follow a value through
+  an interface the module declares, or into a required module.

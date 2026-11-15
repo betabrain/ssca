@@ -40,9 +40,12 @@ func (r TestRule) HaveAAAMarkers() TestRule {
 }
 
 // NotSkip reports each call of Skip, Skipf or SkipNow, on any value of package testing, that a
-// test makes in its body or in a function or method of its package it calls, directly or through
-// others: a skipped test proves nothing, and a helper's skip skips its caller. A call is reported
-// at its position, naming the test, and once for each test that reaches it.
+// test makes in its body or in a function or method of its module it calls, directly or through
+// others: a skipped test proves nothing, and a helper's skip skips its caller. The module's
+// packages are those the Load holds, the ones it imports but the pattern did not match included. A
+// function used as a value counts as called: a method value of Skip, Skipf or SkipNow (skip :=
+// t.Skip) is a skip where it is taken, and a helper taken as a value is followed. A skip is
+// reported at its position, naming the test, and once for each test that reaches it.
 func (r TestRule) NotSkip() TestRule {
 	return TestRule{withNotSkip(r.c)}
 }

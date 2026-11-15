@@ -6,10 +6,12 @@ import (
 	"go/types"
 	"slices"
 	"strings"
+
+	"10kpm/ssca/internal/model"
 )
 
-// NotSkip and its allowances: a skip in a test, or in a function of its package that the test
-// calls, directly or not.
+// NotSkip and its allowances: a skip in a test, or in a function of its module that the test
+// calls or takes as a value, directly or not.
 
 // skipAllowance is one AllowingSkip: the function it allows by name, and the call as written.
 type skipAllowance struct {
@@ -19,15 +21,15 @@ type skipAllowance struct {
 
 // withNotSkip adds NotSkip.
 func withNotSkip(c chain[testUnit]) chain[testUnit] {
-	c = c.add("NotSkip()", skipCondition(nil))
+	c = c.add("NotSkip()", skipCondition(c.module, nil))
 	c.afterSkip = true
 	return c
 }
 
-// skipCondition is NotSkip with the allowances written after it. It reports each skip a test
-// reaches in a function no allowance names, and each allowance whose function no test reaches with
-// a skip.
-func skipCondition(allowances []skipAllowance) condition[testUnit] {
+// skipCondition is NotSkip over the tests of module with the allowances written after it. It
+// reports each skip a test reaches in a function no allowance names, and each allowance whose
+// function no test reaches with a skip.
+func skipCondition(module model.Module, allowances []skipAllowance) condition[testUnit] {
 	return condition[testUnit]{
 		name: "NotSkip",
 		judge: func(units []testUnit) []finding {
@@ -36,10 +38,10 @@ func skipCondition(allowances []skipAllowance) condition[testUnit] {
 				allowed[a.name] = true
 			}
 			seen := map[string]bool{}
-			helpersFor := helperCache()
+			bodies := bodiesOf(module)
 			var found []finding
 			for _, u := range units {
-				for _, s := range skipsOf(u, helpersFor(u)) {
+				for _, s := range skipsOf(u, bodies) {
 					if allowed[s.in] {
 						seen[s.in] = true
 						continue
@@ -59,46 +61,78 @@ func skipCondition(allowances []skipAllowance) condition[testUnit] {
 			return found
 		},
 		allowSkip: func(a skipAllowance) condition[testUnit] {
-			return skipCondition(append(slices.Clone(allowances), a))
+			return skipCondition(module, append(slices.Clone(allowances), a))
 		},
 	}
 }
 
-// skip is one call of Skip, Skipf or SkipNow: where it is, and the function it is in, named as an
-// allowance names it.
+// bodies are the functions and methods with a body of every package of a module, the imported ones
+// included, by the position of their name, each with the type information of its file. A position
+// names one declaration whichever variant of its package type-checked the call that leads to it.
+type bodies map[token.Pos]helper
+
+func bodiesOf(module model.Module) bodies {
+	b := bodies{}
+	for _, pkg := range slices.Concat(module.Packages(), module.Imported()) {
+		for _, file := range pkg.Files() {
+			for _, decl := range file.Syntax().Decls {
+				if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil {
+					b[fn.Name.Pos()] = helper{decl: fn, info: file.Info()}
+				}
+			}
+		}
+	}
+	return b
+}
+
+// skip is one use of Skip, Skipf or SkipNow, a call or a method value: where it is, and the
+// function it is in, named as an allowance names it.
 type skip struct {
 	pos token.Pos
 	in  string
 }
 
-// skipsOf returns the skips a test makes in its body or in the functions of its package it calls,
-// directly or not, each function followed once.
-func skipsOf(u testUnit, h helpers) []skip {
+// skipsOf returns the skips a test makes in its body or in the functions of its module it calls or
+// takes as a value, directly or not, each function followed once.
+func skipsOf(u testUnit, b bodies) []skip {
 	test, _ := u.file.Info().Defs[u.decl.Name].(*types.Func)
-	seen := map[*types.Func]bool{test: true}
-	return skipsIn(u.decl.Body, u.file.Info(), funcName(test), h, seen)
+	seen := map[token.Pos]bool{u.decl.Name.Pos(): true}
+	return skipsIn(u.decl.Body, u.file.Info(), funcName(test), b, seen)
 }
 
-func skipsIn(body ast.Node, info *types.Info, in string, h helpers, seen map[*types.Func]bool) []skip {
+// skipsIn finds the skips in body: each use of Skip, Skipf or SkipNow of package testing, called or
+// taken as a value, and those of each function of the module it uses, called or taken as a value.
+func skipsIn(body ast.Node, info *types.Info, in string, b bodies, seen map[token.Pos]bool) []skip {
 	var out []skip
-	ast.Inspect(body, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if !ok {
+	var visit func(node ast.Node) bool
+	visit = func(node ast.Node) bool {
+		var name *ast.Ident
+		switch n := node.(type) {
+		case *ast.SelectorExpr:
+			name = n.Sel
+			ast.Inspect(n.X, visit)
+		case *ast.Ident:
+			name = n
+		default:
 			return true
 		}
-		fn := calledFunc(info, call)
+		fn, ok := info.Uses[name].(*types.Func)
+		if !ok {
+			return false
+		}
+		fn = fn.Origin()
 		switch {
-		case fn == nil:
 		case fn.Pkg() != nil && fn.Pkg().Path() == "testing" && slices.Contains([]string{"Skip", "Skipf", "SkipNow"}, fn.Name()):
-			out = append(out, skip{pos: call.Pos(), in: in})
-		case !seen[fn]:
-			if hp, ok := h[fn]; ok {
-				seen[fn] = true
-				out = append(out, skipsIn(hp.decl.Body, hp.info, funcName(fn), h, seen)...)
+			out = append(out, skip{pos: node.Pos(), in: in})
+		case !seen[fn.Pos()]:
+			if hp, ok := b[fn.Pos()]; ok {
+				seen[fn.Pos()] = true
+				out = append(out, skipsIn(hp.decl.Body, hp.info, funcName(fn), b, seen)...)
 			}
 		}
-		return true
-	})
+		return false
+	}
+	ast.Inspect(body, visit)
 	return out
 }
 
