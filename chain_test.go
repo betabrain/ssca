@@ -2,6 +2,7 @@ package ssca_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"10kpm/ssca"
@@ -204,6 +205,53 @@ func Test_sparjatp_PositionsAreRelativeToTheTestDirectory(t *testing.T) {
 		`ssca: a/a.go:4:2: imports "os", which is forbidden [NotImport]`,
 		`ssca: a/b.go:3:8: imports "os", which is forbidden [NotImport]`,
 	})
+}
+
+func Test_ebhn5h02_ViolationsIgnoreLineDirectives(t *testing.T) {
+	t.Parallel()
+	// Arrange: testdata/linedirective/a/Bad_Name.go starts with //line good.go:10, which would move
+	// its package clause to good.go:10 and its import to good.go:12.
+	rec := record(t)
+	code := ssca.Load(rec, "./testdata/linedirective/...")
+
+	// Act
+	code.Files().Must().HaveNameMatching(`^[a-z]+\.go$`).NotImport("os").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		`ssca: testdata/linedirective/a/Bad_Name.go:2:1: file Bad_Name.go: name does not match ^[a-z]+\.go$ [HaveNameMatching]`,
+		`ssca: testdata/linedirective/a/Bad_Name.go:4:8: imports "os", which is forbidden [NotImport]`,
+	})
+}
+
+func Test_kb2kw003_LoadErrorsIgnoreLineDirectives(t *testing.T) {
+	t.Parallel()
+	const goMod = "module broken\n\ngo 1.27\n"
+	cases := []struct {
+		name string
+		file string
+		want string
+	}{
+		{"type error", "//line other.go:100\npackage broken\n\nvar x int = \"s\"\n", "/a.go:4:13: "},
+		{"syntax error", "//line other.go:100\npackage broken\n\nfunc f() { return ) }\n", "/a.go:4:19: "},
+		{"forbidden internal import", "//line other.go:100\npackage broken\n\nimport _ \"internal/goarch\"\n", "/a.go:4:10: "},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			pattern := writeModule(t, map[string]string{"go.mod": goMod, "a.go": tc.file}) + "/..."
+
+			// Act
+			ssca.Load(rec, pattern)
+
+			// Assert
+			if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], tc.want) || strings.Contains(rec.fatals[0], "other.go") {
+				t.Errorf("fatal failures %q, want one containing %q and no other.go", rec.fatals, tc.want)
+			}
+		})
+	}
 }
 
 func Test_gqf3erze_ARuleReportsOnlyTheFirstReasonItProvesNothing(t *testing.T) {

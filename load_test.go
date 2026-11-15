@@ -421,3 +421,148 @@ func Test_mhnx11gc_LoadReadsNoFileOfARequiredModule(t *testing.T) {
 		t.Errorf("fatal failures %q, want none", rec.fatals)
 	}
 }
+
+func Test_c6g9nw54_LoadSkipsTheDirectoriesGoModIgnores(t *testing.T) {
+	t.Parallel()
+	// testdata/load/ignore's go.mod ignores ./junk by a line, and deep and "./quoted" in a block;
+	// every directory holds one file, and b holds only b/deep/c.
+	cases := []struct {
+		name    string
+		pattern string
+		want    []string // the errors of HaveNameMatching("^$"), one for each file loaded
+		fatal   string   // a part of the one fatal failure, "" for none
+	}{
+		{"the module and below", "./testdata/load/ignore/...", []string{
+			"ssca: testdata/load/ignore/a/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+			"ssca: testdata/load/ignore/deepx/x.go:1:1: file x.go: name does not match ^$ [HaveNameMatching]",
+		}, ""},
+		{"a directory holding an ignored one", "./testdata/load/ignore/a/...", []string{
+			"ssca: testdata/load/ignore/a/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+		}, ""},
+		{"an ignored directory alone", "./testdata/load/ignore/junk", []string{
+			"ssca: testdata/load/ignore/junk/j.go:1:1: file j.go: name does not match ^$ [HaveNameMatching]",
+		}, ""},
+		{"an ignored directory and below", "./testdata/load/ignore/junk/...", nil, "matches no packages"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+
+			// Act
+			code := ssca.Load(rec, tc.pattern)
+
+			// Assert
+			if tc.fatal != "" {
+				if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], tc.fatal) {
+					t.Errorf("fatal failures %q, want one containing %q", rec.fatals, tc.fatal)
+				}
+				return
+			}
+			code.Files().Must().HaveNameMatching("^$").Check(rec)
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_gjqf6jk5_LoadReadsARequireBlockWithoutASpace(t *testing.T) {
+	t.Parallel()
+	// Arrange: testdata/load/requireparen's go.mod requires example.com/dep in a block opened by
+	// require(, and a.go uses the package.
+	rec := record(t)
+
+	// Act
+	code := ssca.Load(rec, "./testdata/load/requireparen/...")
+
+	// Assert
+	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	wantErrors(t, rec, []string{
+		"ssca: testdata/load/requireparen/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_vfxnrjmx_LoadFailsOnAnImportCycleThroughATestFile(t *testing.T) {
+	t.Parallel()
+	// Arrange: in testdata/load/testcycle, p's in-package test file imports q, which imports r,
+	// which imports p; p's external test file imports q too, which go test allows.
+	rec := record(t)
+	const want = "testdata/load/testcycle/p/p_test.go:6:2: import cycle not allowed in test: testcycle/q imports testcycle/p"
+
+	// Act
+	ssca.Load(rec, "./testdata/load/testcycle/...")
+
+	// Assert
+	if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], want) || strings.Contains(rec.fatals[0], "x_test.go") {
+		t.Errorf("fatal failures %q, want one containing %q and nothing of x_test.go", rec.fatals, want)
+	}
+}
+
+func Test_fbeshbtb_LoadFailsOnImportsOfTheGoCommandsModule(t *testing.T) {
+	t.Parallel()
+	const goMod = "module importscmd\n\ngo 1.27\n"
+	cases := []struct {
+		name string
+		path string
+	}{
+		{"a package cmd vendors", "cmd/vendor/golang.org/x/mod/semver"},
+		{"a command", "cmd/gofmt"},
+		{"cmd itself", "cmd"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			pattern := writeModule(t, map[string]string{"go.mod": goMod, "a.go": "package importscmd\n\nimport _ \"" + tc.path + "\"\n"}) + "/..."
+			want := "/a.go:3:10: could not import " + tc.path + " (" + tc.path + " is in cmd, the go command's own module, which no module can import)"
+
+			// Act
+			ssca.Load(rec, pattern)
+
+			// Assert
+			if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], want) {
+				t.Errorf("fatal failures %q, want one containing %q", rec.fatals, want)
+			}
+		})
+	}
+}
+
+func Test_jz25qtd1_LoadKeepsTheMembersOfOpaqueEmbeddedTypesUntyped(t *testing.T) {
+	t.Parallel()
+	// a.go embeds example.com/dep's Base in T, through inner in U, and its Iface in I, and uses what
+	// only they declare; go build compiles it when dep declares them.
+	const goMod = "module embeds\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n"
+	const a = "package embeds\n\nimport (\n\t\"io\"\n\n\t\"example.com/dep\"\n)\n\n" +
+		"// T embeds Base.\ntype T struct{ dep.Base }\n\ntype inner struct{ *dep.Base }\n\n// U embeds Base through inner.\ntype U struct{ inner }\n\n" +
+		"// I embeds Iface.\ntype I interface{ dep.Iface }\n\n" +
+		"// F uses the members only dep declares.\nfunc F(t T, u U, i I) {\n\tt.Method()\n\tu.Method()\n\t_ = u.inner.Field\n\ti.Do()\n}\n\n" +
+		"var _ io.Reader = T{}\n\nvar _ io.Reader = &U{}\n"
+	cases := []struct {
+		name  string
+		extra string
+		want  string // a part of the one fatal failure, "" for none
+	}{
+		{"members and interfaces", "", ""},
+		{"a type that is no interface", "\nvar _ int = T{}\n", "/a.go:32:13: cannot use T{}"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			pattern := writeModule(t, map[string]string{"go.mod": goMod, "a.go": a + tc.extra}) + "/..."
+
+			// Act
+			ssca.Load(rec, pattern)
+
+			// Assert
+			switch {
+			case tc.want == "" && len(rec.fatals) != 0:
+				t.Errorf("fatal failures %q, want none", rec.fatals)
+			case tc.want != "" && (len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], tc.want)):
+				t.Errorf("fatal failures %q, want one containing %q", rec.fatals, tc.want)
+			}
+		})
+	}
+}
