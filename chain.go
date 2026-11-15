@@ -25,16 +25,19 @@ type chain[U any] struct {
 	allowEmpty bool
 	conditions []condition[U]
 	problems   []string // invalid arguments; Check reports them and evaluates nothing
+	afterVars  bool     // the last step was HaveNoVarsExcept or AllowingVar, which an AllowingVar may follow
 }
 
 // condition is one condition of a rule: its name, for the report, and its judgement of the
-// selection.
+// selection. allow, set on HaveNoVarsExcept alone, returns the condition with one more var allowed.
 type condition[U any] struct {
 	name  string
 	judge func(units []U) []finding
+	allow func(a varAllowance) condition[U]
 }
 
-// finding is one place where the code breaks a condition.
+// finding is one place where the code breaks a condition. A finding of no place, a stale
+// allowance, has no valid pos and is reported with the chain as written.
 type finding struct {
 	pos    token.Pos
 	detail string
@@ -47,6 +50,7 @@ func start[U any](code Code, text string, units []U) chain[U] {
 // step records a step that changes nothing but the text, such as That() or Must().
 func (c chain[U]) step(text string) chain[U] {
 	c.text += "." + text
+	c.afterVars = false
 	return c
 }
 
@@ -65,8 +69,14 @@ func (c chain[U]) allow() chain[U] {
 
 // with adds a condition; text is the condition as written, name the condition's method.
 func (c chain[U]) with(text, name string, judge func(units []U) []finding) chain[U] {
+	return c.add(text, condition[U]{name: name, judge: judge})
+}
+
+// add adds a condition; text is the condition as written.
+func (c chain[U]) add(text string, cond condition[U]) chain[U] {
 	c.text += "." + text
-	c.conditions = append(slices.Clone(c.conditions), condition[U]{name: name, judge: judge})
+	c.conditions = append(slices.Clone(c.conditions), cond)
+	c.afterVars = false
 	return c
 }
 
@@ -74,6 +84,7 @@ func (c chain[U]) with(text, name string, judge func(units []U) []finding) chain
 func (c chain[U]) invalid(text, problem string) chain[U] {
 	c.text += "." + text
 	c.problems = append(slices.Clone(c.problems), text+": "+problem)
+	c.afterVars = false
 	return c
 }
 
@@ -114,6 +125,10 @@ func (c chain[U]) check(t testing.TB) {
 			cmp.Compare(a.at.Column, b.at.Column), cmp.Compare(a.text, b.text))
 	})
 	for _, v := range violations {
+		if !v.at.IsValid() {
+			t.Errorf("ssca: %s: %s", c.text, v.text)
+			continue
+		}
 		t.Errorf("ssca: %s:%d:%d: %s", v.at.Filename, v.at.Line, v.at.Column, v.text)
 	}
 }

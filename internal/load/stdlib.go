@@ -20,8 +20,8 @@ import (
 // stdlibs is the standard library of every build configuration a Load of this process asked for,
 // shared by every Load. It is ssca's one package-level var besides sentinel errors and compiled
 // regexps, by the owner's choice (decision nehegqjq): it holds only what was read from GOROOT, which
-// does not change while a process runs. HaveNoVarsExcept exempts it by this name and this package's
-// path.
+// does not change while a process runs. The rules over ssca's vars allow it by this name and this
+// package's path, AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq").
 var stdlibs = newShelf() //nolint:gochecknoglobals // the process-wide standard-library cache, the one exception (decision nehegqjq)
 
 // maxOpen bounds the files the standard library of one configuration holds open at once.

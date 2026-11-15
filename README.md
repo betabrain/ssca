@@ -41,8 +41,8 @@ What it offers today:
 
 | Units | Narrowed by | Conditions |
 |---|---|---|
-| `Packages()` | `HaveImportPath`, `HaveNameSuffix` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept`, `HaveNoInit`, `HaveNameMatching`, `ExportExactly` |
-| `Files()` | `InPackage`, `AreTests`, `AreNotTests` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept`, `HaveNoInit`, `HaveNameMatching` |
+| `Packages()` | `HaveImportPath`, `HaveNameSuffix` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `HaveNameMatching`, `ExportExactly` |
+| `Files()` | `InPackage`, `AreTests`, `AreNotTests` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `HaveNameMatching` |
 | `Funcs()` | `InPackage`, `AreExported` | `HaveDocComment`, `HaveNameMatching` |
 | `Types()` | `InPackage`, `AreExported` | `HaveDocComment`, `HaveNameMatching` |
 | `Tests()` | `InPackage` | `HaveAAAMarkers` |
@@ -71,7 +71,9 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   load, so ssca cannot yet check gitsqlite or `code/checks`.
 - **The standard library stays in memory.** It is type-checked once per test process and shared
   by every `Load` (decision `nehegqjq`): the one package-level var of ssca besides sentinel errors
-  and regexps, by the owner's choice, and the one `HaveNoVarsExcept` never reports.
+  and regexps, by the owner's choice. `HaveNoVarsExcept` reports it like any other var; the
+  rules over ssca's vars allow it where they are written, with
+  `AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")`.
 - **Only what the host builds.** Files for another operating system, or behind build tags, are
   invisible to every rule.
 - **Fixed lists** (backlog entry `p2y26eva`, the self-checking loop review): rules select parts

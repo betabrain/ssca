@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"10kpm/ssca/internal/model"
 )
@@ -214,29 +215,104 @@ func withVars[U any](c chain[U], kinds []VarKind, files func(U) []model.File) ch
 	allowed := map[VarKind]bool{}
 	for _, kind := range kinds {
 		if !kind.valid() {
-			return c.invalid(text, "unknown var kind "+kind.String())
+			c = c.invalid(text, "unknown var kind "+kind.String())
+			c.afterVars = true
+			return c
 		}
 		allowed[kind] = true
 	}
-	return c.with(text, "HaveNoVarsExcept", func(units []U) []finding {
-		var found []finding
-		for _, unit := range units {
-			for _, file := range files(unit) {
-				found = append(found, vars(file, allowed)...)
-			}
-		}
-		return found
-	})
+	c = c.add(text, varsCondition(allowed, nil, files))
+	c.afterVars = true
+	return c
 }
 
-// withAllowance adds AllowingVar to the HaveNoVarsExcept before it.
+// varAllowance is one AllowingVar: the var it allows, and the call as written.
+type varAllowance struct {
+	v    qualifiedVar
+	text string
+}
+
+// qualifiedVar is a package-level var by its package's import path and its name.
+type qualifiedVar struct{ path, name string }
+
+// varsCondition is HaveNoVarsExcept with the kinds it allows and the allowances written after it.
+// It reports each var that neither allows, and each allowance whose var no judged file declares.
+func varsCondition[U any](allowed map[VarKind]bool, allowances []varAllowance, files func(U) []model.File) condition[U] {
+	return condition[U]{
+		name: "HaveNoVarsExcept",
+		judge: func(units []U) []finding {
+			byName := map[qualifiedVar]bool{}
+			for _, a := range allowances {
+				byName[a.v] = true
+			}
+			seen := map[qualifiedVar]bool{}
+			var found []finding
+			for _, unit := range units {
+				for _, file := range files(unit) {
+					found = append(found, vars(file, allowed, byName, seen)...)
+				}
+			}
+			for _, a := range allowances {
+				if !seen[a.v] {
+					found = append(found, finding{token.NoPos, a.text + ": stale: the files judged declare no var " + a.v.name + " of package " + a.v.path})
+				}
+			}
+			return found
+		},
+		allow: func(a varAllowance) condition[U] {
+			return varsCondition(allowed, append(slices.Clone(allowances), a), files)
+		},
+	}
+}
+
+// withAllowance adds AllowingVar to the HaveNoVarsExcept right before it.
 func withAllowance[U any](c chain[U], name, reason string) chain[U] {
-	return c.invalid(call("AllowingVar", quoted([]string{name, reason})...), "not implemented")
+	text := call("AllowingVar", quoted([]string{name, reason})...)
+	if !c.afterVars {
+		return c.invalid(text, "follows no HaveNoVarsExcept; an allowance qualifies the one right before it")
+	}
+	v, ok := parseVarName(name)
+	switch {
+	case !ok:
+		c = c.invalid(text, fmt.Sprintf("invalid name %q: a var is named by its package's import path and its name joined by a dot, path.name", name))
+	case strings.TrimSpace(reason) == "":
+		c = c.invalid(text, "an empty reason")
+	default:
+		c.text += "." + text
+		// With no problem so far, the step before was a valid HaveNoVarsExcept, the last condition;
+		// with one, Check judges nothing.
+		if last := len(c.conditions) - 1; len(c.problems) == 0 && last >= 0 && c.conditions[last].allow != nil {
+			c.conditions = slices.Clone(c.conditions)
+			c.conditions[last] = c.conditions[last].allow(varAllowance{v: v, text: text})
+		}
+	}
+	c.afterVars = true
+	return c
+}
+
+// parseVarName reads a var named as path.name: an import path, none of whose elements is empty,
+// "." or "..", and a Go identifier other than the blank one.
+func parseVarName(name string) (qualifiedVar, bool) {
+	path, ident, found := cutLastDot(name)
+	if !found || path == "" || !token.IsIdentifier(ident) || ident == "_" {
+		return qualifiedVar{}, false
+	}
+	for _, elem := range strings.Split(path, "/") {
+		if elem == "" || elem == "." || elem == ".." || strings.ContainsFunc(elem, notPathRune) {
+			return qualifiedVar{}, false
+		}
+	}
+	return qualifiedVar{path: path, name: ident}, true
+}
+
+// notPathRune reports whether r may not appear in an element of an import path.
+func notPathRune(r rune) bool {
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-._~+", r)
 }
 
 // vars finds every package-level var of a file that is not blank, not of an allowed kind and not
-// ssca's own standard-library cache.
-func vars(file model.File, allowed map[VarKind]bool) []finding {
+// allowed by name; it records in seen each var allowed by name that the file declares.
+func vars(file model.File, allowed map[VarKind]bool, byName, seen map[qualifiedVar]bool) []finding {
 	var found []finding
 	for _, decl := range file.Syntax().Decls {
 		gen, ok := decl.(*ast.GenDecl)
@@ -249,7 +325,11 @@ func vars(file model.File, allowed map[VarKind]bool) []finding {
 				continue
 			}
 			for i, name := range value.Names {
-				if name.Name == "_" || isStdlibCache(file.Info(), name) {
+				if name.Name == "_" {
+					continue
+				}
+				if v, ok := declaredVar(file.Info(), name); ok && byName[v] {
+					seen[v] = true
 					continue
 				}
 				kind, known := varKind(file.Info(), gen, value, i)
@@ -262,17 +342,16 @@ func vars(file model.File, allowed map[VarKind]bool) []finding {
 	return found
 }
 
-// isStdlibCache reports whether name declares ssca's standard-library cache, the var stdlibs of
-// package 10kpm/ssca/internal/load. It is the one exception to ssca's rule against package-level
-// state, by the owner's choice (decision nehegqjq), and it is named here, by its name and its
-// package's path, so that every rule applied to ssca sees it as allowed and nothing else as allowed
-// with it.
-func isStdlibCache(info *types.Info, name *ast.Ident) bool {
+// declaredVar names the package-level var that name declares, by its package's path and its name.
+func declaredVar(info *types.Info, name *ast.Ident) (qualifiedVar, bool) {
 	if info == nil {
-		return false
+		return qualifiedVar{}, false
 	}
 	obj := info.Defs[name]
-	return obj != nil && obj.Pkg() != nil && obj.Pkg().Path() == "10kpm/ssca/internal/load" && obj.Name() == "stdlibs"
+	if obj == nil || obj.Pkg() == nil {
+		return qualifiedVar{}, false
+	}
+	return qualifiedVar{path: obj.Pkg().Path(), name: obj.Name()}, true
 }
 
 // varKind tells the kind of the i-th var of a spec, if it is one.
