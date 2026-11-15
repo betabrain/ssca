@@ -79,3 +79,40 @@ func Test_ffffffff_Increment(t *testing.T) {
 func Test_gggggggg_NoMarkers(t *testing.T) {
 	t.Log("no phases")
 }
+
+func Test_hhhhhhhh_LiteralInArgument(t *testing.T) {
+	// Arrange
+	n := 0
+	// Act
+	n = add(func() int { return n }())
+	// Assert
+	if n != 1 {
+		t.Fatal(n)
+	}
+}
+
+func Test_jjjjjjjj_ActInLoop(t *testing.T) {
+	// Arrange
+	n := 0
+	for range 3 {
+		// Act
+		n = add(n)
+	}
+	// Assert
+	if n != 3 {
+		t.Fatal(n)
+	}
+}
+
+func Test_kkkkkkkk_AssertInBlock(t *testing.T) {
+	// Arrange
+	n := 0
+	// Act
+	n = add(n)
+	{
+		// Assert
+		if n != 1 {
+			t.Fatal(n)
+		}
+	}
+}

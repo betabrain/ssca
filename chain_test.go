@@ -100,6 +100,46 @@ func Test_g9svs9j8_InvalidArgumentsFailTheRule(t *testing.T) {
 	}
 }
 
+func Test_v6r32ve6_MalformedImportPathPatternsAreInvalidArguments(t *testing.T) {
+	t.Parallel()
+	code := ssca.Load(t, selectFixture)
+	cases := []struct {
+		pattern string
+		valid   bool
+	}{
+		{"os ", false},
+		{"./os", false},
+		{"o s", false},
+		{"a//b", false},
+		{"os/./x", false},
+		{"a/../b", false},
+		{"std", true},
+		{"golang.org/x/net/...", true},
+		{"a.b-c~d+e_f/v2", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.pattern, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			var want []string
+			if !tc.valid {
+				text := `NotImport("` + tc.pattern + `")`
+				want = []string{"ssca: Packages().Must()." + text + ": " + text + `: invalid import path pattern "` + tc.pattern + `"`}
+			}
+
+			// Act
+			code.Packages().Must().NotImport(tc.pattern).Check(rec)
+
+			// Assert: a valid pattern may still find imports to report
+			invalid := slices.DeleteFunc(slices.Clone(rec.errors), func(e string) bool { return !strings.Contains(e, "invalid import path pattern") })
+			if !slices.Equal(invalid, want) {
+				t.Errorf("invalid arguments %q, want %q", invalid, want)
+			}
+		})
+	}
+}
+
 func Test_nxds8wsb_SelectionsAreValues(t *testing.T) {
 	t.Parallel()
 	// Each rule under test shares its start with a sibling derived after it: a narrowed selection, a

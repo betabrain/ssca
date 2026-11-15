@@ -116,6 +116,23 @@ func Test_kq6xfs75_ExportExactlyPinsMembersPromotedFromUnexportedTypes(t *testin
 	})
 }
 
+func Test_f15gehks_ExportExactlyPinsMethodsOfEmbeddedUnexportedInterfaces(t *testing.T) {
+	t.Parallel()
+	// Arrange: testdata/promotediface's S embeds the unexported interface impl, which declares Do
+	// and embeds io.Closer, and U embeds it through inner. The list names the two types alone.
+	rec := record(t)
+	code := ssca.Load(rec, "./testdata/promotediface/...")
+
+	// Act
+	code.Packages().Must().ExportExactly("S", "U").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/promotediface/promotediface.go:17:2: package promotediface: exports S.Do, which is not listed [ExportExactly]",
+		"ssca: testdata/promotediface/promotediface.go:27:2: package promotediface: exports U.Do, which is not listed [ExportExactly]",
+	})
+}
+
 func Test_zt04he09_ExportExactlyPinsMembersOfReachedUnexportedTypes(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/reached's New returns *impl, whose exported field has the type part; the
