@@ -283,6 +283,64 @@ func Test_ksb5kgxa_AllowingSkipAllowsOneFunctionsSkips(t *testing.T) {
 	}
 }
 
+func Test_h6dqw8rn_NotSkipSeesSkipsThroughFunctionValues(t *testing.T) {
+	t.Parallel()
+	// Arrange: testdata/skips/values takes Skip and SkipNow as method values, kept in a variable,
+	// passed to a call or returned by a helper, and takes the helper requireTool as a value.
+	rec := record(t)
+	code := ssca.Load(rec, "./testdata/skips/values/...")
+
+	// Act
+	code.Tests().Must().NotSkip().Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/skips/values/values_test.go:6:10: test Test_aaaaaaaa_MethodValue skips [NotSkip]",
+		"ssca: testdata/skips/values/values_test.go:11:7: test Test_bbbbbbbb_SkipNowValue skips [NotSkip]",
+		"ssca: testdata/skips/values/values_test.go:16:7: test Test_cccccccc_PassedValue skips [NotSkip]",
+		"ssca: testdata/skips/values/values_test.go:35:2: test Test_dddddddd_HelperValue skips in values.requireTool [NotSkip]",
+		"ssca: testdata/skips/values/values_test.go:39:9: test Test_eeeeeeee_ReturnedValue skips in values.later [NotSkip]",
+	})
+}
+
+func Test_nk5a95zc_NotSkipFollowsHelpersIntoTheModulesOtherPackages(t *testing.T) {
+	t.Parallel()
+	// testdata/skips/across: a's tests call testenv.Need and the method testenv.Env.Require, both of
+	// across/internal/testenv, directly and through fixture.Setup; each skips.
+	reported := []string{
+		"ssca: testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_aaaaaaaa_Direct skips in across/internal/testenv.Need [NotSkip]",
+		"ssca: testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_cccccccc_Through skips in across/internal/testenv.Need [NotSkip]",
+		"ssca: testdata/skips/across/internal/testenv/testenv.go:16:2: test Test_bbbbbbbb_Method skips in across/internal/testenv.Env.Require [NotSkip]",
+	}
+	cases := []struct {
+		name    string
+		pattern string
+		rule    func(ssca.Code) ssca.TestRule
+		want    []string
+	}{
+		{"every package matched", "./testdata/skips/across/...", func(c ssca.Code) ssca.TestRule { return c.Tests().Must().NotSkip() }, reported},
+		{"the helpers' packages unmatched", "./testdata/skips/across/a", func(c ssca.Code) ssca.TestRule { return c.Tests().Must().NotSkip() }, reported},
+		{"the helpers allowed", "./testdata/skips/across/a", func(c ssca.Code) ssca.TestRule {
+			return c.Tests().Must().NotSkip().AllowingSkip("across/internal/testenv.Need", "no tool").
+				AllowingSkip("across/internal/testenv.Env.Require", "no tool")
+		}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			tc.rule(code).Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
 func Test_mh2m90mp_HaveOneActReportsActPhasesOfOtherThanOneOperation(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{

@@ -319,10 +319,10 @@ func Test_f0v7e3cw_OwnTestFilesDeclareNoVars(t *testing.T) {
 
 func Test_zcjk9ags_ModelSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
-	// Arrange: the surface criterion y2s1zj1y states.
+	// Arrange: the surface criterion veba0pr9 states.
 	code := ssca.Load(t, "./...")
 	surface := []string{
-		"Module", "Module.Fset", "Module.Packages", "Module.IsStandard", "NewModule",
+		"Module", "Module.Fset", "Module.Packages", "Module.Imported", "Module.IsStandard", "NewModule",
 		"Package", "Package.Path", "Package.Name", "Package.Files", "NewPackage",
 		"File", "File.Name", "File.Syntax", "File.Info", "File.IsTest", "NewFile",
 	}
