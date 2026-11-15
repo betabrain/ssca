@@ -66,6 +66,13 @@ func withNotCall[U any](c chain[U], names []string, files func(U) []model.File) 
 		if strings.TrimSpace(name) == "" {
 			return c.invalid(text, "an empty name")
 		}
+		written, err := useName(c.imports, name)
+		switch {
+		case err != nil:
+			return c.invalid(text, fmt.Sprintf("invalid name %q: %v", name, err))
+		case written != name:
+			return c.invalid(text, fmt.Sprintf("invalid name %q: a use of it is named %q", name, written))
+		}
 		forbidden[name] = true
 	}
 	return c.with(text, "NotCall", func(units []U) []finding {
@@ -101,17 +108,100 @@ func uses(file model.File, forbidden map[string]bool) []finding {
 	return found
 }
 
-// usedName is how NotCall names a used object: a builtin by its name, a function or method by its
-// full name ("time.Now", "(*strings.Builder).Reset"); "" for anything else.
+// usedName is how NotCall names a used object: a builtin by its name, one of package unsafe with
+// its package ("unsafe.Sizeof"), a function or method by its full name ("time.Now",
+// "(*strings.Builder).Reset", "(*sync/atomic.Pointer[T]).Load"); "" for anything else.
 func usedName(obj types.Object) string {
 	switch o := obj.(type) {
 	case *types.Builtin:
+		if o.Pkg() != nil {
+			return o.Pkg().Path() + "." + o.Name()
+		}
 		return o.Name()
 	case *types.Func:
 		return o.Origin().FullName()
 	default:
 		return ""
 	}
+}
+
+// useName resolves a name given to NotCall, importing its package, and returns how a use of what it
+// names is named, or why no use can ever match it. Besides the names usedName gives, it reads a
+// method written in another receiver form, as Type.Method or without its type parameters, so that
+// the caller can quote the right name.
+func useName(imports types.Importer, name string) (string, error) {
+	if strings.HasPrefix(name, "(") {
+		end := strings.LastIndex(name, ").")
+		if end < 0 {
+			return "", errors.New("a method is named (path.Type).Method or (*path.Type).Method")
+		}
+		receiver := strings.TrimPrefix(name[1:end], "*")
+		receiver, _, _ = strings.Cut(receiver, "[")
+		path, typeName, _ := cutLastDot(receiver)
+		return methodName(imports, path, typeName, name[end+2:])
+	}
+	path, member, found := cutLastDot(name)
+	if !found {
+		if _, ok := types.Universe.Lookup(name).(*types.Builtin); ok {
+			return name, nil
+		}
+		return "", fmt.Errorf("%s is no builtin, and a function or method is named with its package's path", name)
+	}
+	pkg, err := imports.Import(path)
+	if err != nil {
+		if outer, typeName, ok := cutLastDot(path); ok && declaresType(imports, outer, typeName) {
+			return methodName(imports, outer, typeName, member)
+		}
+		return "", err
+	}
+	switch obj := pkg.Scope().Lookup(member).(type) {
+	case *types.Func, *types.Builtin:
+		return usedName(obj), nil
+	default:
+		return "", fmt.Errorf("package %s declares no function %s", path, member)
+	}
+}
+
+// methodName is the name of a use of the method of the type typeName of package path.
+func methodName(imports types.Importer, path, typeName, method string) (string, error) {
+	pkg, err := imports.Import(path)
+	if err != nil {
+		return "", err
+	}
+	obj, ok := pkg.Scope().Lookup(typeName).(*types.TypeName)
+	if !ok {
+		return "", fmt.Errorf("package %s declares no type %s", path, typeName)
+	}
+	recv := obj.Type()
+	if !types.IsInterface(recv) {
+		recv = types.NewPointer(recv) // its method set holds the methods of both receivers
+	}
+	found, _, _ := types.LookupFieldOrMethod(recv, false, pkg, method)
+	fn, ok := found.(*types.Func)
+	if !ok {
+		return "", fmt.Errorf("type %s.%s has no method %s", path, typeName, method)
+	}
+	return usedName(fn), nil
+}
+
+// declaresType reports whether the package path, as imports resolves it, declares a type typeName.
+func declaresType(imports types.Importer, path, typeName string) bool {
+	pkg, err := imports.Import(path)
+	if err != nil {
+		return false
+	}
+	_, ok := pkg.Scope().Lookup(typeName).(*types.TypeName)
+	return ok
+}
+
+// cutLastDot splits a qualified name at its last dot after the last slash: "math/rand.Int" into
+// "math/rand" and "Int".
+func cutLastDot(name string) (before, after string, found bool) {
+	i := strings.LastIndex(name, ".")
+	if i < 0 || strings.Contains(name[i:], "/") {
+		return name, "", false
+	}
+	return name[:i], name[i+1:], true
 }
 
 // withVars adds HaveNoVarsExcept.
@@ -204,7 +294,7 @@ func varKind(info *types.Info, gen *ast.GenDecl, spec *ast.ValueSpec, i int) (Va
 	switch usedName(info.Uses[callee]) {
 	case "errors.New", "fmt.Errorf":
 		return SentinelError, true
-	case "regexp.MustCompile", "regexp.MustCompilePOSIX":
+	case "regexp.MustCompile":
 		return CompiledRegexp, true
 	default:
 		return 0, false
@@ -281,7 +371,8 @@ var (
 	errDocStart = errors.New("doc comment does not start with")
 )
 
-// judgeDoc checks that doc starts with name, after one of the articles when any are given.
+// judgeDoc checks that doc starts with name, after one of the articles when any are given and name
+// is not that article itself.
 func judgeDoc(doc *ast.CommentGroup, name string, articles ...string) error {
 	if doc == nil {
 		return errNoDoc
@@ -290,7 +381,7 @@ func judgeDoc(doc *ast.CommentGroup, name string, articles ...string) error {
 	if len(words) == 0 {
 		return errNoDoc
 	}
-	if len(words) > 1 && slices.Contains(articles, words[0]) {
+	if words[0] != name && len(words) > 1 && slices.Contains(articles, words[0]) {
 		words = words[1:]
 	}
 	if words[0] != name {

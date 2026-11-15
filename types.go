@@ -33,12 +33,17 @@ func (s Types) Must() TypeRule { return TypeRule{s.c.step("Must()")} }
 type TypeRule struct{ c chain[typeUnit] }
 
 // HaveDocComment reports each type without a doc comment, or whose doc comment does not start
-// with its name after an optional "A", "An" or "The".
+// with its name after an optional "A", "An" or "The". A type in a parenthesised group without a doc
+// comment of its own has the group's, as go doc reads it.
 func (r TypeRule) HaveDocComment() TypeRule {
 	return TypeRule{r.c.with("HaveDocComment()", "HaveDocComment", func(units []typeUnit) []finding {
 		var found []finding
 		for _, u := range units {
-			if err := judgeDoc(docOf(u.gen, u.spec.Doc), u.spec.Name.Name, "A", "An", "The"); err != nil {
+			doc := u.spec.Doc
+			if doc == nil {
+				doc = u.gen.Doc
+			}
+			if err := judgeDoc(doc, u.spec.Name.Name, "A", "An", "The"); err != nil {
 				found = append(found, finding{u.spec.Name.Pos(), "type " + u.spec.Name.Name + ": " + err.Error()})
 			}
 		}

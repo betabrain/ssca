@@ -75,6 +75,5 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
 - **Only what the host builds.** Files for another operating system, or behind build tags, are
   invisible to every rule.
 - **Open review findings** (backlog entry `n7799w7k`): `ExportExactly` misses members promoted
-  from unexported embedded types; `NotCall` accepts names that can never match, so a typo passes
-  silently; and some fixtures prove less than their criteria claim. The self-checking loop review (`p2y26eva`) adds that
+  from unexported embedded types. The self-checking loop review (`p2y26eva`) adds that
   rules select parts by fixed lists, which shrink silently when a package is added or renamed.

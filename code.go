@@ -1,12 +1,14 @@
 package ssca
 
 import (
+	"errors"
 	"go/ast"
 	"go/token"
 	"go/types"
 	"path"
 	"strings"
 	"testing"
+	"unicode"
 
 	"10kpm/ssca/internal/load"
 	"10kpm/ssca/internal/model"
@@ -15,7 +17,8 @@ import (
 // Code is a loaded module: the packages a pattern matched, with their test files. Its zero value
 // holds no package, so every selection on it is empty.
 type Code struct {
-	module model.Module
+	module  model.Module
+	imports types.Importer // resolves the packages NotCall's names name; nil in the zero Code
 }
 
 // Load loads the packages that pattern names, relative to the directory the test runs in: a
@@ -26,17 +29,34 @@ type Code struct {
 // nested module's included, or an internal package Go's rule forbids.
 func Load(t testing.TB, pattern string) Code {
 	t.Helper()
-	module, err := load.Load(pattern)
+	module, imports, err := load.Load(pattern)
 	if err != nil {
 		t.Fatalf("ssca: load %q: %v", pattern, err)
 		return Code{}
 	}
-	return Code{module: module}
+	return Code{module: module, imports: imports}
 }
+
+// importer resolves import paths for NotCall; the zero Code resolves none.
+func (c Code) importer() types.Importer {
+	if c.imports == nil {
+		return noPackages{}
+	}
+	return c.imports
+}
+
+// noPackages is the importer of the zero Code.
+type noPackages struct{}
+
+// errNoPackage is what the zero Code answers every import with.
+var errNoPackage = errors.New("the zero Code holds no package")
+
+// Import implements types.Importer.
+func (noPackages) Import(string) (*types.Package, error) { return nil, errNoPackage }
 
 // Packages starts a rule on every loaded package.
 func (c Code) Packages() Packages {
-	return Packages{start(c.module, "Packages()", c.module.Packages())}
+	return Packages{start(c, "Packages()", c.module.Packages())}
 }
 
 // Files starts a rule on every loaded file, test files included.
@@ -47,7 +67,7 @@ func (c Code) Files() Files {
 			units = append(units, fileUnit{pkg: pkg, file: file})
 		}
 	}
-	return Files{start(c.module, "Files()", units)}
+	return Files{start(c, "Files()", units)}
 }
 
 // Funcs starts a rule on every function and method declared in a non-test file.
@@ -62,7 +82,7 @@ func (c Code) Funcs() Funcs {
 			}
 		}
 	}
-	return Funcs{start(c.module, "Funcs()", units)}
+	return Funcs{start(c, "Funcs()", units)}
 }
 
 // Types starts a rule on every package-level type declared in a non-test file.
@@ -83,7 +103,7 @@ func (c Code) Types() Types {
 			}
 		}
 	}
-	return Types{start(c.module, "Types()", units)}
+	return Types{start(c, "Types()", units)}
 }
 
 // Tests starts a rule on every test function and fuzz target: TestXxx(*testing.T) and
@@ -102,7 +122,7 @@ func (c Code) Tests() Tests {
 			}
 		}
 	}
-	return Tests{start(c.module, "Tests()", units)}
+	return Tests{start(c, "Tests()", units)}
 }
 
 // The units rules are about.
@@ -212,10 +232,10 @@ func isTest(file model.File, fn *ast.FuncDecl) bool {
 }
 
 // isTestName follows go test: the prefix, then nothing or a character that is not a lower-case
-// letter.
+// letter, judged as a character, not as a byte.
 func isTestName(name, prefix string) bool {
 	rest, found := strings.CutPrefix(name, prefix)
-	return found && (rest == "" || rest[0] < 'a' || rest[0] > 'z')
+	return found && (rest == "" || !unicode.IsLower([]rune(rest)[0]))
 }
 
 // isTestingPointer reports whether t is *testing.<name>.

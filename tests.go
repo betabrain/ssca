@@ -32,7 +32,9 @@ type TestRule struct{ c chain[testUnit] }
 // its body. A test with such literals holds every marker inside them, and each outermost literal
 // holds each marker once, in this order: two subtests in sequence carry three markers each, and a
 // literal nested in another belongs to the outer one. A marker outside the literals is reported
-// alone, since it belongs in one of them.
+// alone, since it belongs in one of them. A literal passed to a function or method of the test's
+// package that runs it as a case, by t.Run or f.Fuzz or through another such helper, counts as one
+// passed to t.Run.
 func (r TestRule) HaveAAAMarkers() TestRule {
 	return TestRule{r.c.with("HaveAAAMarkers()", "HaveAAAMarkers", aaaFindings)}
 }

@@ -52,8 +52,12 @@ func (r PackageRule) OnlyImport(patterns ...string) PackageRule {
 	return PackageRule{withImports(r.c, "OnlyImport", patterns, true, nonTestFiles)}
 }
 
-// NotCall reports each use, in a non-test file, of one of the named functions: a builtin
-// ("panic"), a function ("time.Now") or a method ("(*strings.Builder).Reset").
+// NotCall reports each use, in a non-test file, of one of the named functions: a builtin ("panic",
+// "unsafe.Sizeof"), a function by its package's path ("time.Now", "math/rand/v2.N") or a method by
+// its receiver as go/types writes it ("(*strings.Builder).Reset", "(io.Reader).Read",
+// "(*sync/atomic.Pointer[T]).Load"). A name that no use can match is an invalid argument, and one
+// written in another form is quoted in the form its uses have; the packages are resolved whether
+// the loaded code imports them or not.
 func (r PackageRule) NotCall(names ...string) PackageRule {
 	return PackageRule{withNotCall(r.c, names, nonTestFiles)}
 }

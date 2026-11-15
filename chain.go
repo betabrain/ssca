@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"go/token"
+	"go/types"
 	"slices"
 	"strings"
 	"testing"
@@ -18,7 +19,8 @@ import (
 // chain is a rule under construction over units of type U.
 type chain[U any] struct {
 	module     model.Module
-	text       string // the chain as written, e.g. Packages().That().HaveNameSuffix("core").Must()
+	imports    types.Importer // resolves the packages a condition's arguments name
+	text       string         // the chain as written, e.g. Packages().That().HaveNameSuffix("core").Must()
 	units      []U
 	allowEmpty bool
 	conditions []condition[U]
@@ -38,8 +40,8 @@ type finding struct {
 	detail string
 }
 
-func start[U any](module model.Module, text string, units []U) chain[U] {
-	return chain[U]{module: module, text: text, units: units}
+func start[U any](code Code, text string, units []U) chain[U] {
+	return chain[U]{module: code.module, imports: code.importer(), text: text, units: units}
 }
 
 // step records a step that changes nothing but the text, such as That() or Must().

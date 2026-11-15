@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"10kpm/ssca/internal/model"
 )
@@ -27,8 +28,9 @@ import (
 // Load loads the packages pattern names, relative to the working directory: a directory, or a
 // directory and every directory below it with "/...", skipping directories named testdata or
 // vendor, starting with "." or "_", and nested modules. It returns every error it finds, each
-// naming its position, joined.
-func Load(pattern string) (model.Module, error) {
+// naming its position, joined. With the module it returns an importer that goes on resolving
+// import paths as the module's files import them, a package the Load did not check included.
+func Load(pattern string) (model.Module, types.Importer, error) {
 	return loadWith(pattern, hostStdlib())
 }
 
@@ -44,10 +46,10 @@ func hostStdlib() *stdlib { return stdlibs.of(hostContext()) }
 
 // loadWith loads pattern as Load does, taking the standard library from std. Nothing of the
 // module is kept in std: its packages, files and type information are built anew.
-func loadWith(pattern string, std *stdlib) (model.Module, error) {
+func loadWith(pattern string, std *stdlib) (model.Module, types.Importer, error) {
 	wd, err := os.Getwd()
 	if err != nil {
-		return model.Module{}, fmt.Errorf("working directory: %w", err)
+		return model.Module{}, nil, fmt.Errorf("working directory: %w", err)
 	}
 	base, recursive := strings.CutSuffix(pattern, "/...")
 	if pattern == "..." {
@@ -59,22 +61,28 @@ func loadWith(pattern string, std *stdlib) (model.Module, error) {
 	base = filepath.Clean(base)
 	l := &loader{
 		fset: token.NewFileSet(), wd: wd, ctxt: hostContext(), std: std, checked: map[string]*types.Package{},
-		busy: map[string]bool{}, standard: map[string]bool{}, dirs: map[string]*dir{},
+		variants: map[string]*types.Package{}, busy: map[string]bool{}, standard: map[string]bool{},
+		dirs: map[string]*dir{},
 	}
 	if !isDir(base) {
-		return model.Module{}, fmt.Errorf("directory %s does not exist", l.rel(base))
+		return model.Module{}, nil, fmt.Errorf("directory %s does not exist", l.rel(base))
 	}
 	if moduleErr := l.findModule(base); moduleErr != nil {
-		return model.Module{}, moduleErr
+		return model.Module{}, nil, moduleErr
 	}
 	dirs, err := l.directories(base, recursive)
 	if err != nil {
-		return model.Module{}, err
+		return model.Module{}, nil, err
 	}
-	return l.load(pattern, dirs)
+	module, err := l.load(pattern, dirs)
+	if err != nil {
+		return model.Module{}, nil, err
+	}
+	return module, &importer{l: l}, nil
 }
 
-// loader holds the state of one Load; nothing survives it but what std keeps.
+// loader holds the state of one Load and of its importer; nothing survives them but what std
+// keeps.
 type loader struct {
 	fset     *token.FileSet
 	wd       string
@@ -85,9 +93,29 @@ type loader struct {
 	version  string // the module's go version, "" when go.mod names none
 	dirs     map[string]*dir
 	checked  map[string]*types.Package // the non-test variant of every package checked, by import path
+	variants map[string]*types.Package // the variants with test files, by import path; an external test package's by path_test
 	busy     map[string]bool           // the import paths being checked, to catch cycles
 	standard map[string]bool           // the module's imports that resolved to the standard library
 	errs     []error
+}
+
+// importer resolves import paths after a Load as the module's files import them: a package of the
+// module by its variant with test files when it has one, else as the loader checked it or checks
+// it now, and a package of the standard library from the cache. It serves one call at a time.
+type importer struct {
+	mu sync.Mutex
+	l  *loader
+}
+
+// Import implements types.Importer. A package of the module it checks now is returned as far as it
+// type-checks; its errors are no Load's to report.
+func (i *importer) Import(path string) (*types.Package, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if pkg, ok := i.l.variants[path]; ok {
+		return pkg, nil
+	}
+	return i.l.Import(path)
 }
 
 // dir is one package directory of the module, parsed.
@@ -353,11 +381,12 @@ func (l *loader) checkVariants(d *dir) {
 		d.info = newInfo()
 		// Every error went to the configuration's Error; Check returns only the first of them.
 		under, _ = l.config(l).Check(d.path, l.fset, slices.Concat(d.files, d.tests), d.info)
+		l.variants[d.path] = under
 	}
 	if len(d.xtests) > 0 {
 		d.xinfo = newInfo()
 		xtest := variant{loader: l, path: d.path, pkg: under, checked: map[string]*types.Package{}}
-		_, _ = l.config(xtest).Check(d.path+"_test", l.fset, d.xtests, d.xinfo)
+		l.variants[d.path+"_test"], _ = l.config(xtest).Check(d.path+"_test", l.fset, d.xtests, d.xinfo)
 	}
 }
 

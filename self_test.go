@@ -213,34 +213,6 @@ func Test_xkh5tqss_OwnCodeStartsNoProcess(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_s25nbf3g_EachPackageImportsOnlyItsListedPackages(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		pkg     string
-		allowed []string
-	}{
-		{"10kpm/ssca/internal/model", []string{"go/ast", "go/token", "go/types", "maps", "slices"}},
-		{"10kpm/ssca", []string{
-			"cmp", "errors", "fmt", "go/ast", "go/token", "go/types", "path", "regexp", "slices", "strconv", "strings",
-			"testing", "10kpm/ssca/internal/load", "10kpm/ssca/internal/model",
-		}},
-		{"10kpm/ssca/internal/load", []string{"std", "10kpm/ssca/internal/model"}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.pkg, func(t *testing.T) {
-			t.Parallel()
-			// Arrange
-			code := ssca.Load(t, "./...")
-
-			// Act
-			rule := code.Packages().That().HaveImportPath(tc.pkg).Must().OnlyImport(tc.allowed...)
-
-			// Assert
-			rule.Check(t)
-		})
-	}
-}
-
 func Test_fhw1480x_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

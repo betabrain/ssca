@@ -48,7 +48,7 @@ func (r FileRule) OnlyImport(patterns ...string) FileRule {
 	return FileRule{withImports(r.c, "OnlyImport", patterns, true, fileOf)}
 }
 
-// NotCall reports each use of one of the named functions.
+// NotCall reports each use of one of the named functions, named as PackageRule.NotCall names them.
 func (r FileRule) NotCall(names ...string) FileRule {
 	return FileRule{withNotCall(r.c, names, fileOf)}
 }

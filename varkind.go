@@ -9,7 +9,7 @@ type VarKind int
 const (
 	// SentinelError is a var initialized by errors.New or fmt.Errorf.
 	SentinelError VarKind = iota + 1
-	// CompiledRegexp is a var initialized by regexp.MustCompile or regexp.MustCompilePOSIX.
+	// CompiledRegexp is a var initialized by regexp.MustCompile.
 	CompiledRegexp
 	// Embedded is the target of a //go:embed directive.
 	Embedded

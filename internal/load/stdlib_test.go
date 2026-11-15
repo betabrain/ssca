@@ -29,13 +29,13 @@ func Test_gnmqewhd_SecondLoadOpensNoFileUnderGoroot(t *testing.T) {
 	// Arrange: a fresh cache over a counting GOROOT, warmed by one Load.
 	goroot := countingGoroot()
 	std := newStdlib(hostContext(), goroot)
-	if _, err := loadWith(stringsModule, std); err != nil {
+	if _, _, err := loadWith(stringsModule, std); err != nil {
 		t.Fatalf("first load: %v", err)
 	}
 	first := len(goroot.opened())
 
 	// Act
-	_, err := loadWith(stringsModule, std)
+	_, _, err := loadWith(stringsModule, std)
 	// Assert
 	if err != nil {
 		t.Fatalf("second load: %v", err)
@@ -52,7 +52,7 @@ func Test_zqrxyaca_GoBuildOpensNoTestFileUnderGoroot(t *testing.T) {
 	std := newStdlib(hostContext(), goroot)
 
 	// Act
-	_, err := loadWith(stringsModule, std)
+	_, _, err := loadWith(stringsModule, std)
 	// Assert
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -92,13 +92,13 @@ func Test_d9afpvqh_ImportOnlyGorootVendorsFails(t *testing.T) {
 			// which GOROOT vendors.
 			std := newStdlib(hostContext(), os.DirFS(build.Default.GOROOT))
 			if tc.warm != "" {
-				if _, err := loadWith(tc.warm, std); err != nil {
+				if _, _, err := loadWith(tc.warm, std); err != nil {
 					t.Fatalf("warm load: %v", err)
 				}
 			}
 
 			// Act
-			_, err := loadWith(tc.pattern, std)
+			_, _, err := loadWith(tc.pattern, std)
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -153,7 +153,7 @@ func Test_axabpry3_LoadFillsTheProcessWideCache(t *testing.T) {
 	// process shares.
 
 	// Act
-	_, err := Load(stringsModule)
+	_, _, err := Load(stringsModule)
 	// Assert
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -261,7 +261,7 @@ func loadInOrder(patterns []string, std *stdlib) map[string]string {
 // package with its files, their imports and whether each is of the standard library, and the object
 // of every identifier and the type and value of every expression, by position.
 func loadRendered(pattern string, std *stdlib) string {
-	module, err := loadWith(pattern, std)
+	module, _, err := loadWith(pattern, std)
 	if err != nil {
 		return "error: " + err.Error()
 	}
