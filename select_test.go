@@ -1,0 +1,222 @@
+package ssca_test
+
+import (
+	"testing"
+
+	"10kpm/ssca"
+)
+
+// The selector tests run on one fixture module, testdata/select, and list what a selector kept by
+// a condition that every unit breaks: HaveNameMatching("^$") for packages, files, functions and
+// types, HaveIDInName for tests.
+
+const selectFixture = "./testdata/select/..."
+
+func Test_j04ktwde_HaveImportPathKeepsMatchingPackages(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Packages().That().HaveImportPath("select/core", "select/web/...").Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/core/core.go:1:1: package core: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/api/api.go:1:1: package api: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/web.go:1:1: package web: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_rkdk9t5m_HaveNameSuffixKeepsMatchingPackages(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Packages().That().HaveNameSuffix("core").Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/appcore/appcore.go:1:1: package appcore: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:1:1: package core: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_fs5d3pyq_FilesInPackageKeepsMatchingPackages(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Files().That().InPackage("select/web/...").Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/web/api/api.go:1:1: file api.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/web.go:1:1: file web.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/web_test.go:1:1: file web_test.go: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_yea6vkyz_FuncsInPackageKeepsMatchingPackages(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Funcs().That().InPackage("select/core").Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/core/core.go:4:6: function Run: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:6:6: function helper: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:12:15: method Engine.Start: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:14:18: method Engine.stop: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:19:14: method state.Next: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_pwfjk6nr_TypesInPackageKeepsMatchingPackages(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Types().That().InPackage("select/web").Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/web/web.go:7:6: type Page: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_s2sn3p12_TestsInPackageKeepsMatchingPackages(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Tests().That().InPackage("select/web").Must().HaveIDInName().Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/web/web_test.go:5:6: test TestWeb: name is not Test_{id}_{Slug} [HaveIDInName]",
+	})
+}
+
+func Test_fhwqv1tx_FuncsAreExportedKeepsExportedFuncs(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Funcs().That().AreExported().Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/appcore/appcore.go:4:6: function Serve: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:4:6: function Run: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:12:15: method Engine.Start: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/api/api.go:4:6: function Get: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/web.go:4:6: function Handle: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_ejbcx81d_TypesAreExportedKeepsExportedTypes(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Types().That().AreExported().Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/appcore/appcore.go:7:6: type Server: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:9:6: type Engine: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/web.go:7:6: type Page: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_vh4hyzvt_AreTestsKeepsTestFiles(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Files().That().AreTests().Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/core/core_test.go:1:1: file core_test.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/web_test.go:1:1: file web_test.go: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_jx49g7j8_AreNotTestsKeepsOtherFiles(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Files().That().AreNotTests().Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/appcore/appcore.go:1:1: file appcore.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:1:1: file core.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/api/api.go:1:1: file api.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/web.go:1:1: file web.go: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_s5pty1s7_FuncsStartFromNonTestFiles(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Funcs().Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/appcore/appcore.go:4:6: function Serve: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:4:6: function Run: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:6:6: function helper: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:12:15: method Engine.Start: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:14:18: method Engine.stop: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:19:14: method state.Next: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/api/api.go:4:6: function Get: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/web.go:4:6: function Handle: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
+func Test_m4gpz68b_TypesStartFromNonTestFiles(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	rec := record(t)
+	code := ssca.Load(rec, selectFixture)
+
+	// Act
+	code.Types().Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, []string{
+		"ssca: testdata/select/appcore/appcore.go:7:6: type Server: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:9:6: type Engine: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/core/core.go:16:6: type state: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/web/web.go:7:6: type Page: name does not match ^$ [HaveNameMatching]",
+	})
+}

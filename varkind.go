@@ -1,0 +1,17 @@
+package ssca
+
+// VarKind is a kind of package-level var that HaveNoVarsExcept can allow.
+type VarKind int
+
+// The kinds of package-level var a rule can allow. The zero value is none of them.
+const (
+	// SentinelError is a var initialized by errors.New or fmt.Errorf.
+	SentinelError VarKind = iota + 1
+	// CompiledRegexp is a var initialized by regexp.MustCompile or regexp.MustCompilePOSIX.
+	CompiledRegexp
+	// Embedded is the target of a //go:embed directive.
+	Embedded
+)
+
+// String names the kind as Go source does, VarKind(n) for a value that is none of them.
+func (k VarKind) String() string { return "" }
