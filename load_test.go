@@ -358,3 +358,66 @@ func Test_zae0md3x_LoadFollowsGosRuleForInternalPackages(t *testing.T) {
 		})
 	}
 }
+
+func Test_zanhzyjr_LoadResolvesRequiredModulesToOpaquePackages(t *testing.T) {
+	t.Parallel()
+	// Arrange: module req requires example.com/dep by a require line and example.com/blockdep in a
+	// require block; a.go and its test file use both beside one call of time.Now.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module req\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n\nrequire (\n\texample.com/blockdep v1.2.0 // indirect\n)\n",
+		"a.go": "package req\n\nimport (\n\t\"time\"\n\n\tb \"example.com/blockdep/sub\"\n\t\"example.com/dep\"\n)\n\n" +
+			"// Stamp stamps.\nfunc Stamp() any {\n\tb.Use(dep.Value)\n\treturn dep.Make(time.Now()).Field\n}\n",
+		"a_test.go": "package req\n\nimport (\n\t\"testing\"\n\n\t\"example.com/dep\"\n)\n\nfunc TestStamp(t *testing.T) { dep.Check(t, Stamp()) }\n",
+	})
+	code := ssca.Load(rec, dir+"/...")
+
+	// Act
+	code.Packages().Must().NotCall("time.Now").Check(rec)
+
+	// Assert
+	if len(rec.fatals) != 0 || len(rec.errors) != 1 || !strings.HasSuffix(rec.errors[0], "/a.go:13:18: uses time.Now [NotCall]") {
+		t.Errorf("fatal failures %q and errors %q, want none and one at a.go:13:18 for time.Now", rec.fatals, rec.errors)
+	}
+}
+
+func Test_vjxrs9qt_RequiredImportsTakeTheirAssumedNames(t *testing.T) {
+	t.Parallel()
+	// Arrange: two required packages imported without a name of their own and used by the names
+	// goimports assumes for them.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module named\n\ngo 1.27\n\nrequire (\n\texample.com/go-dep/v2 v2.0.0\n\texample.com/yaml.v3 v3.0.0\n)\n",
+		"a.go": "package named\n\nimport (\n\t\"example.com/go-dep/v2\"\n\t\"example.com/yaml.v3\"\n)\n\n" +
+			"// Both uses both.\nfunc Both() { dep.Run(yaml.Node{}) }\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/...")
+
+	// Assert
+	if len(rec.fatals) != 0 {
+		t.Errorf("fatal failures %q, want none", rec.fatals)
+	}
+}
+
+func Test_mhnx11gc_LoadReadsNoFileOfARequiredModule(t *testing.T) {
+	t.Parallel()
+	// Arrange: module main requires example.com/dep and replaces it by the directory dep beside it,
+	// whose only file does not type-check.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"main/go.mod": "module main\n\ngo 1.27\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => ../dep\n",
+		"main/a.go":   "package main\n\nimport \"example.com/dep\"\n\nfunc main() { dep.Run() }\n",
+		"dep/go.mod":  "module example.com/dep\n\ngo 1.27\n",
+		"dep/dep.go":  "package dep\n\nvar x int = \"not an int\"\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/main/...")
+
+	// Assert
+	if len(rec.fatals) != 0 {
+		t.Errorf("fatal failures %q, want none", rec.fatals)
+	}
+}
