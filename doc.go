@@ -15,8 +15,9 @@
 //
 // Loading uses only the standard library: go/build picks the files (cgo disabled), go/parser
 // parses them and go/types type-checks them, the standard library from GOROOT's source, once per
-// process and shared by every Load. Imports from other modules are not supported: a file, a test
-// file included, that imports one, a nested module's included, fails the load, as does an import
-// of an internal package that Go's rule forbids. ssca judges code shape; a test's ID in its name is
+// process and shared by every Load. A package of a module that go.mod requires is opaque: it is
+// read from nowhere, and what the module takes from it carries no type. Imports from any other
+// module are not supported: a file, a test file included, that imports one, a nested module's
+// included, fails the load, as does an import of an internal package that Go's rule forbids. ssca judges code shape; a test's ID in its name is
 // linkage, which rtm check decides.
 package ssca

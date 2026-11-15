@@ -29,7 +29,8 @@ import (
 // directory and every directory below it with "/...", skipping directories named testdata or
 // vendor, starting with "." or "_", and nested modules. It returns every error it finds, each
 // naming its position, joined. With the module it returns an importer that goes on resolving
-// import paths as the module's files import them, a package the Load did not check included.
+// import paths as the module's files import them, a package the Load did not check included. A
+// package of a module that go.mod requires is opaque (requires.go).
 func Load(pattern string) (model.Module, types.Importer, error) {
 	return loadWith(pattern, hostStdlib())
 }
@@ -62,7 +63,7 @@ func loadWith(pattern string, std *stdlib) (model.Module, types.Importer, error)
 	l := &loader{
 		fset: token.NewFileSet(), wd: wd, ctxt: hostContext(), std: std, checked: map[string]*types.Package{},
 		variants: map[string]*types.Package{}, busy: map[string]bool{}, standard: map[string]bool{},
-		dirs: map[string]*dir{},
+		dirs: map[string]*dir{}, opaque: map[token.Pos]bool{},
 	}
 	if !isDir(base) {
 		return model.Module{}, nil, fmt.Errorf("directory %s does not exist", l.rel(base))
@@ -96,6 +97,8 @@ type loader struct {
 	variants map[string]*types.Package // the variants with test files, by import path; an external test package's by path_test
 	busy     map[string]bool           // the import paths being checked, to catch cycles
 	standard map[string]bool           // the module's imports that resolved to the standard library
+	requires []string                  // the module paths go.mod requires
+	opaque   map[token.Pos]bool        // the import paths, by position, of the module's imports of a required module
 	errs     []error
 }
 
@@ -155,28 +158,45 @@ func (l *loader) findModule(start string) error {
 	}
 }
 
+// readGoMod reads go.mod's module path, its go version and the paths of the modules it requires,
+// by require lines and in require blocks; it ignores every other directive.
 func (l *loader) readGoMod(dir, text string) error {
+	block := ""
 	for _, line := range strings.Split(text, "\n") {
 		line, _, _ = strings.Cut(line, "//")
-		fields := strings.Fields(line)
-		if len(fields) != 2 {
-			continue
-		}
-		value := fields[1]
-		if unquoted, err := strconv.Unquote(value); err == nil {
-			value = unquoted
-		}
-		switch fields[0] {
-		case "module":
-			l.path = value
-		case "go":
-			l.version = "go" + value
+		fields := unquoted(strings.Fields(line))
+		switch {
+		case len(fields) == 2 && fields[1] == "(":
+			block = fields[0]
+		case len(fields) == 1 && fields[0] == ")":
+			block = ""
+		case block == "require" && len(fields) == 2:
+			l.requires = append(l.requires, fields[0])
+		case block != "":
+		case len(fields) == 3 && fields[0] == "require":
+			l.requires = append(l.requires, fields[1])
+		case len(fields) == 2 && fields[0] == "module":
+			l.path = fields[1]
+		case len(fields) == 2 && fields[0] == "go":
+			l.version = "go" + fields[1]
 		}
 	}
 	if l.path == "" {
 		return fmt.Errorf("%s: no module line", l.rel(filepath.Join(dir, "go.mod")))
 	}
 	return nil
+}
+
+// unquoted returns the fields of a go.mod line, each unquoted when it is a quoted string.
+func unquoted(fields []string) []string {
+	out := make([]string, len(fields))
+	for i, field := range fields {
+		out[i] = field
+		if value, err := strconv.Unquote(field); err == nil {
+			out[i] = value
+		}
+	}
+	return out
 }
 
 // directories lists base, and with recursive every directory below it that the pattern reaches.
@@ -287,6 +307,7 @@ func (l *loader) parseDir(path, directory string) (*dir, bool) {
 	d.xtests = l.parseFiles(directory, pkg.XTestGoFiles, parser.ParseComments, l.rel)
 	for _, file := range slices.Concat(d.files, d.tests, d.xtests) {
 		l.checkInternal(path, file)
+		l.markOpaque(file)
 	}
 	l.dirs[path] = d
 	return d, true
@@ -365,7 +386,7 @@ func (l *loader) config(importer types.Importer) *types.Config {
 		Importer:  importer,
 		GoVersion: l.version,
 		Sizes:     types.SizesFor("gc", l.ctxt.GOARCH),
-		Error:     func(err error) { l.errs = append(l.errs, err) },
+		Error:     l.record,
 	}
 }
 
@@ -479,6 +500,9 @@ func (l *loader) ImportFrom(path, _ string, _ types.ImportMode) (*types.Package,
 	}
 	l.busy[path] = true
 	defer delete(l.busy, path)
+	if l.isOpaque(path) {
+		return opaquePackage(path), errOpaque
+	}
 	var pkg *types.Package
 	var err error
 	if l.inModule(path) {
