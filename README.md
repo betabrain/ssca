@@ -1,0 +1,79 @@
+# ssca
+
+ssca (Structure and Source Code Analysis) is a Go library for writing tests about the *shape* of
+Go code rather than its behaviour. Examples: "the core packages import nothing that does I/O", "no
+test calls `time.Sleep`", "every test marks its Arrange, Act and Assert phases", "this package
+exports exactly these names". Each such rule is an ordinary `go test` test, so it runs with every
+other test and fails the build like one.
+
+Why it exists: the repository's rules (`rules/go.md`, `rules/testing.md`) say how code must be
+written so that it stays testable. A rule only a reviewer remembers is soon broken. ssca turns
+those rules into tests, and it is held to them itself: its own tests apply every rule it offers
+to its own code.
+
+## Using it
+
+A test loads a module's packages, picks the units to judge, states conditions and checks them:
+
+![Load, choose, narrow, state the conditions, check](chain.svg)
+
+```go
+func Test_eseb1te5_RtmCoreIsPure(t *testing.T) {
+	t.Parallel()
+	// Arrange: rtm's core packages
+	code := ssca.Load(t, "../rtm/...")
+	core := []string{"10kpm/rtm/trace", "10kpm/rtm/view"}
+
+	// Act
+	rule := code.Packages().That().HaveImportPath(core...).Must().NotImport("os", "net/...").NotCall("time.Now")
+
+	// Assert
+	rule.Check(t)
+}
+```
+
+`Check(t)` reports one `t.Errorf` per violation, naming its `file:line:col`. A rule whose
+selection matches nothing fails unless it says `AllowEmpty()`: a rule that matches nothing
+proves nothing. The test above is a shortened form of one in [`code/checks`](../checks/), where
+the repository applies ssca's rules to its parts.
+
+What it offers today:
+
+| Units | Narrowed by | Conditions |
+|---|---|---|
+| `Packages()` | `HaveImportPath`, `HaveNameSuffix` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept`, `HaveNoInit`, `HaveNameMatching`, `ExportExactly` |
+| `Files()` | `InPackage`, `AreTests`, `AreNotTests` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept`, `HaveNoInit`, `HaveNameMatching` |
+| `Funcs()` | `InPackage`, `AreExported` | `HaveDocComment`, `HaveNameMatching` |
+| `Types()` | `InPackage`, `AreExported` | `HaveDocComment`, `HaveNameMatching` |
+| `Tests()` | `InPackage` | `HaveAAAMarkers` |
+
+The package documentation (`go doc 10kpm/ssca`) describes each.
+
+## Inside
+
+- `ssca` (the public package) holds the rule chains and the conditions; `internal/model` is the
+  plain model of loaded code; `internal/load` is the only part that reads files.
+- Loading uses only the standard library: `go/build` picks the files (cgo off), `go/parser`
+  parses them and `go/types` type-checks them, the standard library from Go's own source.
+- Every condition is tested on a pair of small fixture modules under `testdata/conditions/`: one
+  that keeps the rule and one that breaks it. A checker that is only shown good code proves
+  nothing.
+- A test's ID in its name is not ssca's concern: that is linkage, which rtm checks (backlog
+  entry `v9a6z443`: one owner per rule).
+
+Its requirements and decisions are in [`rtm/`](../../rtm/) under the area `ssca`
+(`go run ./cmd/rtm areas ../..` from [`code/rtm`](../rtm/) lists them). The traceability design
+behind it is in [`docs/traceability/`](../../docs/traceability/).
+
+## Limits
+
+- **Only the standard library and this module.** A file that imports another module fails the
+  load, so ssca cannot yet check gitsqlite or `code/checks`.
+- **Slow loads.** Each `Load` type-checks the standard library again, several seconds per call.
+- **Only what the host builds.** Files for another operating system, or behind build tags, are
+  invisible to every rule.
+- **Open review findings** (backlog entry `n7799w7k`): vendored `golang.org/x` imports can pass
+  `OnlyImport("std")`; `ExportExactly` misses members promoted from unexported embedded types;
+  `NotCall` accepts names that can never match, so a typo passes silently; and some fixtures
+  prove less than their criteria claim. The self-checking loop review (`p2y26eva`) adds that
+  rules select parts by fixed lists, which shrink silently when a package is added or renamed.
