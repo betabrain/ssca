@@ -194,3 +194,149 @@ func Test_rz1fpv4e_HaveAAAMarkersJudgesCasesRunThroughHelpers(t *testing.T) {
 		"ssca: testdata/helpers/h_test.go:56:2: test Test_cccccccc_MarkerOutsideAHelperCase: // Arrange outside the run literal [HaveAAAMarkers]",
 	})
 }
+
+func Test_ev4mprty_NotSkipReportsSkipsOfTestsAndTheirHelpers(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/skip/bad/...", []string{
+			"ssca: testdata/conditions/skip/bad/skip_test.go:6:2: test Test_aaaaaaaa_Direct skips [NotSkip]",
+			"ssca: testdata/conditions/skip/bad/skip_test.go:10:2: test Test_bbbbbbbb_Formatted skips [NotSkip]",
+			"ssca: testdata/conditions/skip/bad/skip_test.go:23:3: test Test_eeeeeeee_InCase skips [NotSkip]",
+			"ssca: testdata/conditions/skip/bad/skip_test.go:35:33: test Test_cccccccc_ThroughHelpers skips in skip.requireIt [NotSkip]",
+			"ssca: testdata/conditions/skip/bad/skip_test.go:35:33: test Test_dddddddd_SameHelper skips in skip.requireIt [NotSkip]",
+			"ssca: testdata/conditions/skip/bad/skip_test.go:40:27: test Test_ffffffff_Method skips in skip.fixture.need [NotSkip]",
+		}},
+		{"good", "./testdata/conditions/skip/good/...", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			code.Tests().Must().NotSkip().Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_ksb5kgxa_AllowingSkipAllowsOneFunctionsSkips(t *testing.T) {
+	t.Parallel()
+	const bad = "./testdata/conditions/skip/bad/..."
+	const chain = `ssca: Tests().Must().NotSkip()`
+	cases := []struct {
+		name    string
+		pattern string
+		rule    func(ssca.Code) ssca.TestRule
+		want    []string
+	}{
+		{"allowed helper and method", bad, func(c ssca.Code) ssca.TestRule {
+			return c.Tests().Must().NotSkip().AllowingSkip("skip.requireIt", "the tool").AllowingSkip("skip.fixture.need", "the method")
+		}, []string{
+			"ssca: testdata/conditions/skip/bad/skip_test.go:6:2: test Test_aaaaaaaa_Direct skips [NotSkip]",
+			"ssca: testdata/conditions/skip/bad/skip_test.go:10:2: test Test_bbbbbbbb_Formatted skips [NotSkip]",
+			"ssca: testdata/conditions/skip/bad/skip_test.go:23:3: test Test_eeeeeeee_InCase skips [NotSkip]",
+		}},
+		{"allowed test", bad, func(c ssca.Code) ssca.TestRule {
+			return c.Tests().That().InPackage("skip").Must().NotSkip().AllowingSkip("skip.Test_aaaaaaaa_Direct", "a test of its own").
+				AllowingSkip("skip.Test_bbbbbbbb_Formatted", "formatted").AllowingSkip("skip.Test_eeeeeeee_InCase", "a case").
+				AllowingSkip("skip.requireIt", "the tool").AllowingSkip("skip.fixture.need", "the method")
+		}, nil},
+		{"stale on ssca's own tests", "./...", func(c ssca.Code) ssca.TestRule {
+			return c.Tests().Must().NotSkip().AllowingSkip("10kpm/ssca_test.requireTool", "no such skip")
+		}, []string{
+			chain + `.AllowingSkip("10kpm/ssca_test.requireTool", "no such skip"): AllowingSkip("10kpm/ssca_test.requireTool", "no such skip"): stale: no test judged skips in 10kpm/ssca_test.requireTool [NotSkip]`,
+		}},
+		{"empty reason", bad, func(c ssca.Code) ssca.TestRule {
+			return c.Tests().Must().NotSkip().AllowingSkip("skip.requireIt", " ")
+		}, []string{
+			chain + `.AllowingSkip("skip.requireIt", " "): AllowingSkip("skip.requireIt", " "): an empty reason`,
+		}},
+		{"malformed name", bad, func(c ssca.Code) ssca.TestRule {
+			return c.Tests().Must().NotSkip().AllowingSkip("requireIt", "no package")
+		}, []string{
+			chain + `.AllowingSkip("requireIt", "no package"): AllowingSkip("requireIt", "no package"): invalid name "requireIt": a function is named by its package's import path and its name joined by a dot, path.name, a method as path.Type.name`,
+		}},
+		{"misplaced", bad, func(c ssca.Code) ssca.TestRule {
+			return c.Tests().Must().HaveAAAMarkers().AllowingSkip("skip.requireIt", "after markers")
+		}, []string{
+			`ssca: Tests().Must().HaveAAAMarkers().AllowingSkip("skip.requireIt", "after markers"): AllowingSkip("skip.requireIt", "after markers"): follows no NotSkip; an allowance qualifies the one right before it`,
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			tc.rule(code).Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_mh2m90mp_HaveOneActReportsActPhasesOfOtherThanOneOperation(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/act/bad/...", []string{
+			"ssca: testdata/conditions/act/bad/act_test.go:8:2: test Test_aaaaaaaa_Two: the Act phase holds 2 statements, want one [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:20:2: test Test_bbbbbbbb_None: the Act phase holds 0 statements, want one [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:31:2: test Test_cccccccc_Loop: the Act is no assignment, var declaration or call [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:44:2: test Test_dddddddd_Branch: the Act is no assignment, var declaration or call [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:57:2: test Test_eeeeeeee_Literal: the Act calls a function literal [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:70:4: test Test_ffffffff_Increment: the Act in the t.Run literal is no assignment, var declaration or call [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:79:6: test Test_gggggggg_NoMarkers: no Act phase to judge: its markers are not // Arrange, // Act and // Assert, once each and in order [HaveOneAct]",
+		}},
+		{"good", "./testdata/conditions/act/good/...", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			code.Tests().Must().HaveOneAct().Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_fx6ze2je_HaveAssertionReportsAssertPhasesThatCannotFail(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/assert/bad/...", []string{
+			"ssca: testdata/conditions/assert/bad/assert_test.go:10:2: test Test_aaaaaaaa_Empty: the Assert phase holds no statement that can fail the test [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:19:2: test Test_bbbbbbbb_LogOnly: the Assert phase holds no statement that can fail the test [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:28:2: test Test_cccccccc_Nothing: the Assert phase holds no statement that can fail the test [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:37:3: test Test_dddddddd_HollowCase: the Assert phase in the t.Run literal holds no statement that can fail the test [HaveAssertion]",
+			"ssca: testdata/conditions/assert/bad/assert_test.go:42:6: test Test_eeeeeeee_NoMarkers: no Assert phase to judge: its markers are not // Arrange, // Act and // Assert, once each and in order [HaveAssertion]",
+		}},
+		{"good", "./testdata/conditions/assert/good/...", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			code.Tests().Must().HaveAssertion().Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}

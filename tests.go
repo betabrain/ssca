@@ -39,6 +39,24 @@ func (r TestRule) HaveAAAMarkers() TestRule {
 	return TestRule{r.c.with("HaveAAAMarkers()", "HaveAAAMarkers", aaaFindings)}
 }
 
+// NotSkip reports each skip of a test. Declared; not implemented yet.
+func (r TestRule) NotSkip() TestRule { return TestRule{r.c.invalid("NotSkip()", "not implemented")} }
+
+// AllowingSkip allows the skips of one function. Declared; not implemented yet.
+func (r TestRule) AllowingSkip(name, reason string) TestRule {
+	return TestRule{r.c.invalid(call("AllowingSkip", quoted([]string{name, reason})...), "not implemented")}
+}
+
+// HaveOneAct reports each Act phase of other than one operation. Declared; not implemented yet.
+func (r TestRule) HaveOneAct() TestRule {
+	return TestRule{r.c.invalid("HaveOneAct()", "not implemented")}
+}
+
+// HaveAssertion reports each Assert phase that cannot fail. Declared; not implemented yet.
+func (r TestRule) HaveAssertion() TestRule {
+	return TestRule{r.c.invalid("HaveAssertion()", "not implemented")}
+}
+
 // Check reports every violation of the rule through t.
 func (r TestRule) Check(t testing.TB) {
 	t.Helper()

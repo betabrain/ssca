@@ -49,8 +49,8 @@ func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	want := []string{
-		"aaa", "calls", "docs", "exports", "init", "members", "names", "notimport", "onlyimport", "subtests", "table",
-		"testcalls", "vars",
+		"aaa", "act", "assert", "calls", "docs", "exports", "init", "members", "names", "notimport", "onlyimport", "skip",
+		"subtests", "table", "testcalls", "vars",
 	}
 
 	// Act
@@ -80,6 +80,18 @@ func Test_ndfmdvts_OwnTestsCarryTheMarkers(t *testing.T) {
 
 	// Act
 	rule := code.Tests().Must().HaveAAAMarkers()
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_y0g5hs4d_OwnTestsSkipNothingActOnceAndAssert(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := ssca.Load(t, "./...")
+
+	// Act
+	rule := code.Tests().Must().NotSkip().HaveOneAct().HaveAssertion()
 
 	// Assert
 	rule.Check(t)
@@ -130,6 +142,38 @@ func Test_fg4s661g_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.HaveNameMatching", "TypeRule.Check",
 		"Tests", "Tests.That", "Tests.InPackage", "Tests.AllowEmpty", "Tests.Must",
 		"TestRule", "TestRule.HaveAAAMarkers", "TestRule.Check",
+		"VarKind", "VarKind.String", "SentinelError", "CompiledRegexp", "Embedded",
+	}
+
+	// Act
+	rule := code.Packages().That().HaveImportPath("10kpm/ssca").Must().ExportExactly(surface...)
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
+	t.Parallel()
+	// Arrange: the surface criterion tymcszy2 of ssca's interface decision states.
+	code := ssca.Load(t, "./...")
+	surface := []string{
+		"Load",
+		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
+		"Packages", "Packages.That", "Packages.HaveImportPath", "Packages.HaveEachImportPath", "Packages.HaveNameSuffix",
+		"Packages.AllowEmpty", "Packages.Must",
+		"PackageRule", "PackageRule.NotImport", "PackageRule.OnlyImport", "PackageRule.NotCall",
+		"PackageRule.HaveNoVarsExcept", "PackageRule.AllowingVar", "PackageRule.HaveNoInit",
+		"PackageRule.HaveNameMatching", "PackageRule.ExportExactly", "PackageRule.Check",
+		"Files", "Files.That", "Files.InPackage", "Files.AreTests", "Files.AreNotTests", "Files.AllowEmpty", "Files.Must",
+		"FileRule", "FileRule.NotImport", "FileRule.OnlyImport", "FileRule.NotCall", "FileRule.HaveNoVarsExcept",
+		"FileRule.AllowingVar", "FileRule.HaveNoInit", "FileRule.HaveNameMatching", "FileRule.Check",
+		"Funcs", "Funcs.That", "Funcs.InPackage", "Funcs.AreExported", "Funcs.AllowEmpty", "Funcs.Must",
+		"FuncRule", "FuncRule.HaveDocComment", "FuncRule.HaveNameMatching", "FuncRule.Check",
+		"Types", "Types.That", "Types.InPackage", "Types.AreExported", "Types.AllowEmpty", "Types.Must",
+		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.HaveNameMatching", "TypeRule.Check",
+		"Tests", "Tests.That", "Tests.InPackage", "Tests.AllowEmpty", "Tests.Must",
+		"TestRule", "TestRule.HaveAAAMarkers", "TestRule.NotSkip", "TestRule.AllowingSkip", "TestRule.HaveOneAct",
+		"TestRule.HaveAssertion", "TestRule.Check",
 		"VarKind", "VarKind.String", "SentinelError", "CompiledRegexp", "Embedded",
 	}
 

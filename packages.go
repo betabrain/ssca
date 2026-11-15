@@ -25,6 +25,13 @@ func (s Packages) HaveImportPath(patterns ...string) Packages {
 	return Packages{s.c.narrow(text, func(p model.Package) bool { return matchesAny(parsed, p.Path(), false) })}
 }
 
+// HaveEachImportPath keeps the packages whose import path matches one of the patterns, as
+// HaveImportPath does, and fails the rule for each pattern that matches no package of the
+// selection. Declared; not implemented yet.
+func (s Packages) HaveEachImportPath(patterns ...string) Packages {
+	return Packages{s.c.invalid(call("HaveEachImportPath", quoted(patterns)...), "not implemented")}
+}
+
 // HaveNameSuffix keeps the packages whose name ends in suffix.
 func (s Packages) HaveNameSuffix(suffix string) Packages {
 	return Packages{s.c.narrow(call("HaveNameSuffix", quoted([]string{suffix})...), func(p model.Package) bool {

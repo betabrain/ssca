@@ -29,6 +29,55 @@ func Test_j04ktwde_HaveImportPathKeepsMatchingPackages(t *testing.T) {
 	})
 }
 
+func Test_vh0kpec3_HaveEachImportPathFailsOnAPatternThatMatchesNothing(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		rule func(ssca.Code) ssca.PackageRule
+		want []string
+	}{
+		{"every pattern matched", func(c ssca.Code) ssca.PackageRule {
+			return c.Packages().That().HaveEachImportPath("select/core", "select/web/...").Must().HaveNameMatching("^$")
+		}, []string{
+			"ssca: testdata/select/core/core.go:1:1: package core: name does not match ^$ [HaveNameMatching]",
+			"ssca: testdata/select/web/api/api.go:1:1: package api: name does not match ^$ [HaveNameMatching]",
+			"ssca: testdata/select/web/web.go:1:1: package web: name does not match ^$ [HaveNameMatching]",
+		}},
+		{"two patterns matched nothing", func(c ssca.Code) ssca.PackageRule {
+			return c.Packages().That().HaveEachImportPath("select/core", "select/app/...", "select/gone").AllowEmpty().Must().
+				HaveNameMatching("^$")
+		}, []string{
+			`ssca: Packages().That().HaveEachImportPath("select/core", "select/app/...", "select/gone").AllowEmpty().Must().HaveNameMatching("^$"): HaveEachImportPath("select/core", "select/app/...", "select/gone"): pattern "select/app/..." matches no package, and a rule that names what it does not find proves less than it says`,
+			`ssca: Packages().That().HaveEachImportPath("select/core", "select/app/...", "select/gone").AllowEmpty().Must().HaveNameMatching("^$"): HaveEachImportPath("select/core", "select/app/...", "select/gone"): pattern "select/gone" matches no package, and a rule that names what it does not find proves less than it says`,
+		}},
+		{"a pattern the selection before left out", func(c ssca.Code) ssca.PackageRule {
+			return c.Packages().That().HaveNameSuffix("core").HaveEachImportPath("select/core", "select/web/...").Must().
+				HaveNameMatching("^$")
+		}, []string{
+			`ssca: Packages().That().HaveNameSuffix("core").HaveEachImportPath("select/core", "select/web/...").Must().HaveNameMatching("^$"): HaveEachImportPath("select/core", "select/web/..."): pattern "select/web/..." matches no package, and a rule that names what it does not find proves less than it says`,
+		}},
+		{"nothing matched at all", func(c ssca.Code) ssca.PackageRule {
+			return c.Packages().That().HaveEachImportPath("select/gone").Must().HaveNameMatching("^$")
+		}, []string{
+			`ssca: Packages().That().HaveEachImportPath("select/gone").Must().HaveNameMatching("^$"): HaveEachImportPath("select/gone"): pattern "select/gone" matches no package, and a rule that names what it does not find proves less than it says`,
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, selectFixture)
+
+			// Act
+			tc.rule(code).Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
 func Test_rkdk9t5m_HaveNameSuffixKeepsMatchingPackages(t *testing.T) {
 	t.Parallel()
 	// Arrange
