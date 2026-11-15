@@ -1,5 +1,7 @@
 package ssca
 
+import "fmt"
+
 // VarKind is a kind of package-level var that HaveNoVarsExcept can allow.
 type VarKind int
 
@@ -14,4 +16,24 @@ const (
 )
 
 // String names the kind as Go source does, VarKind(n) for a value that is none of them.
-func (k VarKind) String() string { return "" }
+func (k VarKind) String() string {
+	switch k {
+	case SentinelError:
+		return "SentinelError"
+	case CompiledRegexp:
+		return "CompiledRegexp"
+	case Embedded:
+		return "Embedded"
+	default:
+		return fmt.Sprintf("VarKind(%d)", int(k))
+	}
+}
+
+func (k VarKind) valid() bool {
+	switch k {
+	case SentinelError, CompiledRegexp, Embedded:
+		return true
+	default:
+		return false
+	}
+}

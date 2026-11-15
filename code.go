@@ -1,10 +1,22 @@
 package ssca
 
-import "testing"
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+	"path"
+	"strings"
+	"testing"
+
+	"10kpm/ssca/internal/load"
+	"10kpm/ssca/internal/model"
+)
 
 // Code is a loaded module: the packages a pattern matched, with their test files. Its zero value
 // holds no package, so every selection on it is empty.
-type Code struct{}
+type Code struct {
+	module model.Module
+}
 
 // Load loads the packages that pattern names, relative to the directory the test runs in: a
 // directory, or a directory and everything below it with "/...". Below it, directories named
@@ -13,22 +25,211 @@ type Code struct{}
 // type-check.
 func Load(t testing.TB, pattern string) Code {
 	t.Helper()
-	_ = pattern
-	return Code{}
+	module, err := load.Load(pattern)
+	if err != nil {
+		t.Fatalf("ssca: load %q: %v", pattern, err)
+		return Code{}
+	}
+	return Code{module: module}
 }
 
 // Packages starts a rule on every loaded package.
-func (c Code) Packages() Packages { return Packages{} }
+func (c Code) Packages() Packages {
+	return Packages{start(c.module, "Packages()", c.module.Packages())}
+}
 
 // Files starts a rule on every loaded file, test files included.
-func (c Code) Files() Files { return Files{} }
+func (c Code) Files() Files {
+	var units []fileUnit
+	for _, pkg := range c.module.Packages() {
+		for _, file := range pkg.Files() {
+			units = append(units, fileUnit{pkg: pkg, file: file})
+		}
+	}
+	return Files{start(c.module, "Files()", units)}
+}
 
 // Funcs starts a rule on every function and method declared in a non-test file.
-func (c Code) Funcs() Funcs { return Funcs{} }
+func (c Code) Funcs() Funcs {
+	var units []funcUnit
+	for _, pkg := range c.module.Packages() {
+		for _, file := range nonTestFiles(pkg) {
+			for _, decl := range file.Syntax().Decls {
+				if fn, ok := decl.(*ast.FuncDecl); ok {
+					units = append(units, funcUnit{pkg: pkg, decl: fn})
+				}
+			}
+		}
+	}
+	return Funcs{start(c.module, "Funcs()", units)}
+}
 
 // Types starts a rule on every package-level type declared in a non-test file.
-func (c Code) Types() Types { return Types{} }
+func (c Code) Types() Types {
+	var units []typeUnit
+	for _, pkg := range c.module.Packages() {
+		for _, file := range nonTestFiles(pkg) {
+			for _, decl := range file.Syntax().Decls {
+				gen, ok := decl.(*ast.GenDecl)
+				if !ok || gen.Tok != token.TYPE {
+					continue
+				}
+				for _, spec := range gen.Specs {
+					if ts, ok := spec.(*ast.TypeSpec); ok {
+						units = append(units, typeUnit{pkg: pkg, gen: gen, spec: ts})
+					}
+				}
+			}
+		}
+	}
+	return Types{start(c.module, "Types()", units)}
+}
 
 // Tests starts a rule on every test function and fuzz target: TestXxx(*testing.T) and
 // FuzzXxx(*testing.F) in a test file.
-func (c Code) Tests() Tests { return Tests{} }
+func (c Code) Tests() Tests {
+	var units []testUnit
+	for _, pkg := range c.module.Packages() {
+		for _, file := range pkg.Files() {
+			if !file.IsTest() {
+				continue
+			}
+			for _, decl := range file.Syntax().Decls {
+				if fn, ok := decl.(*ast.FuncDecl); ok {
+					if fuzz, ok := testKind(file, fn); ok {
+						units = append(units, testUnit{pkg: pkg, file: file, decl: fn, fuzz: fuzz})
+					}
+				}
+			}
+		}
+	}
+	return Tests{start(c.module, "Tests()", units)}
+}
+
+// The units rules are about.
+
+type fileUnit struct {
+	pkg  model.Package
+	file model.File
+}
+
+type funcUnit struct {
+	pkg  model.Package
+	decl *ast.FuncDecl
+}
+
+type typeUnit struct {
+	pkg  model.Package
+	gen  *ast.GenDecl
+	spec *ast.TypeSpec
+}
+
+type testUnit struct {
+	pkg  model.Package
+	file model.File
+	decl *ast.FuncDecl
+	fuzz bool
+}
+
+func nonTestFiles(pkg model.Package) []model.File {
+	var files []model.File
+	for _, file := range pkg.Files() {
+		if !file.IsTest() {
+			files = append(files, file)
+		}
+	}
+	return files
+}
+
+// packagePos is where a package is reported: the package clause of its first non-test file, or of
+// its first file when it has only test files.
+func packagePos(pkg model.Package) token.Pos {
+	files := nonTestFiles(pkg)
+	if len(files) == 0 {
+		files = pkg.Files()
+	}
+	if len(files) == 0 {
+		return token.NoPos
+	}
+	return files[0].Syntax().Package
+}
+
+func fileBase(file model.File) string { return path.Base(file.Name()) }
+
+// funcLabel names a function as a report does: "function Run" or "method Engine.Start".
+func funcLabel(fn *ast.FuncDecl) string {
+	if base := receiverBase(fn); base != "" {
+		return "method " + base + "." + fn.Name.Name
+	}
+	return "function " + fn.Name.Name
+}
+
+// receiverBase is the name of a method's receiver type, without pointer and type parameters, or ""
+// for a function.
+func receiverBase(fn *ast.FuncDecl) string {
+	if fn.Recv == nil || len(fn.Recv.List) == 0 {
+		return ""
+	}
+	expr := fn.Recv.List[0].Type
+	for {
+		switch e := expr.(type) {
+		case *ast.StarExpr:
+			expr = e.X
+		case *ast.IndexExpr:
+			expr = e.X
+		case *ast.IndexListExpr:
+			expr = e.X
+		case *ast.ParenExpr:
+			expr = e.X
+		case *ast.Ident:
+			return e.Name
+		default:
+			return "?"
+		}
+	}
+}
+
+// testKind reports whether fn is a test go test runs, and whether it is a fuzz target: TestXxx with
+// one *testing.T parameter or FuzzXxx with one *testing.F, Xxx not starting with a lower-case
+// letter, no receiver, no result.
+func testKind(file model.File, fn *ast.FuncDecl) (fuzz, ok bool) {
+	if fn.Recv != nil || fn.Body == nil {
+		return false, false
+	}
+	param := "T"
+	if isTestName(fn.Name.Name, "Fuzz") {
+		param, fuzz = "F", true
+	} else if !isTestName(fn.Name.Name, "Test") {
+		return false, false
+	}
+	obj, isFunc := file.Info().Defs[fn.Name].(*types.Func)
+	if !isFunc {
+		return false, false
+	}
+	sig := obj.Signature()
+	if sig.TypeParams().Len() > 0 || sig.Params().Len() != 1 || sig.Results().Len() != 0 {
+		return false, false
+	}
+	return fuzz, isTestingPointer(sig.Params().At(0).Type(), param)
+}
+
+// isTestName follows go test: the prefix, then nothing or a character that is not a lower-case
+// letter.
+func isTestName(name, prefix string) bool {
+	rest, found := strings.CutPrefix(name, prefix)
+	return found && (rest == "" || rest[0] < 'a' || rest[0] > 'z')
+}
+
+// isTestingPointer reports whether t is *testing.<name>.
+func isTestingPointer(t types.Type, name string) bool {
+	ptr, ok := types.Unalias(t).(*types.Pointer)
+	if !ok {
+		return false
+	}
+	named, ok := types.Unalias(ptr.Elem()).(*types.Named)
+	if !ok {
+		return false
+	}
+	obj := named.Obj()
+	return obj.Pkg() != nil && obj.Pkg().Path() == "testing" && obj.Name() == name
+}

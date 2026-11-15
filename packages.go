@@ -1,46 +1,78 @@
 package ssca
 
-import "testing"
+import (
+	"go/token"
+	"strings"
+	"testing"
+
+	"10kpm/ssca/internal/model"
+)
 
 // Packages is the selection of a rule over packages, before Must().
-type Packages struct{}
+type Packages struct{ c chain[model.Package] }
 
 // That reads as the start of the selectors; it changes nothing.
-func (s Packages) That() Packages { return s }
+func (s Packages) That() Packages { return Packages{s.c.step("That()")} }
 
 // HaveImportPath keeps the packages whose import path matches one of the patterns; "p/..."
 // matches p and every path below it.
-func (s Packages) HaveImportPath(patterns ...string) Packages { _ = patterns; return s }
+func (s Packages) HaveImportPath(patterns ...string) Packages {
+	text := call("HaveImportPath", quoted(patterns)...)
+	parsed, err := parsePatterns(patterns)
+	if err != nil {
+		return Packages{s.c.invalid(text, err.Error())}
+	}
+	return Packages{s.c.narrow(text, func(p model.Package) bool { return matchesAny(parsed, p.Path(), false) })}
+}
 
 // HaveNameSuffix keeps the packages whose name ends in suffix.
-func (s Packages) HaveNameSuffix(suffix string) Packages { _ = suffix; return s }
+func (s Packages) HaveNameSuffix(suffix string) Packages {
+	return Packages{s.c.narrow(call("HaveNameSuffix", quoted([]string{suffix})...), func(p model.Package) bool {
+		return strings.HasSuffix(p.Name(), suffix)
+	})}
+}
 
 // AllowEmpty lets the rule pass when the selection is empty.
-func (s Packages) AllowEmpty() Packages { return s }
+func (s Packages) AllowEmpty() Packages { return Packages{s.c.allow()} }
 
 // Must ends the selection; the conditions follow.
-func (s Packages) Must() PackageRule { return PackageRule{} }
+func (s Packages) Must() PackageRule { return PackageRule{s.c.step("Must()")} }
 
 // PackageRule is a rule over packages after Must(): its conditions, joined by and.
-type PackageRule struct{}
+type PackageRule struct{ c chain[model.Package] }
 
 // NotImport reports each import of a non-test file that matches one of the patterns.
-func (r PackageRule) NotImport(patterns ...string) PackageRule { _ = patterns; return r }
+func (r PackageRule) NotImport(patterns ...string) PackageRule {
+	return PackageRule{withImports(r.c, "NotImport", patterns, false, nonTestFiles)}
+}
 
 // OnlyImport reports each import of a non-test file that matches none of the patterns; "std"
 // matches every package of the standard library.
-func (r PackageRule) OnlyImport(patterns ...string) PackageRule { _ = patterns; return r }
+func (r PackageRule) OnlyImport(patterns ...string) PackageRule {
+	return PackageRule{withImports(r.c, "OnlyImport", patterns, true, nonTestFiles)}
+}
 
 // NotCall reports each use, in a non-test file, of one of the named functions: a builtin
 // ("panic"), a function ("time.Now") or a method ("(*strings.Builder).Reset").
-func (r PackageRule) NotCall(names ...string) PackageRule { _ = names; return r }
+func (r PackageRule) NotCall(names ...string) PackageRule {
+	return PackageRule{withNotCall(r.c, names, nonTestFiles)}
+}
 
 // HaveNoVarsExcept reports each package-level var of a non-test file that is not of one of the
 // kinds; the blank identifier is never reported.
-func (r PackageRule) HaveNoVarsExcept(kinds ...VarKind) PackageRule { _ = kinds; return r }
+func (r PackageRule) HaveNoVarsExcept(kinds ...VarKind) PackageRule {
+	return PackageRule{withVars(r.c, kinds, nonTestFiles)}
+}
 
 // HaveNameMatching reports each package whose name the regular expression does not match.
-func (r PackageRule) HaveNameMatching(expr string) PackageRule { _ = expr; return r }
+func (r PackageRule) HaveNameMatching(expr string) PackageRule {
+	return PackageRule{withNameMatching(r.c, expr, func(p model.Package) (string, string, token.Pos) {
+		return "package " + p.Name(), p.Name(), packagePos(p)
+	})}
+}
 
 // Check reports every violation of the rule through t.
-func (r PackageRule) Check(t testing.TB) { t.Helper(); t.Errorf("ssca: Check is not implemented") }
+func (r PackageRule) Check(t testing.TB) {
+	t.Helper()
+	r.c.check(t)
+}
