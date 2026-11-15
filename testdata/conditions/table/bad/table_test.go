@@ -28,3 +28,18 @@ func Fuzz_bbbbbbbb_AssertOutside(f *testing.F) {
 	// Assert
 	_ = seen
 }
+
+func Test_cccccccc_ArrangeOutside(t *testing.T) {
+	// Arrange
+	cases := []int{1, 2}
+	for _, c := range cases {
+		t.Run("case", func(t *testing.T) {
+			// Act
+			got := c * 2
+			// Assert
+			if got != c+c {
+				t.Fatal(got)
+			}
+		})
+	}
+}

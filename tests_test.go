@@ -108,6 +108,65 @@ func Test_tga0yjhk_HaveAAAMarkersWantsActAndAssertInCaseLiteral(t *testing.T) {
 	}
 }
 
+func Test_yvmam7f1_HaveAAAMarkersWantsEveryMarkerInACaseLiteral(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/table/bad/...", []string{
+			"ssca: testdata/conditions/table/bad/table_test.go:6:2: test Test_aaaaaaaa_ActOutside: // Arrange outside the t.Run literal [HaveAAAMarkers]",
+			"ssca: testdata/conditions/table/bad/table_test.go:9:3: test Test_aaaaaaaa_ActOutside: // Act outside the t.Run literal [HaveAAAMarkers]",
+			"ssca: testdata/conditions/table/bad/table_test.go:21:2: test Fuzz_bbbbbbbb_AssertOutside: // Arrange outside the f.Fuzz literal [HaveAAAMarkers]",
+			"ssca: testdata/conditions/table/bad/table_test.go:28:2: test Fuzz_bbbbbbbb_AssertOutside: // Assert outside the f.Fuzz literal [HaveAAAMarkers]",
+			"ssca: testdata/conditions/table/bad/table_test.go:33:2: test Test_cccccccc_ArrangeOutside: // Arrange outside the t.Run literal [HaveAAAMarkers]",
+		}},
+		{"good", "./testdata/conditions/table/good/...", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			code.Tests().Must().HaveAAAMarkers().Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_xy4pfscg_HaveAAAMarkersJudgesEachCaseLiteral(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/subtests/bad/...", []string{
+			"ssca: testdata/conditions/subtests/bad/subtests_test.go:11:18: test Test_aaaaaaaa_SecondUnmarked: no // Act marker in the t.Run literal [HaveAAAMarkers]",
+			"ssca: testdata/conditions/subtests/bad/subtests_test.go:11:18: test Test_aaaaaaaa_SecondUnmarked: no // Arrange marker in the t.Run literal [HaveAAAMarkers]",
+			"ssca: testdata/conditions/subtests/bad/subtests_test.go:11:18: test Test_aaaaaaaa_SecondUnmarked: no // Assert marker in the t.Run literal [HaveAAAMarkers]",
+			"ssca: testdata/conditions/subtests/bad/subtests_test.go:20:3: test Test_bbbbbbbb_Twice: // Act more than once [HaveAAAMarkers]",
+			"ssca: testdata/conditions/subtests/bad/subtests_test.go:33:3: test Test_cccccccc_Order: // Arrange after // Act [HaveAAAMarkers]",
+			"ssca: testdata/conditions/subtests/bad/subtests_test.go:46:4: test Test_dddddddd_NestedSplit: // Act more than once [HaveAAAMarkers]",
+			"ssca: testdata/conditions/subtests/bad/subtests_test.go:47:4: test Test_dddddddd_NestedSplit: // Assert more than once [HaveAAAMarkers]",
+			"ssca: testdata/conditions/subtests/bad/subtests_test.go:54:9: test Fuzz_eeeeeeee_Missing: no // Arrange marker in the f.Fuzz literal [HaveAAAMarkers]",
+		}},
+		{"good", "./testdata/conditions/subtests/good/...", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, tc.pattern)
+
+			// Act
+			code.Tests().Must().HaveAAAMarkers().Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
 func Test_gpy22t5p_HaveUniqueIDsReportsSharedIDs(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{

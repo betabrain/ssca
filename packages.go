@@ -71,6 +71,16 @@ func (r PackageRule) HaveNameMatching(expr string) PackageRule {
 	})}
 }
 
+// ExportExactly reports each name a package's non-test files export that names does not list, and
+// each listed name the package does not export. A name is a top-level const, var, func or type
+// ("Load"), or a member of an exported type qualified by the type ("Code.Packages"): an exported
+// method declared on the type, an exported field of its struct (an embedded one by its type's
+// name), an exported method of its interface. Members promoted from embedded types are not names
+// of their own.
+func (r PackageRule) ExportExactly(names ...string) PackageRule {
+	return PackageRule{r.c.invalid(call("ExportExactly", quoted(names)...), "not implemented")}
+}
+
 // Check reports every violation of the rule through t.
 func (r PackageRule) Check(t testing.TB) {
 	t.Helper()
