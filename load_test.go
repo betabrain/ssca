@@ -263,3 +263,98 @@ func Test_q62497et_LoadFailsOnThirdPartyImportsOfTestFiles(t *testing.T) {
 		}
 	}
 }
+
+func Test_e551m5wt_LoadChecksHelpersOfExternalTestsAgainstTheTestVariant(t *testing.T) {
+	t.Parallel()
+	// Arrange: package a has an in-package test file; package helper imports a; a's external test
+	// imports both and uses helper's a.T where a.T is wanted, which go test builds: it compiles
+	// helper anew against a with its in-package test files.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod":           "module xhelper\n\ngo 1.27\n",
+		"a/a.go":           "package a\n\n// T is a type.\ntype T struct{}\n",
+		"a/a_test.go":      "package a\n\nfunc helperOfA() T { return T{} }\n",
+		"a/x_test.go":      "package a_test\n\nimport (\n\t\"xhelper/a\"\n\t\"xhelper/helper\"\n)\n\nvar _ a.T = helper.Make()\n",
+		"helper/helper.go": "package helper\n\nimport \"xhelper/a\"\n\n// Make makes an a.T.\nfunc Make() a.T { return a.T{} }\n",
+	})
+
+	// Act
+	code := ssca.Load(rec, dir+"/...")
+
+	// Assert
+	code.Files().That().AreTests().Must().HaveNameMatching("^$").Check(rec)
+	if len(rec.fatals) != 0 || len(rec.errors) != 2 {
+		t.Errorf("fatal failures %q and errors %q, want no fatal one and one error for each of a's two test files", rec.fatals, rec.errors)
+	}
+}
+
+func Test_ngf0zp9a_LoadFailsOnImportsFromANestedModule(t *testing.T) {
+	t.Parallel()
+	// Arrange: module outer holds the nested module outer/inner, which go build does not resolve as
+	// a part of outer.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod":          "module outer\n\ngo 1.27\n",
+		"a.go":            "package outer\n\nimport _ \"outer/inner/deep\"\n",
+		"inner/go.mod":    "module outer/inner\n\ngo 1.27\n",
+		"inner/deep/b.go": "package deep\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/...")
+
+	// Assert
+	if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], "/a.go:3:10: ") ||
+		!strings.Contains(rec.fatals[0], "outer/inner/deep is in the nested module inner/go.mod") {
+		t.Errorf("fatal failures %q, want one naming a.go:3:10 and the nested module inner/go.mod", rec.fatals)
+	}
+}
+
+func Test_zae0md3x_LoadFollowsGosRuleForInternalPackages(t *testing.T) {
+	t.Parallel()
+	const goMod = "module inside\n\ngo 1.27\n"
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string // a part of the one fatal failure, "" for none
+	}{
+		{"internal package of the standard library", map[string]string{
+			"go.mod": goMod, "a.go": "package inside\n\nimport _ \"internal/goarch\"\n",
+		}, "/a.go:3:10: use of internal package internal/goarch not allowed"},
+		{"nested internal package of the standard library", map[string]string{
+			"go.mod": goMod, "a.go": "package inside\n\nimport _ \"crypto/internal/constanttime\"\n",
+		}, "/a.go:3:10: use of internal package crypto/internal/constanttime not allowed"},
+		{"internal package of the standard library, from a module whose path starts with its parent", map[string]string{
+			"go.mod": "module crypto/inside\n\ngo 1.27\n", "a.go": "package inside\n\nimport _ \"crypto/internal/constanttime\"\n",
+		}, "/a.go:3:10: use of internal package crypto/internal/constanttime not allowed"},
+		{"internal package of the module, imported from outside its parent", map[string]string{
+			"go.mod": goMod, "a/internal/x/x.go": "package x\n", "a/a.go": "package a\n\nimport _ \"inside/a/internal/x\"\n",
+			"ab/ab_test.go": "package ab\n\nimport _ \"inside/a/internal/x\"\n",
+		}, "/ab/ab_test.go:3:10: use of internal package inside/a/internal/x not allowed"},
+		{"internal package of the module, imported from inside its parent", map[string]string{
+			"go.mod": goMod, "internal/x/x.go": "package x\n", "a/internal/y/y.go": "package y\n",
+			"a/a.go":      "package a\n\nimport (\n\t_ \"inside/a/internal/y\"\n\t_ \"inside/internal/x\"\n)\n",
+			"a/c/c.go":    "package c\n\nimport _ \"inside/a/internal/y\"\n",
+			"a/x_test.go": "package a_test\n\nimport _ \"inside/a/internal/y\"\n",
+		}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			pattern := writeModule(t, tc.files) + "/..."
+
+			// Act
+			ssca.Load(rec, pattern)
+
+			// Assert
+			switch {
+			case tc.want == "" && len(rec.fatals) != 0:
+				t.Errorf("fatal failures %q, want none", rec.fatals)
+			case tc.want != "" && (len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], tc.want)):
+				t.Errorf("fatal failures %q, want one containing %q", rec.fatals, tc.want)
+			}
+		})
+	}
+}
