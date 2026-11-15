@@ -20,9 +20,10 @@ type Code struct {
 
 // Load loads the packages that pattern names, relative to the directory the test runs in: a
 // directory, or a directory and everything below it with "/...". Below it, directories named
-// testdata, starting with "." or "_", and nested modules are skipped. Load fails the test with one
-// t.Fatalf listing every error when the pattern matches no package or the code does not parse or
-// type-check.
+// testdata or vendor, starting with "." or "_", and nested modules are skipped. Load fails the test
+// with one t.Fatalf listing every error when the pattern matches no package, the code does not
+// parse or type-check, or it imports what go build would not: a package of another module, a
+// nested module's included, or an internal package Go's rule forbids.
 func Load(t testing.TB, pattern string) Code {
 	t.Helper()
 	module, err := load.Load(pattern)

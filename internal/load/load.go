@@ -252,15 +252,47 @@ func (l *loader) parseDir(path, directory string) (*dir, bool) {
 		l.errs = append(l.errs, fmt.Errorf("%s: %w", l.rel(directory), err))
 		return nil, false
 	}
+	// go/build names a package of external test files alone by them, without the _test suffix.
 	d := &dir{path: path, name: pkg.Name}
 	d.files = l.parseFiles(directory, pkg.GoFiles, parser.ParseComments, l.rel)
 	d.tests = l.parseFiles(directory, pkg.TestGoFiles, parser.ParseComments, l.rel)
 	d.xtests = l.parseFiles(directory, pkg.XTestGoFiles, parser.ParseComments, l.rel)
-	if d.name == "" && len(d.xtests) > 0 {
-		d.name = strings.TrimSuffix(d.xtests[0].Name.Name, "_test")
+	for _, file := range slices.Concat(d.files, d.tests, d.xtests) {
+		l.checkInternal(path, file)
 	}
 	l.dirs[path] = d
 	return d, true
+}
+
+// checkInternal records each import of file, a file of the package importer, that Go's rule for
+// internal packages forbids.
+func (l *loader) checkInternal(importer string, file *ast.File) {
+	for _, spec := range file.Imports {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			continue // the type-checker reports an import path that does not unquote
+		}
+		parent, internal := internalParent(path)
+		// The standard library's internal packages are rooted in GOROOT, outside every module.
+		if internal && (!l.inModule(path) || !strings.HasPrefix(importer+"/", parent)) {
+			l.errs = append(l.errs, fmt.Errorf("%s: use of internal package %s not allowed", l.fset.Position(spec.Path.Pos()), path))
+		}
+	}
+}
+
+// internalParent returns the parent of the last internal element of path, with a trailing slash,
+// or "" when that element starts the path; internal is false when path has no such element.
+func internalParent(path string) (parent string, internal bool) {
+	switch {
+	case strings.HasSuffix(path, "/internal"):
+		return strings.TrimSuffix(path, "internal"), true
+	case strings.Contains(path, "/internal/"):
+		return path[:strings.LastIndex(path, "/internal/")+1], true
+	case path == "internal" || strings.HasPrefix(path, "internal/"):
+		return "", true
+	default:
+		return "", false
+	}
 }
 
 // parseFiles parses the named files of a directory, each under the name display gives its path,
@@ -324,7 +356,7 @@ func (l *loader) checkVariants(d *dir) {
 	}
 	if len(d.xtests) > 0 {
 		d.xinfo = newInfo()
-		xtest := variant{loader: l, path: d.path, pkg: under}
+		xtest := variant{loader: l, path: d.path, pkg: under, checked: map[string]*types.Package{}}
 		_, _ = l.config(xtest).Check(d.path+"_test", l.fset, d.xtests, d.xinfo)
 	}
 }
@@ -344,12 +376,15 @@ func (l *loader) modelOf(d *dir) model.Package {
 	return model.NewPackage(d.path, d.name, files)
 }
 
-// variant resolves the package under test to its variant with test files, as an external test
-// package sees it, and everything else as the loader does.
+// variant resolves imports as an external test package sees them, as go test builds it: the
+// package under test to its variant with test files, every package of the module that imports
+// the package under test, directly or not, to a package checked anew against that variant, and
+// everything else as the loader does.
 type variant struct {
-	loader *loader
-	path   string
-	pkg    *types.Package
+	loader  *loader
+	path    string
+	pkg     *types.Package
+	checked map[string]*types.Package // the packages of the module checked anew, by import path
 }
 
 // Import implements types.Importer.
@@ -359,10 +394,39 @@ func (v variant) Import(path string) (*types.Package, error) {
 
 // ImportFrom implements types.ImporterFrom.
 func (v variant) ImportFrom(path, from string, mode types.ImportMode) (*types.Package, error) {
-	if path == v.path && v.pkg != nil {
+	if path == v.path {
 		return v.pkg, nil
 	}
-	return v.loader.ImportFrom(path, from, mode)
+	if pkg, ok := v.checked[path]; ok {
+		return pkg, nil
+	}
+	pkg, err := v.loader.ImportFrom(path, from, mode)
+	if err != nil || !v.loader.inModule(path) || !v.reachesTested(pkg, map[string]bool{}) {
+		return pkg, err
+	}
+	// The loader has checked the package once and recorded its errors, an import cycle among them;
+	// this check finds the same errors again, and the loader reports each once.
+	again, _ := v.loader.config(v).Check(path, v.loader.fset, v.loader.dirs[path].files, nil)
+	v.checked[path] = again
+	return again, nil
+}
+
+// reachesTested reports whether pkg, a package of the module, imports the package under test,
+// directly or through other packages of the module.
+func (v variant) reachesTested(pkg *types.Package, seen map[string]bool) bool {
+	for _, imp := range pkg.Imports() {
+		switch {
+		case imp.Path() == v.path:
+			return true
+		case seen[imp.Path()] || !v.loader.inModule(imp.Path()):
+		default:
+			seen[imp.Path()] = true
+			if v.reachesTested(imp, seen) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Import implements types.Importer.
@@ -405,6 +469,9 @@ func (l *loader) ImportFrom(path, _ string, _ types.ImportMode) (*types.Package,
 
 func (l *loader) checkModule(path string) (*types.Package, error) {
 	directory := filepath.Join(l.root, filepath.FromSlash(strings.TrimPrefix(strings.TrimPrefix(path, l.path), "/")))
+	if goMod, nested := l.nestedModule(directory); nested {
+		return nil, fmt.Errorf("%s is in the nested module %s; ssca loads no other module", path, goMod)
+	}
 	d, found := l.parseDir(path, directory)
 	if !found {
 		return nil, fmt.Errorf("no package %s in module %s", path, l.path)
@@ -413,6 +480,20 @@ func (l *loader) checkModule(path string) (*types.Package, error) {
 	// Every error went to the configuration's Error; Check returns only the first of them.
 	pkg, _ := l.config(l).Check(path, l.fset, d.files, d.info)
 	return pkg, nil
+}
+
+// nestedModule returns the go.mod, relative to the module's root, of the nearest nested module that
+// holds directory, a directory below the module's root: one between the root and directory, or
+// directory itself, that holds a go.mod.
+func (l *loader) nestedModule(directory string) (string, bool) {
+	below := l.root + string(filepath.Separator)
+	for current := directory; strings.HasPrefix(current, below); current = filepath.Dir(current) {
+		goMod := filepath.Join(current, "go.mod")
+		if _, err := os.Stat(goMod); err == nil {
+			return filepath.ToSlash(strings.TrimPrefix(goMod, below)), true
+		}
+	}
+	return "", false
 }
 
 func isDir(path string) bool {
