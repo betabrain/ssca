@@ -75,12 +75,6 @@ func (c chain[U]) invalid(text, problem string) chain[U] {
 	return c
 }
 
-// position renders a position as file:line:col.
-func (c chain[U]) position(pos token.Pos) string {
-	p := c.module.Fset().Position(pos)
-	return fmt.Sprintf("%s:%d:%d", p.Filename, p.Line, p.Column)
-}
-
 // violation is a finding with its position resolved and its condition named.
 type violation struct {
 	at   token.Position

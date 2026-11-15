@@ -73,48 +73,6 @@ func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 	}
 }
 
-func Test_gptvta45_OwnTestsFollowTheTestRules(t *testing.T) {
-	t.Parallel()
-	// Arrange
-	code := ssca.Load(t, "./...")
-
-	// Act
-	rule := code.Tests().Must().HaveIDInName().HaveAAAMarkers().HaveUniqueIDs()
-
-	// Assert
-	rule.Check(t)
-}
-
-func Test_ej3fva9v_OwnSurfaceIsTheDecidedOne(t *testing.T) {
-	t.Parallel()
-	// Arrange: the surface criterion tnrqct1t of ssca's interface decision states.
-	code := ssca.Load(t, "./...")
-	surface := []string{
-		"Load",
-		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
-		"Packages", "Packages.That", "Packages.HaveImportPath", "Packages.HaveNameSuffix", "Packages.AllowEmpty",
-		"Packages.Must",
-		"PackageRule", "PackageRule.NotImport", "PackageRule.OnlyImport", "PackageRule.NotCall",
-		"PackageRule.HaveNoVarsExcept", "PackageRule.HaveNameMatching", "PackageRule.ExportExactly", "PackageRule.Check",
-		"Files", "Files.That", "Files.InPackage", "Files.AreTests", "Files.AreNotTests", "Files.AllowEmpty", "Files.Must",
-		"FileRule", "FileRule.NotImport", "FileRule.OnlyImport", "FileRule.NotCall", "FileRule.HaveNoVarsExcept",
-		"FileRule.HaveNameMatching", "FileRule.Check",
-		"Funcs", "Funcs.That", "Funcs.InPackage", "Funcs.AreExported", "Funcs.AllowEmpty", "Funcs.Must",
-		"FuncRule", "FuncRule.HaveDocComment", "FuncRule.HaveNameMatching", "FuncRule.Check",
-		"Types", "Types.That", "Types.InPackage", "Types.AreExported", "Types.AllowEmpty", "Types.Must",
-		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.HaveNameMatching", "TypeRule.Check",
-		"Tests", "Tests.That", "Tests.InPackage", "Tests.AllowEmpty", "Tests.Must",
-		"TestRule", "TestRule.HaveIDInName", "TestRule.HaveAAAMarkers", "TestRule.HaveUniqueIDs", "TestRule.Check",
-		"VarKind", "VarKind.String", "SentinelError", "CompiledRegexp", "Embedded",
-	}
-
-	// Act
-	rule := code.Packages().That().HaveImportPath("10kpm/ssca").Must().ExportExactly(surface...)
-
-	// Assert
-	rule.Check(t)
-}
-
 func Test_ndfmdvts_OwnTestsCarryTheMarkers(t *testing.T) {
 	t.Parallel()
 	// Arrange

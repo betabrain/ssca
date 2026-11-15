@@ -23,14 +23,9 @@ func (s Tests) AllowEmpty() Tests { return Tests{s.c.allow()} }
 // Must ends the selection; the conditions follow.
 func (s Tests) Must() TestRule { return TestRule{s.c.step("Must()")} }
 
-// TestRule is a rule over tests after Must(): its conditions, joined by and.
+// TestRule is a rule over tests after Must(): its conditions, joined by and. A test's ID in its
+// name and the uniqueness of IDs are linkage, which rtm check decides; ssca judges the shape.
 type TestRule struct{ c chain[testUnit] }
-
-// HaveIDInName reports each test whose name is not Test_{id}_{Slug} (Fuzz_{id}_{Slug} for a fuzz
-// target), the ID eight characters of 0123456789abcdefghjkmnpqrstvwxyz starting with a letter.
-func (r TestRule) HaveIDInName() TestRule {
-	return TestRule{r.c.with("HaveIDInName()", "HaveIDInName", idFindings)}
-}
 
 // HaveAAAMarkers reports each test whose markers // Arrange, // Act and // Assert break GO-32. A test
 // without a function literal passed to t.Run or f.Fuzz holds each marker once, in this order, in
@@ -40,11 +35,6 @@ func (r TestRule) HaveIDInName() TestRule {
 // alone, since it belongs in one of them.
 func (r TestRule) HaveAAAMarkers() TestRule {
 	return TestRule{r.c.with("HaveAAAMarkers()", "HaveAAAMarkers", aaaFindings)}
-}
-
-// HaveUniqueIDs reports each test whose ID an earlier test of the selection already carries.
-func (r TestRule) HaveUniqueIDs() TestRule {
-	return TestRule{r.c.with("HaveUniqueIDs()", "HaveUniqueIDs", uniqueFindings(r.c))}
 }
 
 // Check reports every violation of the rule through t.

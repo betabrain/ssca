@@ -95,10 +95,8 @@ func (c Code) Tests() Tests {
 				continue
 			}
 			for _, decl := range file.Syntax().Decls {
-				if fn, ok := decl.(*ast.FuncDecl); ok {
-					if fuzz, ok := testKind(file, fn); ok {
-						units = append(units, testUnit{pkg: pkg, file: file, decl: fn, fuzz: fuzz})
-					}
+				if fn, ok := decl.(*ast.FuncDecl); ok && isTest(file, fn) {
+					units = append(units, testUnit{pkg: pkg, file: file, decl: fn})
 				}
 			}
 		}
@@ -128,7 +126,6 @@ type testUnit struct {
 	pkg  model.Package
 	file model.File
 	decl *ast.FuncDecl
-	fuzz bool
 }
 
 func nonTestFiles(pkg model.Package) []model.File {
@@ -189,28 +186,28 @@ func receiverBase(fn *ast.FuncDecl) string {
 	}
 }
 
-// testKind reports whether fn is a test go test runs, and whether it is a fuzz target: TestXxx with
+// isTest reports whether fn is a test go test runs, a test function or a fuzz target: TestXxx with
 // one *testing.T parameter or FuzzXxx with one *testing.F, Xxx not starting with a lower-case
 // letter, no receiver, no result.
-func testKind(file model.File, fn *ast.FuncDecl) (fuzz, ok bool) {
+func isTest(file model.File, fn *ast.FuncDecl) bool {
 	if fn.Recv != nil || fn.Body == nil {
-		return false, false
+		return false
 	}
 	param := "T"
 	if isTestName(fn.Name.Name, "Fuzz") {
-		param, fuzz = "F", true
+		param = "F"
 	} else if !isTestName(fn.Name.Name, "Test") {
-		return false, false
+		return false
 	}
 	obj, isFunc := file.Info().Defs[fn.Name].(*types.Func)
 	if !isFunc {
-		return false, false
+		return false
 	}
 	sig := obj.Signature()
 	if sig.TypeParams().Len() > 0 || sig.Params().Len() != 1 || sig.Results().Len() != 0 {
-		return false, false
+		return false
 	}
-	return fuzz, isTestingPointer(sig.Params().At(0).Type(), param)
+	return isTestingPointer(sig.Params().At(0).Type(), param)
 }
 
 // isTestName follows go test: the prefix, then nothing or a character that is not a lower-case

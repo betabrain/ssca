@@ -1,48 +1,16 @@
 package ssca
 
 import (
-	"cmp"
 	"go/ast"
 	"go/token"
 	"regexp"
 	"slices"
 )
 
-// testName is a test's name with its ID: Test_{id}_{Slug} or Fuzz_{id}_{Slug}, the ID eight
-// characters of 0123456789abcdefghjkmnpqrstvwxyz starting with a letter (rules/requirements.md),
-// the slug MixedCaps.
-var testName = regexp.MustCompile(`^(Test|Fuzz)_([a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{7})_[A-Z][A-Za-z0-9]*$`)
-
 // marker is a phase marker comment: // Arrange, // Act or // Assert, optionally followed by a note.
 var marker = regexp.MustCompile(`^//\s*(Arrange|Act|Assert)\b`)
 
-// testID returns the ID in a test's name, if the name carries one.
-func testID(u testUnit) (string, bool) {
-	m := testName.FindStringSubmatch(u.decl.Name.Name)
-	if m == nil || (m[1] == "Fuzz") != u.fuzz {
-		return "", false
-	}
-	return m[2], true
-}
-
-func (u testUnit) prefix() string {
-	if u.fuzz {
-		return "Fuzz"
-	}
-	return "Test"
-}
-
 func (u testUnit) label() string { return "test " + u.decl.Name.Name }
-
-func idFindings(units []testUnit) []finding {
-	var found []finding
-	for _, u := range units {
-		if _, ok := testID(u); !ok {
-			found = append(found, finding{u.decl.Name.Pos(), u.label() + ": name is not " + u.prefix() + "_{id}_{Slug}"})
-		}
-	}
-	return found
-}
 
 // phases returns the markers in the order a test holds them.
 func phases() []string { return []string{"Arrange", "Act", "Assert"} }
@@ -174,31 +142,4 @@ func caseLiterals(u testUnit) []caseLiteral {
 		return false
 	})
 	return cases
-}
-
-// uniqueFindings reports every test whose ID an earlier test carries, earlier by position.
-func uniqueFindings(c chain[testUnit]) func(units []testUnit) []finding {
-	return func(units []testUnit) []finding {
-		fset := c.module.Fset()
-		ordered := slices.Clone(units)
-		slices.SortStableFunc(ordered, func(a, b testUnit) int {
-			pa, pb := fset.Position(a.decl.Name.Pos()), fset.Position(b.decl.Name.Pos())
-			return cmp.Or(cmp.Compare(pa.Filename, pb.Filename), cmp.Compare(pa.Offset, pb.Offset))
-		})
-		first := map[string]testUnit{}
-		var found []finding
-		for _, u := range ordered {
-			id, ok := testID(u)
-			if !ok {
-				continue
-			}
-			if earlier, seen := first[id]; seen {
-				found = append(found, finding{u.decl.Name.Pos(), u.label() + ": ID " + id + " already carried by " +
-					earlier.decl.Name.Name + " at " + c.position(earlier.decl.Name.Pos())})
-				continue
-			}
-			first[id] = u
-		}
-		return found
-	}
 }

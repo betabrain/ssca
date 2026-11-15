@@ -220,8 +220,26 @@ func hasEmbed(doc *ast.CommentGroup) bool {
 
 // withNoInit adds HaveNoInit.
 func withNoInit[U any](c chain[U], files func(U) []model.File) chain[U] {
-	_ = files
-	return c.invalid("HaveNoInit()", "not implemented")
+	return c.with("HaveNoInit()", "HaveNoInit", func(units []U) []finding {
+		var found []finding
+		for _, unit := range units {
+			for _, file := range files(unit) {
+				found = append(found, inits(file)...)
+			}
+		}
+		return found
+	})
+}
+
+// inits finds every init function of a file: a top-level func named init without a receiver.
+func inits(file model.File) []finding {
+	var found []finding
+	for _, decl := range file.Syntax().Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "init" {
+			found = append(found, finding{fn.Name.Pos(), "declares func init"})
+		}
+	}
+	return found
 }
 
 // withNameMatching adds HaveNameMatching; named returns a unit's label, name and position.

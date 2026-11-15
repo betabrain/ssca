@@ -31,36 +31,6 @@ func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
 	})
 }
 
-func Test_r71qn0ff_HaveIDInNameReportsMalformedNames(t *testing.T) {
-	t.Parallel()
-	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/testids/bad/...", []string{
-			"ssca: testdata/conditions/testids/bad/ids_test.go:5:6: test TestPlain: name is not Test_{id}_{Slug} [HaveIDInName]",
-			"ssca: testdata/conditions/testids/bad/ids_test.go:9:6: test Test_0bcdefgh_DigitFirst: name is not Test_{id}_{Slug} [HaveIDInName]",
-			"ssca: testdata/conditions/testids/bad/ids_test.go:11:6: test Test_abcdefgi_BadLetter: name is not Test_{id}_{Slug} [HaveIDInName]",
-			"ssca: testdata/conditions/testids/bad/ids_test.go:13:6: test Test_abcdefg_Short: name is not Test_{id}_{Slug} [HaveIDInName]",
-			"ssca: testdata/conditions/testids/bad/ids_test.go:15:6: test Test_abcdefgh_lowerSlug: name is not Test_{id}_{Slug} [HaveIDInName]",
-			"ssca: testdata/conditions/testids/bad/ids_test.go:17:6: test Test_abcdefgh: name is not Test_{id}_{Slug} [HaveIDInName]",
-			"ssca: testdata/conditions/testids/bad/ids_test.go:19:6: test FuzzPlain: name is not Fuzz_{id}_{Slug} [HaveIDInName]",
-		}},
-		{"good", "./testdata/conditions/testids/good/...", nil},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			// Arrange
-			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
-
-			// Act
-			code.Tests().Must().HaveIDInName().Check(rec)
-
-			// Assert
-			wantErrors(t, rec, tc.want)
-		})
-	}
-}
-
 func Test_demdvhpc_HaveAAAMarkersReportsMarkerFaults(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
@@ -142,31 +112,6 @@ func Test_xy4pfscg_HaveAAAMarkersJudgesEachCaseLiteral(t *testing.T) {
 
 			// Act
 			code.Tests().Must().HaveAAAMarkers().Check(rec)
-
-			// Assert
-			wantErrors(t, rec, tc.want)
-		})
-	}
-}
-
-func Test_gpy22t5p_HaveUniqueIDsReportsSharedIDs(t *testing.T) {
-	t.Parallel()
-	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/unique/bad/...", []string{
-			"ssca: testdata/conditions/unique/bad/b/b_test.go:5:6: test Test_aaaaaaaa_Again: ID aaaaaaaa already carried by Test_aaaaaaaa_One at testdata/conditions/unique/bad/a/a_test.go:5:6 [HaveUniqueIDs]",
-			"ssca: testdata/conditions/unique/bad/b/b_test.go:7:6: test Fuzz_bbbbbbbb_Fuzzed: ID bbbbbbbb already carried by Test_bbbbbbbb_Two at testdata/conditions/unique/bad/a/a_test.go:7:6 [HaveUniqueIDs]",
-		}},
-		{"good", "./testdata/conditions/unique/good/...", nil},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			// Arrange
-			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
-
-			// Act
-			code.Tests().Must().HaveUniqueIDs().Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)

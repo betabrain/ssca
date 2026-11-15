@@ -4,7 +4,8 @@
 //
 //	code := ssca.Load(t, "./...")
 //	code.Packages().That().HaveNameSuffix("core").Must().NotImport("os", "net/...").Check(t)
-//	code.Tests().Must().HaveIDInName().HaveAAAMarkers().HaveUniqueIDs().Check(t)
+//	code.Files().That().AreTests().Must().NotCall("time.Sleep", "os.Setenv").HaveNoInit().Check(t)
+//	code.Tests().Must().HaveAAAMarkers().Check(t)
 //
 // A chain starts on the loaded Code (Packages, Files, Funcs, Types, Tests), narrows the units with
 // selectors after an optional That(), switches to conditions with Must() and reports with
@@ -14,5 +15,6 @@
 //
 // Loading uses only the standard library: go/build picks the files (cgo disabled), go/parser
 // parses them and go/types type-checks them, the standard library from GOROOT's source. Imports
-// from other modules are not supported.
+// from other modules are not supported: a file, a test file included, that imports one fails the
+// load. ssca judges code shape; a test's ID in its name is linkage, which rtm check decides.
 package ssca
