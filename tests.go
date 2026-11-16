@@ -74,8 +74,10 @@ func (r TestRule) AllowingSkip(name, reason string) TestRule {
 // Arrange does; whose Act phase, the statements between its // Act and // Assert markers, is not
 // exactly one statement that is an assignment, a var declaration or a call; and each whose one
 // statement calls a function literal anywhere in it: the Act is the one operation the criterion is
-// about, and shares the body's block with the Assert (GO-32). A body whose markers HaveAAAMarkers
-// reports has no phases to judge and is reported as such.
+// about, and shares the body's block with the Assert (GO-32). A call whose callee holds a literal
+// calls it, whatever leads from the literal to the callee: a conversion, a call that returns it, a
+// method of the converted value. A body whose markers HaveAAAMarkers reports has no phases to judge
+// and is reported as such.
 func (r TestRule) HaveOneAct() TestRule {
 	return TestRule{r.c.with("HaveOneAct()", "HaveOneAct", actFindings)}
 }

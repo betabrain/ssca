@@ -167,7 +167,10 @@ func isOperation(stmt ast.Stmt) bool {
 }
 
 // callsLiteral reports whether an operation calls a function literal anywhere in it: as its call,
-// inside an argument, in a value it assigns or declares, or in an expression it assigns to.
+// inside an argument, in a value it assigns or declares, or in an expression it assigns to. A call
+// whose callee holds a literal anywhere in it calls one, whatever leads from the literal to the
+// callee: a conversion (thunk(func() int { ... })()), a call that returns it, a method of the
+// converted value, an index, a parenthesis.
 func callsLiteral(stmt ast.Stmt) bool {
 	var exprs []ast.Expr
 	switch s := stmt.(type) {
@@ -185,15 +188,24 @@ func callsLiteral(stmt ast.Stmt) bool {
 	calls := false
 	for _, expr := range exprs {
 		ast.Inspect(expr, func(node ast.Node) bool {
-			if call, ok := node.(*ast.CallExpr); ok {
-				if _, lit := ast.Unparen(call.Fun).(*ast.FuncLit); lit {
-					calls = true
-				}
+			if call, ok := node.(*ast.CallExpr); ok && holdsLiteral(call.Fun) {
+				calls = true
 			}
 			return !calls
 		})
 	}
 	return calls
+}
+
+// holdsLiteral reports whether expr holds a function literal anywhere in it.
+func holdsLiteral(expr ast.Expr) bool {
+	holds := false
+	ast.Inspect(expr, func(node ast.Node) bool {
+		_, lit := node.(*ast.FuncLit)
+		holds = holds || lit
+		return !holds
+	})
+	return holds
 }
 
 // assertFindings judges the Assert phase of each body: at least one statement that can fail the
