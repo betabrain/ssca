@@ -435,3 +435,113 @@ func Test_phpjs9dt_HaveAssertionReportsReturnsBeforeTheAssert(t *testing.T) {
 		})
 	}
 }
+
+func Test_j0hvcm6h_NotSkipFollowsPackageLevelVarsIntoTheirValues(t *testing.T) {
+	t.Parallel()
+	// Arrange: p's export_test.go hands its external tests requireTool through the var RequireTool,
+	// and a literal that skips through the var SkipLiteral.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module exportvar\n\ngo 1.27\n",
+		"p/p.go": "package p\n\n// F returns one.\nfunc F() int { return 1 }\n",
+		"p/export_test.go": "package p\n\nimport \"testing\"\n\nfunc requireTool(t *testing.T) { t.Skip(\"no tool\") }\n\n" +
+			"// RequireTool lets the external tests require the tool.\nvar RequireTool = requireTool\n\n" +
+			"// SkipLiteral skips in a literal.\nvar SkipLiteral = func(t *testing.T) { t.SkipNow() }\n",
+		"p/p_test.go": "package p_test\n\nimport (\n\t\"testing\"\n\n\t\"exportvar/p\"\n)\n\n" +
+			"func TestTool(t *testing.T) { p.RequireTool(t) }\n\nfunc TestLiteral(t *testing.T) { p.SkipLiteral(t) }\n",
+	})
+	code := ssca.Load(rec, dir+"/...")
+
+	// Act
+	code.Tests().Must().NotSkip().Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{
+		"/p/export_test.go:5:34: test TestTool skips in exportvar/p.requireTool [NotSkip]",
+		"/p/export_test.go:11:40: test TestLiteral skips in exportvar/p.SkipLiteral [NotSkip]",
+	})
+}
+
+func Test_wb4jq37h_NotSkipNamesNoFunctionForAnExternalTestsOwnSkip(t *testing.T) {
+	t.Parallel()
+	// Arrange: an external test skips in its own body.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod":      "module xskip\n\ngo 1.27\n",
+		"p/p.go":      "package p\n",
+		"p/p_test.go": "package p_test\n\nimport \"testing\"\n\nfunc TestDirect(t *testing.T) { t.Skip(\"x\") }\n",
+	})
+	code := ssca.Load(rec, dir+"/...")
+
+	// Act
+	code.Tests().Must().NotSkip().Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{"/p/p_test.go:5:33: test TestDirect skips [NotSkip]"})
+}
+
+func Test_j53yfwrm_HaveOneActFindsLiteralsInWhatTheActAssignsTo(t *testing.T) {
+	t.Parallel()
+	// Arrange: the Act calls a function literal in the index it assigns to.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module lhs\n\ngo 1.27\n",
+		"a_test.go": "package lhs\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) {\n\t// Arrange\n\tgot := map[int]int{}\n\n" +
+			"\t// Act\n\tgot[func() int { return len(got) }()] = 1\n\n\t// Assert\n\tif len(got) != 1 {\n\t\tt.Errorf(\"got %v\", got)\n\t}\n}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Tests().Must().HaveOneAct().Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{"/a_test.go:10:2: test TestX: the Act calls a function literal [HaveOneAct]"})
+}
+
+func Test_be7p0p24_HaveAssertionReadsTheAssertOfACaseClause(t *testing.T) {
+	t.Parallel()
+	// Arrange: TestSwitch holds its phases in a switch's case clause and asserts; TestHollow holds
+	// them in a select's clause and only logs.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module clause\n\ngo 1.27\n",
+		"a_test.go": "package clause\n\nimport \"testing\"\n\nfunc TestSwitch(t *testing.T) {\n" +
+			"\tfor _, mode := range []string{\"a\"} {\n\t\tswitch mode {\n\t\tcase \"a\":\n" +
+			"\t\t\t// Arrange\n\t\t\twant := 1\n\n\t\t\t// Act\n\t\t\tgot := len(mode)\n\n" +
+			"\t\t\t// Assert\n\t\t\tif got != want {\n\t\t\t\tt.Errorf(\"got %d\", got)\n\t\t\t}\n\t\t}\n\t}\n}\n\n" +
+			"func TestHollow(t *testing.T) {\n\tselect {\n\tdefault:\n\t\t// Arrange\n\t\twant := 1\n\n" +
+			"\t\t// Act\n\t\tgot := want\n\n\t\t// Assert\n\t\tt.Log(got)\n\t}\n}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Tests().Must().HaveAssertion().Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{
+		"/a_test.go:32:3: test TestHollow: the Assert phase holds no statement that can fail the test [HaveAssertion]",
+	})
+}
+
+func Test_x1j8c1nn_HaveAAAMarkersAsksAHelperAboutEachParameter(t *testing.T) {
+	t.Parallel()
+	// Arrange: both hands its parameter to pick twice, first as pick's skip, which pick does not
+	// run, then as its run, which pick passes to t.Run; TestTwo passes both two literals.
+	rec := record(t)
+	body := "func(t *testing.T) {\n\t\t// Arrange\n\t\twant := 1\n\n\t\t// Act\n\t\tgot := len(\"a\")\n\n" +
+		"\t\t// Assert\n\t\tif got != want {\n\t\t\tt.Errorf(\"got %d\", got)\n\t\t}\n\t})\n"
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module params\n\ngo 1.27\n",
+		"a_test.go": "package params\n\nimport \"testing\"\n\n" +
+			"func pick(t *testing.T, skip, run func(*testing.T)) {\n\tif skip == nil {\n\t\tt.Run(\"case\", run)\n\t}\n}\n\n" +
+			"func both(t *testing.T, body func(*testing.T)) {\n\tpick(t, body, nil)\n\tpick(t, nil, body)\n}\n\n" +
+			"func TestTwo(t *testing.T) {\n\tboth(t, " + body + "\tboth(t, " + body + "}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Tests().Must().HaveAAAMarkers().Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, nil)
+}
