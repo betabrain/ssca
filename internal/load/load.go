@@ -134,6 +134,9 @@ type dir struct {
 	xtests []*ast.File // external test files
 	info   *types.Info // of the variant that holds the non-test files: with tests when there are some
 	xinfo  *types.Info
+	// unparsed tells that a non-test file did not parse; complete that the directory holds no
+	// source but Go's, so that go build tells the compiler it has the whole package.
+	unparsed, complete bool
 }
 
 func (l *loader) rel(path string) string {
@@ -296,6 +299,7 @@ func (l *loader) load(pattern string, dirs []string) (model.Module, error) {
 	for _, d := range matched {
 		l.checkVariants(d)
 	}
+	l.checkBuild(matched)
 	if len(l.errs) > 0 {
 		return model.Module{}, l.joined()
 	}
@@ -357,6 +361,9 @@ func (l *loader) parseDir(path, directory string) (*dir, bool) {
 	d.files = l.parseFiles(directory, pkg.GoFiles, parser.ParseComments, l.rel)
 	d.tests = l.parseFiles(directory, pkg.TestGoFiles, parser.ParseComments, l.rel)
 	d.xtests = l.parseFiles(directory, pkg.XTestGoFiles, parser.ParseComments, l.rel)
+	d.unparsed = len(d.files) < len(pkg.GoFiles)
+	d.complete = len(slices.Concat(pkg.CgoFiles, pkg.CFiles, pkg.CXXFiles, pkg.MFiles, pkg.FFiles, pkg.SFiles,
+		pkg.SysoFiles, pkg.SwigFiles, pkg.SwigCXXFiles)) == 0
 	for _, file := range slices.Concat(d.files, d.tests, d.xtests) {
 		l.checkInternal(path, file)
 		l.markOpaque(file)
@@ -467,7 +474,27 @@ func (l *loader) check(path string, importer types.Importer, files []*ast.File, 
 	for _, err := range reported {
 		l.record(err, files, info)
 	}
+	for _, file := range files {
+		l.unusedOpaque(file, info)
+	}
 	return pkg
+}
+
+// importsUnparsed reports whether pos is the path of an import, in files, of a package of the module
+// whose files do not parse: its syntax errors are reported, and go/types' report of the import
+// follows from them.
+func (l *loader) importsUnparsed(files []*ast.File, pos token.Pos) bool {
+	file := fileAt(files, pos)
+	if file == nil {
+		return false
+	}
+	for _, spec := range file.Imports {
+		if path, err := strconv.Unquote(spec.Path.Value); err == nil && spec.Path.Pos() == pos {
+			d, ok := l.dirs[path]
+			return ok && d.unparsed
+		}
+	}
+	return false
 }
 
 // checkVariants type-checks a matched package as go test builds it: the package, the package with
@@ -587,7 +614,8 @@ func (l *loader) Import(path string) (*types.Package, error) {
 
 // ImportFrom implements types.ImporterFrom: the module's packages from its directories, with
 // their bodies and type information; the standard library from std, without bodies, and never a
-// package of GOROOT's vendor directory.
+// package of GOROOT's vendor directory. A path go rejects as malformed resolves to nothing, so
+// that no file outside the module is read for it.
 func (l *loader) ImportFrom(path, _ string, _ types.ImportMode) (*types.Package, error) {
 	if path == "unsafe" {
 		l.standard[path] = true
@@ -595,6 +623,9 @@ func (l *loader) ImportFrom(path, _ string, _ types.ImportMode) (*types.Package,
 	}
 	if pkg, ok := l.checked[path]; ok {
 		return pkg, nil
+	}
+	if err := importPathError(path); err != nil {
+		return nil, err
 	}
 	if l.busy[path] {
 		return nil, fmt.Errorf("import cycle through %s", path)
@@ -630,9 +661,17 @@ func (l *loader) checkModule(path string) (*types.Package, error) {
 	if !found {
 		return nil, fmt.Errorf("no package %s in module %s", path, l.path)
 	}
+	if d.unparsed {
+		// What checking the files that parsed would report follows from those that did not.
+		return nil, errBroken
+	}
 	d.info = newInfo()
 	return l.check(path, l, d.files, d.info), nil
 }
+
+// errBroken is what the loader answers an import of a package of the module whose files do not
+// parse with; the syntax errors are reported, and the report of the import is dropped.
+var errBroken = errors.New("its files do not parse")
 
 // nestedModule returns the go.mod, relative to the module's root, of the nearest nested module that
 // holds directory, a directory below the module's root: one between the root and directory, or

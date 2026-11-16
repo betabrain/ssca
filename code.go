@@ -28,11 +28,14 @@ type Code struct {
 // when the pattern matches no package, the code does not parse or type-check, or it imports what
 // go build or go test would not: a package of a module that go.mod does not require, a nested
 // module's included, a package of cmd, the go command's own module, an internal package Go's rule
-// forbids, or, from an in-package test file, a package that imports the package under test. A
-// package of a module that go.mod requires is opaque: Load reads none of its files, and what the
-// module takes from it carries no type, so no condition can name it; nor do the members a type of
-// the module gains from an opaque type it embeds. Positions and file names are the files' own,
-// whatever //line directives they hold.
+// forbids, a malformed import path, a program from another directory, or, from an in-package test
+// file, a package that imports the package under test. It fails as go build does on a function
+// without a body in a package of Go files alone, on an import of a required package that its file
+// uses nothing of, and on two import paths that differ only in case. A package of a module that
+// go.mod requires is opaque: Load reads none of its files, and what the module takes from it
+// carries no type, so no condition can name it; nor do the members a type of the module gains from
+// an opaque type it embeds, nor the names a file takes from one it dot-imports. Positions and file
+// names are the files' own, whatever //line directives they hold.
 func Load(t testing.TB, pattern string) Code {
 	t.Helper()
 	module, imports, err := load.Load(pattern)

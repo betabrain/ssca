@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -16,7 +17,10 @@ import (
 // that the module's own code loads and every name it takes from the package is left without a type.
 // A type of the module that embeds a type of such a package gains members the loader cannot see:
 // the errors that follow from that, at a selector naming one and at the type's use as an interface
-// value, are dropped too, and the selector is left without a type.
+// value, are dropped too, and the selector is left without a type. A file that dot-imports such a
+// package may take any name from it: the reports of undefined names in it are dropped. An import
+// of such a package that its file uses nothing of fails the load, as go build fails it, since
+// go/types never reports a fake package unused.
 
 // errOpaque is what the loader answers an import of a required module with; go/types reports it at
 // the import, and the loader drops that report.
@@ -60,10 +64,65 @@ func (l *loader) record(err error, files []*ast.File, info *types.Info) {
 		l.errs = append(l.errs, err)
 		return
 	}
-	if l.opaque[typeErr.Pos] || explainedByOpaque(typeErr, files, info) {
+	if l.opaque[typeErr.Pos] || l.importsUnparsed(files, typeErr.Pos) || explainedByOpaque(typeErr, files, info) ||
+		l.undefinedByDotImport(typeErr, files) {
 		return
 	}
 	l.errs = append(l.errs, fmt.Errorf("%s: %s", l.fset.PositionFor(typeErr.Pos, false), typeErr.Msg))
+}
+
+// undefinedByDotImport reports whether a type error is the report of an undefined name in a file
+// that dot-imports an opaque package, which may declare it: the name is left without a type, as
+// every name taken from an opaque package is.
+func (l *loader) undefinedByDotImport(err types.Error, files []*ast.File) bool {
+	name, undefined := strings.CutPrefix(err.Msg, "undefined: ")
+	file := fileAt(files, err.Pos)
+	if !undefined || !token.IsIdentifier(name) || file == nil {
+		return false
+	}
+	return slices.ContainsFunc(file.Imports, func(spec *ast.ImportSpec) bool {
+		return spec.Name != nil && spec.Name.Name == "." && l.opaque[spec.Path.Pos()]
+	})
+}
+
+// unusedOpaque records each import of an opaque package that file uses nothing of, as go build
+// reports it: go/types takes the package for a fake one, which it never reports as unused. A
+// blank import uses nothing, and a dot import cannot be told used or not.
+func (l *loader) unusedOpaque(file *ast.File, info *types.Info) {
+	for _, spec := range file.Imports {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil || !l.opaque[spec.Path.Pos()] || spec.Name != nil && (spec.Name.Name == "_" || spec.Name.Name == ".") {
+			continue
+		}
+		if usesPackage(file, info, path) {
+			continue
+		}
+		msg := fmt.Sprintf("%q imported and not used", path)
+		if spec.Name != nil && spec.Name.Name != opaquePackage(path).Name() {
+			msg = fmt.Sprintf("%q imported as %s and not used", path, spec.Name.Name)
+		}
+		l.errs = append(l.errs, fmt.Errorf("%s: %s", l.fset.PositionFor(spec.Pos(), false), msg))
+	}
+}
+
+// usesPackage reports whether an identifier of file names the package of path that it imports.
+func usesPackage(file *ast.File, info *types.Info, path string) bool {
+	for id, obj := range info.Uses {
+		if name, ok := obj.(*types.PkgName); ok && name.Imported().Path() == path && id.Pos() >= file.FileStart && id.Pos() <= file.FileEnd {
+			return true
+		}
+	}
+	return false
+}
+
+// fileAt returns the file of files that holds pos, or nil.
+func fileAt(files []*ast.File, pos token.Pos) *ast.File {
+	for _, file := range files {
+		if pos >= file.FileStart && pos <= file.FileEnd {
+			return file
+		}
+	}
+	return nil
 }
 
 // explainedByOpaque reports whether a type error is one of the two that a type embedding an opaque
@@ -138,12 +197,12 @@ func embedsOpaque(t types.Type, seen map[types.Type]bool) bool {
 }
 
 // opaquePackage is the package an import of path resolves to: empty, named as goimports assumes a
-// package is named: the last element of the path that is not a major version (v2, v3, ...),
-// without a go- prefix, cut at its first character that cannot be in an identifier.
+// package is named: the last element of the path that is not a version (v and a number: v0, v1,
+// v2, v01), without a go- prefix, cut at its first character that cannot be in an identifier.
 func opaquePackage(path string) *types.Package {
 	elements := strings.Split(path, "/")
 	name := elements[len(elements)-1]
-	if len(elements) > 1 && isMajorVersion(name) {
+	if len(elements) > 1 && isVersion(name) {
 		name = elements[len(elements)-2]
 	}
 	name = strings.TrimPrefix(name, "go-")
@@ -153,9 +212,10 @@ func opaquePackage(path string) *types.Package {
 	return types.NewPackage(path, name)
 }
 
-// isMajorVersion reports whether a path element is a major version suffix: v and a number from 2.
-func isMajorVersion(element string) bool {
+// isVersion reports whether goimports takes a path element for a version: v and what strconv.Atoi
+// reads as a number.
+func isVersion(element string) bool {
 	number, ok := strings.CutPrefix(element, "v")
-	n, err := strconv.Atoi(number)
-	return ok && err == nil && n >= 2 && strconv.Itoa(n) == number
+	_, err := strconv.Atoi(number)
+	return ok && err == nil
 }

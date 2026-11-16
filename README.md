@@ -74,8 +74,14 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   a dependency carries no type, so no condition can name a dependency's function or see a call of
   one. The members a type gains from a dependency's type it embeds carry no type either: a
   selector naming one, or the type's use as an interface value, loads unjudged, even where
-  `go build` would find the member missing. A file that imports a module `go.mod` does not
-  require fails the load.
+  `go build` would find the member missing. So does every undefined name in a file that
+  dot-imports a dependency, which may declare it. An import of a dependency that its file uses
+  nothing of fails the load, as `go build` fails it. A file that imports a module `go.mod` does
+  not require fails the load.
+- **What `go build` rejects is matched, not run.** Load runs no program, so it makes `go build`'s
+  own checks itself: malformed import paths, by the rules of `golang.org/x/mod`; imports of a
+  program; functions without a body where no assembly could supply one; import paths that differ
+  only in case, told from the paths loaded, as `go` tells them.
 - **The standard library stays in memory.** It is type-checked once per test process and shared
   by every `Load` (decision `nehegqjq`): the one package-level var of ssca besides sentinel errors
   and regexps, by the owner's choice. `HaveNoVarsExcept` reports it like any other var; the
