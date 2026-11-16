@@ -81,6 +81,19 @@ func Test_eeeeeeee_RunNestedInAHelperCase(t *testing.T) {
 //go:wasmimport env bodiless
 func bodiless(t *testing.T, f func(*testing.T))
 
+func Test_gggggggg_HelperOfANonTestFile(t *testing.T) {
+	runCase(t, func(t *testing.T) {
+		// Arrange
+		// Act
+		// Assert
+	})
+	runCase(t, func(t *testing.T) {
+		// Arrange
+		// Act
+		// Assert
+	})
+}
+
 func Test_ffffffff_LiteralOfABodilessFunction(t *testing.T) {
 	// Arrange
 	bodiless(t, func(t *testing.T) {})

@@ -97,3 +97,20 @@ type mixin struct{}
 
 // Mix is promoted into wrapper.
 func (mixin) Mix() {}
+
+// Keyed reaches key through its map's key type.
+func Keyed() map[key]int { return nil }
+
+// key is reached as a map's key.
+type key struct{ K int }
+
+// Outer gains Get from the unexported inner, and Get's result reaches hidden.
+type Outer struct{ inner }
+
+type inner struct{}
+
+// Get returns hidden.
+func (inner) Get() hidden { return hidden{} }
+
+// hidden is reached only through the signature of a method Outer gains from inner.
+type hidden struct{ H int }

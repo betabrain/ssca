@@ -138,13 +138,14 @@ func Test_zt04he09_ExportExactlyPinsMembersOfReachedUnexportedTypes(t *testing.T
 	// Arrange: testdata/reached's New returns *impl, whose exported field has the type part; the
 	// exported Var holds *kept in a map of slices; Held reaches arg as a type argument, Lanes lane
 	// through a channel of arrays, Getter got through an interface, the alias Exposed aliased, and
-	// Wrap wrapper, which gains mixin's method; nothing exported reaches unseen.
+	// Wrap wrapper, which gains mixin's method; nothing exported reaches unseen. Keyed reaches key as
+	// its map's key, and Outer hidden through the method it gains from the unexported inner.
 	rec := record(t)
 	code := ssca.Load(rec, "./testdata/reached/...")
 
 	// Act
 	code.Packages().Must().ExportExactly("New", "Var", "impl.Do", "part.Value", "Holder", "Holder.Item", "Held",
-		"Lanes", "Getter", "Exposed", "Wrap").Check(rec)
+		"Lanes", "Getter", "Exposed", "Wrap", "Keyed", "Outer", "Outer.Get").Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
@@ -155,7 +156,31 @@ func Test_zt04he09_ExportExactlyPinsMembersOfReachedUnexportedTypes(t *testing.T
 		"ssca: testdata/reached/reached.go:76:12: package reached: exports got.Got, which is not listed [ExportExactly]",
 		"ssca: testdata/reached/reached.go:85:16: package reached: exports aliased.Aliased, which is not listed [ExportExactly]",
 		"ssca: testdata/reached/reached.go:92:2: package reached: exports wrapper.Mix, which is not listed [ExportExactly]",
+		"ssca: testdata/reached/reached.go:105:18: package reached: exports key.K, which is not listed [ExportExactly]",
+		"ssca: testdata/reached/reached.go:116:21: package reached: exports hidden.H, which is not listed [ExportExactly]",
 	})
+}
+
+func Test_w18wjhpd_ExportExactlyReadsThePackageWithoutItsTestFiles(t *testing.T) {
+	t.Parallel()
+	// Arrange: export_test.go declares methods on the package's types: Peek, whose result is the
+	// unexported hidden; Debug on the unexported inner that Pub embeds; and Name on Pub, which would
+	// shadow the Name Pub gains from inner.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module testonly\n\ngo 1.27\n",
+		"c.go": "package testonly\n\n// Thing holds hidden.\ntype Thing struct{ h hidden }\n\ntype hidden struct{ X int }\n\n" +
+			"// Pub embeds inner.\ntype Pub struct{ inner }\n\ntype inner struct{}\n\n// Name names inner.\nfunc (inner) Name() string { return \"inner\" }\n",
+		"export_test.go": "package testonly\n\nfunc (t Thing) Peek() hidden { return t.h }\n\nfunc (inner) Debug() {}\n\n" +
+			"func (Pub) Name() string { return \"pub\" }\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Packages().Must().ExportExactly("Thing", "Pub", "Pub.Name").Check(rec)
+
+	// Assert
+	wantErrors(t, rec, nil)
 }
 
 func Test_xx09j5mk_ExportExactlyRejectsInvalidNamesButNotUnexportedTypes(t *testing.T) {
