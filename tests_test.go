@@ -464,6 +464,52 @@ func Test_j0hvcm6h_NotSkipFollowsPackageLevelVarsIntoTheirValues(t *testing.T) {
 	})
 }
 
+func Test_a4md9kgp_NotSkipReportsEverySkipNoTestIsFollowedTo(t *testing.T) {
+	t.Parallel()
+	// testdata/skips/unreached: fmt calls the String method that skips; a skip in a plain function
+	// and one in a method named as testing.TB's Helper are reached by no call NotSkip follows, an
+	// interface's other than testing's going to methods alone; the helper whose result the test
+	// closes, and the call that declares two vars, are followed.
+	const file = "ssca: testdata/skips/unreached/unreached_test.go:"
+	const unfollowed = " that no judged test is followed into: a call that is not followed, such as one the standard library makes through an interface, can reach it [NotSkip]"
+	const chain = `ssca: Tests().Must().NotSkip().AllowingSkip("unreached.Need", "plain").AllowingSkip("unreached.need", "a tool")`
+	cases := []struct {
+		name string
+		rule func(ssca.Code) ssca.TestRule
+		want []string
+	}{
+		{"not allowed", func(c ssca.Code) ssca.TestRule { return c.Tests().Must().NotSkip() }, []string{
+			file + "11:34: a skip in unreached.named.String" + unfollowed,
+			file + "14:34: test Test_bbbbbbbb_ThroughAReceiver skips in unreached.need [NotSkip]",
+			file + "23:68: test Test_cccccccc_ThroughAVarOfTwo skips in unreached.pair [NotSkip]",
+			file + "26:27: a skip in unreached.Need" + unfollowed,
+			file + "37:28: a skip in unreached.helper.Helper" + unfollowed,
+		}},
+		{"allowed", func(c ssca.Code) ssca.TestRule {
+			return c.Tests().Must().NotSkip().AllowingSkip("unreached.Need", "plain").AllowingSkip("unreached.need", "a tool")
+		}, []string{
+			chain + `: AllowingSkip("unreached.Need", "plain"): stale: no test judged skips in unreached.Need [NotSkip]`,
+			file + "11:34: a skip in unreached.named.String" + unfollowed,
+			file + "23:68: test Test_cccccccc_ThroughAVarOfTwo skips in unreached.pair [NotSkip]",
+			file + "37:28: a skip in unreached.helper.Helper" + unfollowed,
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := ssca.Load(rec, "./testdata/skips/unreached")
+
+			// Act
+			tc.rule(code).Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
 func Test_wb4jq37h_NotSkipNamesNoFunctionForAnExternalTestsOwnSkip(t *testing.T) {
 	t.Parallel()
 	// Arrange: an external test skips in its own body.

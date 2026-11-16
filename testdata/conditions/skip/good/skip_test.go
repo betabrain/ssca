@@ -13,6 +13,3 @@ func Test_aaaaaaaa_OtherSkip(t *testing.T) {
 		t.Fatal("skipped")
 	}
 }
-
-// unreached skips, but no test calls it.
-func unreached(t *testing.T) { t.Skip("never reached") }
