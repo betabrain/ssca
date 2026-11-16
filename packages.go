@@ -124,7 +124,9 @@ func (r PackageRule) HaveNameMatching(expr string) PackageRule {
 // exported members of an unexported type that the exported names reach, through a type, a
 // signature or a type-parameter constraint a caller sees, are qualified by that type ("impl.Do"),
 // and the exported fields of the unnamed struct type an exported var is declared with by the var
-// ("Config.Port"); an unnamed struct anywhere else has its fields named by nothing.
+// ("Config.Port"); an unnamed struct anywhere else has its fields named by nothing. The surface is
+// the package's as its non-test files build it: a method an in-package test file declares on its
+// types, an export_test.go accessor among them, is no member and reaches nothing.
 func (r PackageRule) ExportExactly(names ...string) PackageRule {
 	return PackageRule{withExports(r.c, names)}
 }

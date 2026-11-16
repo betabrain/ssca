@@ -37,8 +37,10 @@ func aaaFindings(units []testUnit) []finding {
 }
 
 // helpers are the functions and methods with a body that the files of a package declare, each
-// with the type information of its file, so that a test's call can be followed into them.
-type helpers map[*types.Func]helper
+// with the type information of its file, so that a test's call can be followed into them. A helper
+// is keyed by the position of its name: a test file's call names the function of its own package
+// variant, which a non-test file declares in another, and both share the declaration.
+type helpers map[token.Pos]helper
 
 type helper struct {
 	decl *ast.FuncDecl
@@ -51,7 +53,7 @@ func helpersOf(pkg model.Package) helpers {
 		for _, decl := range file.Syntax().Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil {
 				if obj, ok := file.Info().Defs[fn.Name].(*types.Func); ok {
-					h[obj] = helper{decl: fn, info: file.Info()}
+					h[obj.Pos()] = helper{decl: fn, info: file.Info()}
 				}
 			}
 		}
@@ -59,9 +61,10 @@ func helpersOf(pkg model.Package) helpers {
 	return h
 }
 
-// parameter is one parameter of a helper, by its index, that runsCase was asked about.
+// parameter is one parameter of a helper, by its index, that runsCase was asked about; the helper
+// is named by the position of its name, as helpers key it.
 type parameter struct {
-	fn    *types.Func
+	fn    token.Pos
 	index int
 }
 
@@ -78,11 +81,11 @@ func (h helpers) runsCase(fn *types.Func, index int) bool {
 	seen := map[parameter]bool{}
 	var runs func(fn *types.Func, index int) bool
 	runs = func(fn *types.Func, index int) bool {
-		hp, ok := h[fn]
-		if !ok || seen[parameter{fn, index}] {
+		hp, ok := h[fn.Pos()]
+		if !ok || seen[parameter{fn.Pos(), index}] {
 			return false
 		}
-		seen[parameter{fn, index}] = true
+		seen[parameter{fn.Pos(), index}] = true
 		var params []*ast.Ident
 		for _, field := range hp.decl.Type.Params.List {
 			params = append(params, field.Names...)

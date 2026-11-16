@@ -132,7 +132,8 @@ type dir struct {
 	files  []*ast.File // non-test files
 	tests  []*ast.File // in-package test files
 	xtests []*ast.File // external test files
-	info   *types.Info // of the variant that holds the non-test files: with tests when there are some
+	info   *types.Info // of the package as its non-test files build it, which its surface is
+	tinfo  *types.Info // of the variant with the in-package test files, nil without them
 	xinfo  *types.Info
 	// unparsed tells that a non-test file did not parse; complete that the directory holds no
 	// source but Go's, so that go build tells the compiler it has the whole package.
@@ -507,8 +508,8 @@ func (l *loader) checkVariants(d *dir) {
 	}
 	if len(d.tests) > 0 {
 		l.checkTestCycles(d)
-		d.info = newInfo()
-		under = l.check(d.path, l, slices.Concat(d.files, d.tests), d.info)
+		d.tinfo = newInfo()
+		under = l.check(d.path, l, slices.Concat(d.files, d.tests), d.tinfo)
 		l.variants[d.path] = under
 	}
 	if len(d.xtests) > 0 {
@@ -557,13 +558,16 @@ func reaches(l *loader, pkg *types.Package, target string, seen map[string]bool)
 	return false
 }
 
+// modelOf returns the model of a matched package: its non-test files with the type information of
+// the package as they build it, which go doc shows and a caller imports, its in-package test files
+// with that of the variant they join, and its external test files with their package's.
 func (l *loader) modelOf(d *dir) model.Package {
 	files := make([]model.File, 0, len(d.files)+len(d.tests)+len(d.xtests))
 	for _, f := range d.files {
 		files = append(files, model.NewFile(l.fset.PositionFor(f.Package, false).Filename, f, d.info, false))
 	}
 	for _, f := range d.tests {
-		files = append(files, model.NewFile(l.fset.PositionFor(f.Package, false).Filename, f, d.info, true))
+		files = append(files, model.NewFile(l.fset.PositionFor(f.Package, false).Filename, f, d.tinfo, true))
 	}
 	for _, f := range d.xtests {
 		files = append(files, model.NewFile(l.fset.PositionFor(f.Package, false).Filename, f, d.xinfo, true))

@@ -85,7 +85,9 @@ func (f File) Name() string { return f.name }
 func (f File) Syntax() *ast.File { return f.syntax }
 
 // Info returns the type information of the file's package variant: the types, definitions and
-// uses of its identifiers.
+// uses of its identifiers. A non-test file's is of the package its non-test files build alone, an
+// in-package test file's of the package with its test files, and an external test file's of the
+// external test package.
 func (f File) Info() *types.Info { return f.info }
 
 // IsTest reports whether the file is a _test.go file.
