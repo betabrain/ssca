@@ -357,6 +357,11 @@ func Test_mh2m90mp_HaveOneActReportsActPhasesOfOtherThanOneOperation(t *testing.
 			"ssca: testdata/conditions/act/bad/act_test.go:87:2: test Test_hhhhhhhh_LiteralInArgument: the Act calls a function literal [HaveOneAct]",
 			"ssca: testdata/conditions/act/bad/act_test.go:98:3: test Test_jjjjjjjj_ActInLoop: the // Act marker lies in a nested block, not in the body beside // Assert [HaveOneAct]",
 			"ssca: testdata/conditions/act/bad/act_test.go:113:3: test Test_kkkkkkkk_AssertInBlock: the // Assert marker lies in a nested block, not in the body beside // Act [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:131:2: test Test_mmmmmmmm_LiteralThroughAConversion: the Act calls a function literal [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:142:2: test Test_nnnnnnnn_LiteralThroughACall: the Act calls a function literal [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:153:2: test Test_pppppppp_LiteralThroughAMethod: the Act calls a function literal [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:164:2: test Test_qqqqqqqq_LiteralInAVarDeclaration: the Act calls a function literal [HaveOneAct]",
+			"ssca: testdata/conditions/act/bad/act_test.go:174:2: test Test_rrrrrrrr_ConstDeclaration: the Act is no assignment, var declaration or call [HaveOneAct]",
 		}},
 		{"good", "./testdata/conditions/act/good/...", nil},
 	}

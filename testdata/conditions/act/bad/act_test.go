@@ -116,3 +116,64 @@ func Test_kkkkkkkk_AssertInBlock(t *testing.T) {
 		}
 	}
 }
+
+// thunk is a function type a literal converts to.
+type thunk func() int
+
+func (f thunk) run() int { return f() }
+
+func id(f func() int) func() int { return f }
+
+func Test_mmmmmmmm_LiteralThroughAConversion(t *testing.T) {
+	// Arrange
+	n := 0
+	// Act
+	n = thunk(func() int { n = add(n); return add(n) })()
+	// Assert
+	if n != 2 {
+		t.Fatal(n)
+	}
+}
+
+func Test_nnnnnnnn_LiteralThroughACall(t *testing.T) {
+	// Arrange
+	n := 0
+	// Act
+	n = id(func() int { n = add(n); return add(n) })()
+	// Assert
+	if n != 2 {
+		t.Fatal(n)
+	}
+}
+
+func Test_pppppppp_LiteralThroughAMethod(t *testing.T) {
+	// Arrange
+	n := 0
+	// Act
+	n = thunk(func() int { n = add(n); return add(n) }).run()
+	// Assert
+	if n != 2 {
+		t.Fatal(n)
+	}
+}
+
+func Test_qqqqqqqq_LiteralInAVarDeclaration(t *testing.T) {
+	// Arrange
+	n := 0
+	// Act
+	var got = func() int { n = add(n); return add(n) }()
+	// Assert
+	if got != 2 {
+		t.Fatal(got)
+	}
+}
+
+func Test_rrrrrrrr_ConstDeclaration(t *testing.T) {
+	// Arrange: nothing
+	// Act
+	const got = 2
+	// Assert
+	if got != 2 {
+		t.Fatal(got)
+	}
+}
