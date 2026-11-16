@@ -106,9 +106,11 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   binary holds is reported but one in a function literal deferred where it stands
   (`defer func() { ... recover() ... }()`), which ends its caller alone and, in a test, is
   reported at the defer: a function that calls `recover` can reach a test's `defer` by a name, a
-  var, a field, an interface or a returned value. Every write of a testing value in a test is
-  reported: an assignment, a range clause that assigns it, or its address taken. And a helper
-  runs a case only where it calls the body it is given with the case's own testing value
+  var, a field, an interface or a returned value. The code a test's binary holds is read as go
+  test builds it: every file of the test's package and the non-test files of the module's
+  packages it imports; a required module's stays out of reach. Every write of a testing value in
+  a test is reported: an assignment, a range clause that assigns it, or its address taken. And a
+  helper runs a case only where it calls the body it is given with the case's own testing value
   (`t.Run(name, func(t *testing.T) { body(t) })`); a helper that only names it, or calls it on
   another value, runs none.
 - **What a skip is reached through.** `NotSkip` follows a test into the functions of every
