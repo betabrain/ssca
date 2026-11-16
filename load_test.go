@@ -426,7 +426,7 @@ func Test_mhnx11gc_LoadReadsNoFileOfARequiredModule(t *testing.T) {
 func Test_c6g9nw54_LoadSkipsTheDirectoriesGoModIgnores(t *testing.T) {
 	t.Parallel()
 	// testdata/load/ignore's go.mod ignores ./junk by a line, and deep and "./quoted" in a block;
-	// every directory holds one file, and b holds only b/deep/c.
+	// every directory holds one file, b holds only b/deep/c, and a/junk is no ./junk.
 	cases := []struct {
 		name    string
 		pattern string
@@ -435,10 +435,12 @@ func Test_c6g9nw54_LoadSkipsTheDirectoriesGoModIgnores(t *testing.T) {
 	}{
 		{"the module and below", "./testdata/load/ignore/...", []string{
 			"ssca: testdata/load/ignore/a/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+			"ssca: testdata/load/ignore/a/junk/k.go:1:1: file k.go: name does not match ^$ [HaveNameMatching]",
 			"ssca: testdata/load/ignore/deepx/x.go:1:1: file x.go: name does not match ^$ [HaveNameMatching]",
 		}, ""},
 		{"a directory holding an ignored one", "./testdata/load/ignore/a/...", []string{
 			"ssca: testdata/load/ignore/a/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+			"ssca: testdata/load/ignore/a/junk/k.go:1:1: file k.go: name does not match ^$ [HaveNameMatching]",
 		}, ""},
 		{"an ignored directory alone", "./testdata/load/ignore/junk", []string{
 			"ssca: testdata/load/ignore/junk/j.go:1:1: file j.go: name does not match ^$ [HaveNameMatching]",
@@ -731,6 +733,9 @@ func Test_b96z6afa_LoadFailsOnFunctionsWithoutABody(t *testing.T) {
 		{"assembly beside it, and a linkname", map[string]string{
 			"go.mod": goMod, "a.go": "package bodies\n\n// F is written in assembly.\nfunc F() int\n", "a.s": "",
 			"link/l.go": "package link\n\nimport _ \"unsafe\"\n\n//go:linkname now runtime.nanotime\nfunc now() int64\n",
+		}, ""},
+		{"a wasmimport, and no other source", map[string]string{
+			"go.mod": goMod, "a.go": "package bodies\n\n// host is imported from the host.\n//\n//go:wasmimport env host\nfunc host() int32\n",
 		}, ""},
 	}
 	for _, tc := range cases {

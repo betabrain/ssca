@@ -818,3 +818,25 @@ func Test_x2cjm6xg_NotCallNamesBuiltinsOfUnsafeByTheirPackage(t *testing.T) {
 		t.Errorf("fatal failures %q and errors %q, want one error for the use at a.go:6:14", rec.fatals, rec.errors)
 	}
 }
+
+func Test_hebwydbe_NotCallNamesAGenericTypesMethodByItsOrigin(t *testing.T) {
+	t.Parallel()
+	// Arrange: Load calls the method Load of atomic.Pointer[int], and Value takes that of
+	// atomic.Pointer[string] as a value.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module generic\n\ngo 1.27\n",
+		"a.go": "package generic\n\nimport \"sync/atomic\"\n\n// Load loads.\nfunc Load(p *atomic.Pointer[int]) *int { return p.Load() }\n\n" +
+			"// Value takes the method as a value.\nfunc Value(p *atomic.Pointer[string]) func() *string { return p.Load }\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Packages().Must().NotCall("(*sync/atomic.Pointer[T]).Load").Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{
+		"/a.go:6:49: uses (*sync/atomic.Pointer[T]).Load [NotCall]",
+		"/a.go:9:63: uses (*sync/atomic.Pointer[T]).Load [NotCall]",
+	})
+}
