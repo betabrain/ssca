@@ -182,7 +182,8 @@ func Test_rz1fpv4e_HaveAAAMarkersJudgesCasesRunThroughHelpers(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/helpers runs subtests through helpers of its package: run passes its
 	// literal to t.Run, wrapped calls it inside a t.Run literal, through hands it to run, and the
-	// method each passes it to t.Run; direct calls its literal itself, so that is no case.
+	// method each passes it to t.Run; direct calls its literal itself, so that is no case. A t.Run in
+	// a literal that run runs belongs to that literal, and a function without a body runs no case.
 	rec := record(t)
 	code := ssca.Load(rec, "./testdata/helpers/...")
 

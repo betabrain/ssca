@@ -66,3 +66,24 @@ func Test_dddddddd_LiteralOfAHelperThatRunsNoCase(t *testing.T) {
 	// Act
 	// Assert
 }
+
+func Test_eeeeeeee_RunNestedInAHelperCase(t *testing.T) {
+	run(t, "outer", func(t *testing.T) {
+		// Arrange
+		t.Run("inner", func(t *testing.T) {})
+		// Act
+		// Assert
+	})
+}
+
+// bodiless has no body to run a case in.
+//
+//go:wasmimport env bodiless
+func bodiless(t *testing.T, f func(*testing.T))
+
+func Test_ffffffff_LiteralOfABodilessFunction(t *testing.T) {
+	// Arrange
+	bodiless(t, func(t *testing.T) {})
+	// Act
+	// Assert
+}
