@@ -567,3 +567,211 @@ func Test_jz25qtd1_LoadKeepsTheMembersOfOpaqueEmbeddedTypesUntyped(t *testing.T)
 		})
 	}
 }
+
+func Test_p21tydck_LoadFailsOnMalformedImportPaths(t *testing.T) {
+	t.Parallel()
+	// Beside the module m in mod lies outside, whose only file does not type-check: a load that reads
+	// it reports that.
+	cases := []struct {
+		name string
+		path string
+		want string
+	}{
+		{"an element ..", "m/../outside", `malformed import path "m/../outside": invalid path element ".."`},
+		{"a double slash", "m//outside", `malformed import path "m//outside": double slash`},
+		{"a trailing dot", "m/x.", `malformed import path "m/x.": trailing dot in path element`},
+		{"a name Windows reserves", "m/aux.d", `malformed import path "m/aux.d": "aux" disallowed as path element component on Windows`},
+		{"a character outside ASCII", "m/é", `malformed import path "m/é": invalid char 'é'`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			dir := writeModule(t, map[string]string{
+				"outside/o.go": "package outside\n\nvar x int = \"not an int\"\n",
+				"mod/go.mod":   "module m\n\ngo 1.27\n",
+				"mod/a.go":     "package m\n\nimport _ \"" + tc.path + "\"\n",
+			})
+
+			// Act
+			ssca.Load(rec, dir+"/mod")
+
+			// Assert
+			if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], "/mod/a.go:3:10: could not import "+tc.path+" ("+tc.want+")") ||
+				strings.Contains(rec.fatals[0], "o.go") {
+				t.Errorf("fatal failures %q, want one at mod/a.go:3:10 containing %q and nothing of outside", rec.fatals, tc.want)
+			}
+		})
+	}
+}
+
+func Test_c50r3yfx_LoadFailsOnImportsOfPrograms(t *testing.T) {
+	t.Parallel()
+	// Arrange: lib imports the command tool; tool's external test imports it too, from its own
+	// directory.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod":       "module m\n\ngo 1.27\n",
+		"tool/main.go": "package main\n\n// Helper helps.\nfunc Helper() int { return 1 }\n\nfunc main() {}\n",
+		"tool/main_test.go": "package main_test\n\nimport (\n\t\"testing\"\n\n\ttool \"m/tool\"\n)\n\n" +
+			"func TestHelper(t *testing.T) { _ = tool.Helper() }\n",
+		"lib/lib.go": "package lib\n\nimport tool \"m/tool\"\n\n// Use uses the tool.\nvar Use = tool.Helper\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/...")
+
+	// Assert
+	const want = "/lib/lib.go:3:8: import \"m/tool\" is a program, not an importable package"
+	if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], want) || strings.Contains(rec.fatals[0], "main_test.go") {
+		t.Errorf("fatal failures %q, want one containing %q and nothing of main_test.go", rec.fatals, want)
+	}
+}
+
+func Test_s9jkts8c_LoadReportsSyntaxErrorsOfImportedPackagesAlone(t *testing.T) {
+	t.Parallel()
+	// Arrange: the pattern matches a, which imports b; b.go does not parse, and c.go uses what it
+	// would declare.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module broken\n\ngo 1.27\n",
+		"b/b.go": "package b\n\nfunc F() int { return 1 \n",
+		"b/c.go": "package b\n\nfunc G() int { return F() }\n",
+		"a/a.go": "package a\n\nimport \"broken/b\"\n\nfunc A() int { return b.F() + b.G() }\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/a")
+
+	// Assert
+	if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], "/b/b.go:4:1: ") || strings.Count(rec.fatals[0], ".go:") != 1 {
+		t.Errorf("fatal failures %q, want one naming b.go's syntax error alone", rec.fatals)
+	}
+}
+
+func Test_cbw3raqv_RequiredImportsTakeTheNameGoimportsAssumesAfterAnyVersion(t *testing.T) {
+	t.Parallel()
+	// Arrange: three required packages whose paths end in v1, v0 and v01, used by the names before.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module versions\n\ngo 1.27\n\nrequire (\n\texample.com/foo v1.0.0\n\texample.com/bar v0.1.0\n\texample.com/baz v0.1.0\n)\n",
+		"a.go": "package versions\n\nimport (\n\t\"example.com/bar/v0\"\n\t\"example.com/baz/v01\"\n\t\"example.com/foo/v1\"\n)\n\n" +
+			"// Use uses all three.\nfunc Use() { foo.Run(bar.Value, baz.Value) }\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/...")
+
+	// Assert
+	if len(rec.fatals) != 0 {
+		t.Errorf("fatal failures %q, want none", rec.fatals)
+	}
+}
+
+func Test_nssc3psq_LoadDropsUndefinedNamesOfAFileThatDotImportsARequiredPackage(t *testing.T) {
+	t.Parallel()
+	// Arrange: a.go dot-imports the required example.com/dep and calls Answer; b.go calls missing,
+	// which nothing declares.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module dots\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n",
+		"a.go":   "package dots\n\nimport . \"example.com/dep\"\n\n// F uses what dep declares.\nfunc F() int { return Answer() }\n",
+		"b.go":   "package dots\n\n// G uses what nothing declares.\nfunc G() int { return missing() }\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/...")
+
+	// Assert
+	if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], "/b.go:4:23: undefined: missing") || strings.Contains(rec.fatals[0], "/a.go:") {
+		t.Errorf("fatal failures %q, want one naming b.go's undefined missing and nothing of a.go", rec.fatals)
+	}
+}
+
+func Test_qmm2tv9z_LoadFailsOnUnusedImportsOfRequiredPackages(t *testing.T) {
+	t.Parallel()
+	// Arrange: a.go imports the required example.com/dep and b.go imports it as d, neither using it;
+	// c.go dot-imports it and e.go imports it blank, and d.go uses it.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module unused\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n",
+		"a.go":   "package unused\n\nimport \"example.com/dep\"\n",
+		"b.go":   "package unused\n\nimport d \"example.com/dep\"\n",
+		"c.go":   "package unused\n\nimport . \"example.com/dep\"\n",
+		"d.go":   "package unused\n\nimport \"example.com/dep\"\n\n// F uses dep.\nfunc F() int { return dep.Answer() }\n",
+		"e.go":   "package unused\n\nimport _ \"example.com/dep\"\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/...")
+
+	// Assert
+	wants := []string{`/a.go:3:8: "example.com/dep" imported and not used`, `/b.go:3:8: "example.com/dep" imported as d and not used`}
+	if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], wants[0]) || !strings.Contains(rec.fatals[0], wants[1]) ||
+		strings.Count(rec.fatals[0], ".go:") != 2 {
+		t.Errorf("fatal failures %q, want one naming %q and %q alone", rec.fatals, wants[0], wants[1])
+	}
+}
+
+func Test_b96z6afa_LoadFailsOnFunctionsWithoutABody(t *testing.T) {
+	t.Parallel()
+	const goMod = "module bodies\n\ngo 1.27\n"
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string // a part of the one fatal failure, "" for none
+	}{
+		{"no other source", map[string]string{
+			"go.mod": goMod, "a.go": "package bodies\n\nfunc F() int\n",
+		}, "/a.go:3:6: missing function body"},
+		{"an external test file beside assembly", map[string]string{
+			"go.mod": goMod, "a.go": "package bodies\n", "a.s": "", "x_test.go": "package bodies_test\n\nfunc helper() int\n",
+		}, "/x_test.go:3:6: missing function body"},
+		{"assembly beside it, and a linkname", map[string]string{
+			"go.mod": goMod, "a.go": "package bodies\n\n// F is written in assembly.\nfunc F() int\n", "a.s": "",
+			"link/l.go": "package link\n\nimport _ \"unsafe\"\n\n//go:linkname now runtime.nanotime\nfunc now() int64\n",
+		}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			pattern := writeModule(t, tc.files) + "/..."
+
+			// Act
+			ssca.Load(rec, pattern)
+
+			// Assert
+			switch {
+			case tc.want == "" && len(rec.fatals) != 0:
+				t.Errorf("fatal failures %q, want none", rec.fatals)
+			case tc.want != "" && (len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], tc.want)):
+				t.Errorf("fatal failures %q, want one containing %q", rec.fatals, tc.want)
+			}
+		})
+	}
+}
+
+func Test_ank8r0z1_LoadFailsOnImportPathsThatDifferOnlyInCase(t *testing.T) {
+	t.Parallel()
+	// Arrange: a.go imports m/sub and m/Sub. Where the file system tells case, sub and Sub are two
+	// directories; where it ignores it, they are one, which holds both files.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod":   "module m\n\ngo 1.27\n",
+		"sub/s.go": "package sub\n\n// F is one.\nfunc F() int { return 1 }\n",
+		"Sub/t.go": "package sub\n\n// G is two.\nfunc G() int { return 2 }\n",
+		"a.go":     "package m\n\nimport (\n\t\"m/sub\"\n\tother \"m/Sub\"\n)\n\n// H adds.\nfunc H() int { return sub.F() + other.G() }\n",
+	})
+
+	// Act
+	ssca.Load(rec, dir+"/...")
+
+	// Assert
+	const want = `case-insensitive import collision: "m/sub" and "m/Sub"`
+	if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], want) {
+		t.Errorf("fatal failures %q, want one containing %q", rec.fatals, want)
+	}
+}

@@ -40,10 +40,11 @@ func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
 
 func Test_xc1y668x_TestsLeavesOutTestsWithoutABody(t *testing.T) {
 	t.Parallel()
-	// Arrange: TestNoBody is declared without a body, as a test written in assembly would be.
+	// Arrange: TestNoBody is declared without a body, as a test written in assembly, in a.s, would be.
 	rec := record(t)
 	dir := writeModule(t, map[string]string{
 		"go.mod":    "module nobody\n\ngo 1.27\n",
+		"a.s":       "",
 		"a_test.go": "package nobody\n\nimport \"testing\"\n\nfunc TestNoBody(t *testing.T)\n\nfunc TestWithBody(t *testing.T) {}\n",
 	})
 	code := ssca.Load(rec, dir)
