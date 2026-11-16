@@ -11,7 +11,8 @@ import (
 )
 
 // NotSkip and its allowances: a skip in a test, or in a function of its module that the test
-// calls or takes as a value, directly or not.
+// calls or takes as a value, directly or not, or in the value a package-level var of the module it
+// uses is declared with.
 
 // skipAllowance is one AllowingSkip: the function it allows by name, and the call as written.
 type skipAllowance struct {
@@ -41,13 +42,14 @@ func skipCondition(module model.Module, allowances []skipAllowance) condition[te
 			bodies := bodiesOf(module)
 			var found []finding
 			for _, u := range units {
+				test, _ := u.file.Info().Defs[u.decl.Name].(*types.Func)
 				for _, s := range skipsOf(u, bodies) {
 					if allowed[s.in] {
 						seen[s.in] = true
 						continue
 					}
 					detail := u.label() + " skips"
-					if s.in != u.pkg.Path()+"."+u.decl.Name.Name {
+					if s.in != funcName(test) {
 						detail += " in " + s.in
 					}
 					found = append(found, finding{s.pos, detail})
@@ -67,22 +69,59 @@ func skipCondition(module model.Module, allowances []skipAllowance) condition[te
 }
 
 // bodies are the functions and methods with a body of every package of a module, the imported ones
-// included, by the position of their name, each with the type information of its file. A position
-// names one declaration whichever variant of its package type-checked the call that leads to it.
-type bodies map[token.Pos]helper
+// included, and the values its package-level vars are declared with, each by the position of its
+// name and with the type information of its file. A position names one declaration whichever
+// variant of its package type-checked the use that leads to it.
+type bodies struct {
+	funcs map[token.Pos]helper
+	vars  map[token.Pos]declared
+}
+
+// declared is the value a package-level var is declared with: the expression of its name, or the
+// one call that gives several names their values.
+type declared struct {
+	value ast.Expr
+	info  *types.Info
+}
 
 func bodiesOf(module model.Module) bodies {
-	b := bodies{}
+	b := bodies{funcs: map[token.Pos]helper{}, vars: map[token.Pos]declared{}}
 	for _, pkg := range slices.Concat(module.Packages(), module.Imported()) {
 		for _, file := range pkg.Files() {
 			for _, decl := range file.Syntax().Decls {
-				if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil {
-					b[fn.Name.Pos()] = helper{decl: fn, info: file.Info()}
+				switch d := decl.(type) {
+				case *ast.FuncDecl:
+					if d.Body != nil {
+						b.funcs[d.Name.Pos()] = helper{decl: d, info: file.Info()}
+					}
+				case *ast.GenDecl:
+					b.addVars(d, file.Info())
 				}
 			}
 		}
 	}
 	return b
+}
+
+// addVars records the values of the vars a declaration declares.
+func (b bodies) addVars(gen *ast.GenDecl, info *types.Info) {
+	if gen.Tok != token.VAR {
+		return
+	}
+	for _, spec := range gen.Specs {
+		value, ok := spec.(*ast.ValueSpec)
+		if !ok {
+			continue
+		}
+		for i, name := range value.Names {
+			switch len(value.Values) {
+			case len(value.Names):
+				b.vars[name.Pos()] = declared{value: value.Values[i], info: info}
+			case 1:
+				b.vars[name.Pos()] = declared{value: value.Values[0], info: info}
+			}
+		}
+	}
 }
 
 // skip is one use of Skip, Skipf or SkipNow, a call or a method value: where it is, and the
@@ -101,7 +140,8 @@ func skipsOf(u testUnit, b bodies) []skip {
 }
 
 // skipsIn finds the skips in body: each use of Skip, Skipf or SkipNow of package testing, called or
-// taken as a value, and those of each function of the module it uses, called or taken as a value.
+// taken as a value, and those of each function of the module it uses, called or taken as a value,
+// and of the value each package-level var of the module it uses is declared with.
 func skipsIn(body ast.Node, info *types.Info, in string, b bodies, seen map[token.Pos]bool) []skip {
 	var out []skip
 	var visit func(node ast.Node) bool
@@ -116,6 +156,13 @@ func skipsIn(body ast.Node, info *types.Info, in string, b bodies, seen map[toke
 		default:
 			return true
 		}
+		if v, ok := info.Uses[name].(*types.Var); ok {
+			if d, ok := b.vars[v.Pos()]; ok && !seen[v.Pos()] {
+				seen[v.Pos()] = true
+				out = append(out, skipsIn(d.value, d.info, v.Pkg().Path()+"."+v.Name(), b, seen)...)
+			}
+			return false
+		}
 		fn, ok := info.Uses[name].(*types.Func)
 		if !ok {
 			return false
@@ -125,7 +172,7 @@ func skipsIn(body ast.Node, info *types.Info, in string, b bodies, seen map[toke
 		case fn.Pkg() != nil && fn.Pkg().Path() == "testing" && slices.Contains([]string{"Skip", "Skipf", "SkipNow"}, fn.Name()):
 			out = append(out, skip{pos: node.Pos(), in: in})
 		case !seen[fn.Pos()]:
-			if hp, ok := b[fn.Pos()]; ok {
+			if hp, ok := b.funcs[fn.Pos()]; ok {
 				seen[fn.Pos()] = true
 				out = append(out, skipsIn(hp.decl.Body, hp.info, funcName(fn), b, seen)...)
 			}

@@ -44,8 +44,11 @@ func (r TestRule) HaveAAAMarkers() TestRule {
 // others: a skipped test proves nothing, and a helper's skip skips its caller. The module's
 // packages are those the Load holds, the ones it imports but the pattern did not match included. A
 // function used as a value counts as called: a method value of Skip, Skipf or SkipNow (skip :=
-// t.Skip) is a skip where it is taken, and a helper taken as a value is followed. A skip is
-// reported at its position, naming the test, and once for each test that reaches it.
+// t.Skip) is a skip where it is taken, and a helper taken as a value is followed, as is the value a
+// package-level var of the module is declared with (var RequireTool = requireTool). A call through
+// an interface value is not followed, whatever the interface, nor a value stored by code the test
+// does not reach. A skip is reported at its position, naming the test, and once for each test that
+// reaches it.
 func (r TestRule) NotSkip() TestRule {
 	return TestRule{withNotSkip(r.c)}
 }
@@ -72,7 +75,8 @@ func (r TestRule) HaveOneAct() TestRule {
 }
 
 // HaveAssertion reports each test body, a test's own or that of a case literal HaveAAAMarkers
-// judges, whose Assert phase, the statements after its // Assert marker, holds no statement that can
+// judges, whose Assert phase, the statements after its // Assert marker in the innermost block or
+// case clause of a switch or select that holds it, holds no statement that can
 // fail the test: one that runs a call of Error, Errorf, Fatal, Fatalf, Fail or FailNow of package
 // testing, or a call that is passed a *testing.T, *testing.B, *testing.F or testing.TB, which can
 // then fail it. The body of a function literal counts only where the statement runs it: a literal

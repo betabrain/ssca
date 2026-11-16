@@ -85,13 +85,19 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   invisible to every rule.
 - **What a test phase is.** `HaveOneAct` wants the Act and Assert markers in the body's own block
   and reads the one statement between them; `HaveAssertion` reads the statements after the Assert
-  marker in the innermost block that holds it. An Assert "can fail" when it runs a call of a
+  marker in the innermost block, or case clause of a `switch` or `select`, that holds it. An
+  Assert "can fail" when it runs a call of a
   failing method of package `testing` or a call that is handed a testing value, whatever that call
   does with it; a function literal's body counts only where the Assert runs it (called where it
   stands, or passed to `t.Run`, `f.Fuzz` or a helper that runs it as a case), never through a name
   it is bound to, and a `go` statement's call never counts. It also reports a `return` that can end
   the test before its Assert, outside function literals. The reading is syntactic: a guard that
   never lets the failing call run (`if false && …`) passes.
-  `NotSkip` follows a test into the functions of every package of its module that the load
-  holds, through calls and through functions taken as values; it does not follow a value through
-  an interface the module declares, or into a required module.
+- **What a skip is reached through.** `NotSkip` follows a test into the functions of every
+  package of its module that the load holds, through calls and through functions taken as values,
+  and into the value a package-level var of the module is declared with
+  (`var RequireTool = requireTool` in an `export_test.go`). It does not follow a call through an
+  interface value, whatever the interface: one the module declares or one of another package, such
+  as `io.Closer`, whose `Close` a test calls on a value of the module's type. Nor does it follow a
+  function stored in a field, a parameter or a var by code the test does not reach, or assigned to
+  a var after its declaration, or anything into a required module.

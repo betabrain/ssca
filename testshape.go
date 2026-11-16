@@ -58,16 +58,22 @@ func helpersOf(pkg model.Package) helpers {
 	return h
 }
 
+// parameter is one parameter of a helper, by its index, that runsCase was asked about.
+type parameter struct {
+	fn    *types.Func
+	index int
+}
+
 // runsCase reports whether the helper fn runs the function its index-th parameter receives as a
 // case: it passes the parameter to t.Run or f.Fuzz, uses it inside a literal it passes to them, or
-// hands it on to a helper that runs it. seen holds the helpers already asked, so that recursion
-// ends.
-func (h helpers) runsCase(fn *types.Func, index int, seen map[*types.Func]bool) bool {
+// hands it on to a helper that runs it. seen holds the parameters already asked about, each of a
+// helper on its own, so that recursion ends and an answer about one parameter hides no other.
+func (h helpers) runsCase(fn *types.Func, index int, seen map[parameter]bool) bool {
 	hp, ok := h[fn]
-	if !ok || seen[fn] {
+	if !ok || seen[parameter{fn, index}] {
 		return false
 	}
-	seen[fn] = true
+	seen[parameter{fn, index}] = true
 	var params []*ast.Ident
 	for _, field := range hp.decl.Type.Params.List {
 		params = append(params, field.Names...)
@@ -266,7 +272,7 @@ func caseLiterals(u testUnit, h helpers) []caseLiteral {
 		}
 		before := len(cases)
 		for i, arg := range call.Args {
-			if lit, ok := arg.(*ast.FuncLit); ok && h.runsCase(callee, i, map[*types.Func]bool{}) {
+			if lit, ok := arg.(*ast.FuncLit); ok && h.runsCase(callee, i, map[parameter]bool{}) {
 				cases = append(cases, caseLiteral{lit: lit, via: callee.Name()})
 			}
 		}

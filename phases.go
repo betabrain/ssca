@@ -51,16 +51,16 @@ func newPhaseBody(u testUnit, body *ast.BlockStmt, marks []mark, at token.Pos, w
 	return b
 }
 
-// statementsAfter returns the statements of the innermost block of the body that holds the marker
-// at from which start after it and, when to lies in that block, before to.
+// statementsAfter returns the statements of the innermost block or case clause of the body that
+// holds the marker at from which start after it and, when to lies in that list, before to.
 func (b phaseBody) statementsAfter(from, to token.Pos) []ast.Stmt {
-	block := innermostBlock(b.body, from)
-	end := block.Rbrace
-	if to > block.Lbrace && to < block.Rbrace {
+	list := innermostList(b.body, from)
+	end := list.end
+	if to > list.start && to < list.end {
 		end = to
 	}
 	var out []ast.Stmt
-	for _, stmt := range block.List {
+	for _, stmt := range list.stmts {
 		if stmt.Pos() > from && stmt.Pos() < end {
 			out = append(out, stmt)
 		}
@@ -68,19 +68,52 @@ func (b phaseBody) statementsAfter(from, to token.Pos) []ast.Stmt {
 	return out
 }
 
-// innermostBlock returns the innermost block statement of root that holds pos, root itself when
-// none inside it does.
-func innermostBlock(root *ast.BlockStmt, pos token.Pos) *ast.BlockStmt {
-	inner := root
+// stmtList is a list of statements a marker can lie in: a block's, or a case clause's of a switch
+// or select, which reaches from its colon to the next clause or the end of the block.
+type stmtList struct {
+	node       ast.Node
+	stmts      []ast.Stmt
+	start, end token.Pos // the list holds what lies between them
+}
+
+// innermostList returns the innermost block or case clause of root that holds pos, root itself
+// when none inside it does.
+func innermostList(root *ast.BlockStmt, pos token.Pos) stmtList {
+	inner := stmtList{node: root, stmts: root.List, start: root.Lbrace, end: root.Rbrace}
 	ast.Inspect(root, func(node ast.Node) bool {
 		block, ok := node.(*ast.BlockStmt)
 		if ok && pos > block.Lbrace && pos < block.Rbrace {
-			inner = block
+			inner = stmtList{node: block, stmts: block.List, start: block.Lbrace, end: block.Rbrace}
+			for i, stmt := range block.List {
+				end := block.Rbrace
+				if i+1 < len(block.List) {
+					end = block.List[i+1].Pos()
+				}
+				if body, colon, isClause := clause(stmt); isClause && pos > colon && pos < end {
+					inner = stmtList{node: stmt, stmts: body, start: colon, end: end}
+				}
+			}
 		}
 		return node == nil || (pos >= node.Pos() && pos < node.End())
 	})
 	return inner
 }
+
+// clause returns the statements and the colon of a case clause of a switch or select.
+func clause(stmt ast.Stmt) ([]ast.Stmt, token.Pos, bool) {
+	switch c := stmt.(type) {
+	case *ast.CaseClause:
+		return c.Body, c.Colon, true
+	case *ast.CommClause:
+		return c.Body, c.Colon, true
+	default:
+		return nil, token.NoPos, false
+	}
+}
+
+// inBody reports whether the marker at pos lies in the body's own block, not in a block or a case
+// clause nested in it.
+func (b phaseBody) inBody(pos token.Pos) bool { return innermostList(b.body, pos).node == b.body }
 
 // unjudged is the finding of a body without phases.
 func unjudged(u testUnit, b phaseBody, phase string) finding {
@@ -101,9 +134,9 @@ func actFindings(units []testUnit) []finding {
 			}
 			stmts := b.statementsAfter(b.marks["Act"], b.marks["Assert"])
 			switch {
-			case innermostBlock(b.body, b.marks["Act"]) != b.body:
+			case !b.inBody(b.marks["Act"]):
 				found = append(found, finding{b.marks["Act"], u.label() + ": the // Act marker" + b.where + " lies in a nested block, not in the body beside // Assert"})
-			case innermostBlock(b.body, b.marks["Assert"]) != b.body:
+			case !b.inBody(b.marks["Assert"]):
 				found = append(found, finding{b.marks["Assert"], u.label() + ": the // Assert marker" + b.where + " lies in a nested block, not in the body beside // Act"})
 			case len(stmts) != 1:
 				found = append(found, finding{b.marks["Act"], fmt.Sprintf("%s: the Act phase%s holds %d statements, want one", u.label(), b.where, len(stmts))})
@@ -134,12 +167,12 @@ func isOperation(stmt ast.Stmt) bool {
 }
 
 // callsLiteral reports whether an operation calls a function literal anywhere in it: as its call,
-// inside an argument, or in a value it assigns or declares.
+// inside an argument, in a value it assigns or declares, or in an expression it assigns to.
 func callsLiteral(stmt ast.Stmt) bool {
 	var exprs []ast.Expr
 	switch s := stmt.(type) {
 	case *ast.AssignStmt:
-		exprs = s.Rhs
+		exprs = slices.Concat(s.Lhs, s.Rhs)
 	case *ast.DeclStmt:
 		for _, spec := range s.Decl.(*ast.GenDecl).Specs {
 			if value, ok := spec.(*ast.ValueSpec); ok {
@@ -278,7 +311,7 @@ func runLiterals(info *types.Info, h helpers, call *ast.CallExpr) []*ast.FuncLit
 	}
 	var lits []*ast.FuncLit
 	for i, arg := range call.Args {
-		if lit, ok := arg.(*ast.FuncLit); ok && h.runsCase(callee, i, map[*types.Func]bool{}) {
+		if lit, ok := arg.(*ast.FuncLit); ok && h.runsCase(callee, i, map[parameter]bool{}) {
 			lits = append(lits, lit)
 		}
 	}
