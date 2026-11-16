@@ -1,6 +1,7 @@
 package ssca
 
 import (
+	"cmp"
 	"go/ast"
 	"go/token"
 	"go/types"
@@ -65,55 +66,153 @@ type parameter struct {
 }
 
 // runsCase reports whether the helper fn runs the function its index-th parameter receives as a
-// case: it passes the parameter to t.Run or f.Fuzz, uses it inside a literal it passes to them, or
-// hands it on to a helper that runs it. seen holds the parameters already asked about, each of a
-// helper on its own, so that recursion ends and an answer about one parameter hides no other.
-func (h helpers) runsCase(fn *types.Func, index int, seen map[parameter]bool) bool {
-	hp, ok := h[fn]
-	if !ok || seen[parameter{fn, index}] {
-		return false
-	}
-	seen[parameter{fn, index}] = true
-	var params []*ast.Ident
-	for _, field := range hp.decl.Type.Params.List {
-		params = append(params, field.Names...)
-	}
-	if index >= len(params) {
-		return false
-	}
-	param := hp.info.Defs[params[index]]
-	runs := false
-	ast.Inspect(hp.decl.Body, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if runs || !ok {
-			return !runs
+// case, on the case's own testing value: outside the function literals and go statements of its
+// body, it passes the parameter itself to t.Run or f.Fuzz, passes them a literal one of whose own
+// statements calls the parameter with that literal's testing parameters (t.Run(name, func(t
+// *testing.T) { body(t) })), or hands the parameter on to a helper that runs it; and it writes
+// neither the parameter nor, in that literal, a testing value. A helper that only names the
+// parameter, calls it on a testing value of its own or in a literal it never runs, runs no case.
+// Each parameter of a helper is asked about once, on its own, so that recursion ends and an answer
+// about one parameter hides no other.
+func (h helpers) runsCase(fn *types.Func, index int) bool {
+	seen := map[parameter]bool{}
+	var runs func(fn *types.Func, index int) bool
+	runs = func(fn *types.Func, index int) bool {
+		hp, ok := h[fn]
+		if !ok || seen[parameter{fn, index}] {
+			return false
 		}
-		if testingCall(hp.info, call) != "" {
-			runs = refersTo(hp.info, call.Args[len(call.Args)-1], param)
-			return !runs
+		seen[parameter{fn, index}] = true
+		var params []*ast.Ident
+		for _, field := range hp.decl.Type.Params.List {
+			params = append(params, field.Names...)
 		}
-		if callee := calledFunc(hp.info, call); callee != nil {
-			for i, arg := range call.Args {
-				if id, ok := ast.Unparen(arg).(*ast.Ident); ok && hp.info.Uses[id] == param && h.runsCase(callee, i, seen) {
-					runs = true
+		if index >= len(params) {
+			return false
+		}
+		param := hp.info.Defs[params[index]]
+		if param == nil || slices.ContainsFunc(writesIn(hp.info, hp.decl.Body), func(w write) bool { return w.v == param }) {
+			return false
+		}
+		found := false
+		ast.Inspect(hp.decl.Body, func(node ast.Node) bool {
+			switch n := node.(type) {
+			case *ast.FuncLit, *ast.GoStmt:
+				return false
+			case *ast.CallExpr:
+				if testingCall(hp.info, n) != "" {
+					found = found || runsParam(hp.info, n.Args[len(n.Args)-1], param)
+					return false
+				}
+				if callee := calledFunc(hp.info, n); callee != nil {
+					for i, arg := range n.Args {
+						if id, ok := ast.Unparen(arg).(*ast.Ident); ok && hp.info.Uses[id] == param && runs(callee, i) {
+							found = true
+						}
+					}
+				}
+			}
+			return !found
+		})
+		return found
+	}
+	return runs(fn, index)
+}
+
+// runsParam reports whether the function a call of t.Run or f.Fuzz is given in arg runs param: arg
+// is param itself, or a function literal that writes no testing value and one of whose own
+// statements calls param with the literal's testing parameters and no other testing value.
+func runsParam(info *types.Info, arg ast.Expr, param types.Object) bool {
+	switch a := ast.Unparen(arg).(type) {
+	case *ast.Ident:
+		return info.Uses[a] == param
+	case *ast.FuncLit:
+		own := map[types.Object]bool{}
+		for _, field := range a.Type.Params.List {
+			for _, name := range field.Names {
+				if obj := info.Defs[name]; obj != nil && isTestingValue(obj.Type()) {
+					own[obj] = true
 				}
 			}
 		}
-		return !runs
-	})
-	return runs
+		if slices.ContainsFunc(writesIn(info, a.Body), func(w write) bool { return isTestingValue(w.v.Type()) }) {
+			return false
+		}
+		return slices.ContainsFunc(a.Body.List, func(stmt ast.Stmt) bool { return callsWith(info, stmt, param, own) })
+	default:
+		return false
+	}
 }
 
-// refersTo reports whether expr refers to obj anywhere in it.
-func refersTo(info *types.Info, expr ast.Expr, obj types.Object) bool {
-	found := false
-	ast.Inspect(expr, func(node ast.Node) bool {
-		if id, ok := node.(*ast.Ident); ok && obj != nil && info.Uses[id] == obj {
-			found = true
+// callsWith reports whether stmt is a call of param whose testing arguments are each one of own,
+// one at least.
+func callsWith(info *types.Info, stmt ast.Stmt, param types.Object, own map[types.Object]bool) bool {
+	expr, ok := stmt.(*ast.ExprStmt)
+	if !ok {
+		return false
+	}
+	call, ok := ast.Unparen(expr.X).(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	if id, ok := ast.Unparen(call.Fun).(*ast.Ident); !ok || info.Uses[id] != param {
+		return false
+	}
+	given := 0
+	for _, arg := range call.Args {
+		if !isTestingValue(info.TypeOf(arg)) {
+			continue
 		}
-		return !found
+		if id, ok := ast.Unparen(arg).(*ast.Ident); !ok || !own[info.Uses[id]] {
+			return false
+		}
+		given++
+	}
+	return given > 0
+}
+
+// write is one write of a variable: an assignment to it, a range clause that assigns it, or its
+// address taken, through which anything can write it; at is the identifier written, or the &.
+type write struct {
+	v  *types.Var
+	at token.Pos
+	// address tells that the write takes the variable's address.
+	address bool
+}
+
+// writesIn returns the writes of variables in node, function literals included. A declaration that
+// binds a new name writes nothing, as that name is a definition and no use; a short one that
+// redeclares a name uses, and writes, it.
+func writesIn(info *types.Info, node ast.Node) []write {
+	var out []write
+	add := func(expr ast.Expr, at token.Pos) {
+		id, ok := ast.Unparen(expr).(*ast.Ident)
+		if !ok {
+			return
+		}
+		if v, ok := info.Uses[id].(*types.Var); ok {
+			out = append(out, write{v: v, at: cmp.Or(at, id.Pos()), address: at != token.NoPos})
+		}
+	}
+	ast.Inspect(node, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				add(lhs, token.NoPos)
+			}
+		case *ast.RangeStmt:
+			if n.Tok == token.ASSIGN {
+				add(n.Key, token.NoPos)
+				add(n.Value, token.NoPos)
+			}
+		case *ast.UnaryExpr:
+			if n.Op == token.AND {
+				add(n.X, n.Pos())
+			}
+		}
+		return true
 	})
-	return found
+	return out
 }
 
 // calledFunc is the function or method a call calls by its name, its generic origin for an
@@ -272,7 +371,7 @@ func caseLiterals(u testUnit, h helpers) []caseLiteral {
 		}
 		before := len(cases)
 		for i, arg := range call.Args {
-			if lit, ok := arg.(*ast.FuncLit); ok && h.runsCase(callee, i, map[parameter]bool{}) {
+			if lit, ok := arg.(*ast.FuncLit); ok && h.runsCase(callee, i) {
 				cases = append(cases, caseLiteral{lit: lit, via: callee.Name()})
 			}
 		}

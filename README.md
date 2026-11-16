@@ -94,13 +94,23 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   marker in the innermost block, or case clause of a `switch` or `select`, that holds it. An
   Assert "can fail" when it runs a call of a failing method of package `testing` on the test's own
   testing value, or a call that is handed that value, whatever that call does with it: the test's
-  parameter, a case literal's, or a name bound to one of them, never assigned again; a wrapper
-  such as `quiet{t}` is not the test's own. A function literal's body counts only where the
-  Assert runs it (called where it stands, or passed to `t.Run`, `f.Fuzz` or a helper that runs it
-  as a case), never through a name it is bound to, and a `go` statement's call never counts. It
-  also reports a `return` that can end the test before its Assert, outside function literals, a
-  `goto`, and a deferred `recover`. The reading is syntactic: a guard that never lets the failing
-  call run (`if false && …`) passes.
+  parameter, a case literal's, a name bound to one of them, or a conversion of one to a testing
+  type; a wrapper such as `quiet{t}` is not the test's own, and a conversion is no call. A
+  function literal's body counts only where the Assert runs it (called where it stands, or passed
+  to `t.Run`, `f.Fuzz` or a helper that runs it as a case), never through a name it is bound to,
+  and a `go` statement's call never counts. It also reports a `return` that can end the test
+  before its Assert, outside function literals, and a `goto`. The reading is syntactic: a guard
+  that never lets the failing call run (`if false && …`) passes.
+- **What is refused, not followed.** A value can reach a test by more ways than any reading
+  follows, so three constructs are refused where they stand. Every `recover` in the code a test's
+  binary holds is reported but one in a function literal deferred where it stands
+  (`defer func() { ... recover() ... }()`), which ends its caller alone and, in a test, is
+  reported at the defer: a function that calls `recover` can reach a test's `defer` by a name, a
+  var, a field, an interface or a returned value. Every write of a testing value in a test is
+  reported: an assignment, a range clause that assigns it, or its address taken. And a helper
+  runs a case only where it calls the body it is given with the case's own testing value
+  (`t.Run(name, func(t *testing.T) { body(t) })`); a helper that only names it, or calls it on
+  another value, runs none.
 - **What a skip is reached through.** `NotSkip` follows a test into the functions of every
   package of its module that the load holds, through calls and through functions taken as values,
   and into the value a package-level var of the module is declared with

@@ -287,11 +287,22 @@ func canFail(info *types.Info, h helpers, own ownValues, stmt ast.Stmt) bool {
 }
 
 // callFails reports whether a call can fail the test by itself: it is a failing method of package
-// testing called on one of the test's own testing values, or it is given one of them.
+// testing called on one of the test's own testing values, or given one as a method expression's
+// receiver ((*testing.T).Errorf(t, ...)), or it is given one of them. A conversion is no call.
 func callFails(info *types.Info, own ownValues, call *ast.CallExpr) bool {
+	if info.Types[call.Fun].IsType() {
+		return false
+	}
 	if fn := calledFunc(info, call); fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "testing" && slices.Contains(failing(), fn.Name()) {
 		sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
-		return ok && own.holds(info, sel.X)
+		switch {
+		case !ok:
+			return false
+		case info.Types[sel.X].IsType():
+			return len(call.Args) > 0 && own.holds(info, call.Args[0])
+		default:
+			return own.holds(info, sel.X)
+		}
 	}
 	return slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return isTestingValue(info.TypeOf(arg)) && own.holds(info, arg) })
 }
@@ -314,7 +325,7 @@ func runLiterals(info *types.Info, h helpers, call *ast.CallExpr) []*ast.FuncLit
 	}
 	var lits []*ast.FuncLit
 	for i, arg := range call.Args {
-		if lit, ok := arg.(*ast.FuncLit); ok && h.runsCase(callee, i, map[parameter]bool{}) {
+		if lit, ok := arg.(*ast.FuncLit); ok && h.runsCase(callee, i) {
 			lits = append(lits, lit)
 		}
 	}

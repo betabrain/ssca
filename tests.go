@@ -34,7 +34,8 @@ type TestRule struct{ c chain[testUnit] }
 // literal nested in another belongs to the outer one. A marker outside the literals is reported
 // alone, since it belongs in one of them. A literal passed to a function or method of the test's
 // package that runs it as a case, by t.Run or f.Fuzz or through another such helper, counts as one
-// passed to t.Run.
+// passed to t.Run: the helper passes it to them itself, or calls it, in a literal it passes them,
+// with that literal's own testing value (t.Run(name, func(t *testing.T) { body(t) })).
 func (r TestRule) HaveAAAMarkers() TestRule {
 	return TestRule{r.c.with("HaveAAAMarkers()", "HaveAAAMarkers", aaaFindings)}
 }
@@ -87,10 +88,14 @@ func (r TestRule) HaveOneAct() TestRule {
 // its Assert: one before the // Assert marker of a body, outside the function literals in it, and,
 // in a test with case literals, one in the test's own body outside them. A failing call counts only
 // through the test's own testing value: the parameter of the test, or of a literal it runs as a
-// case, that it assigns nothing to; a testing.TB that wraps it and drops failures counts for none.
-// It reports each goto, and each defer of recover or of a function that calls it, in a test's body
-// or a literal in it: either can end the test before its Assert. A body whose markers
-// HaveAAAMarkers reports has no phases to judge and is reported as such.
+// case, a name bound to it, or its conversion to a testing type; a testing.TB that wraps it and
+// drops failures counts for none, and a conversion is no call. It reports each goto in a test's
+// body or a literal in it, and each write there of a testing value: an assignment, a range clause
+// that assigns it, or its address taken. It reports each defer there of recover or of a literal
+// that calls it, and every other recover in the code the tests' binaries hold but one in a literal
+// deferred where it stands: a test can defer any function that calls recover, and end before its
+// Assert. A body whose markers HaveAAAMarkers reports has no phases to judge and is reported as
+// such.
 func (r TestRule) HaveAssertion() TestRule {
 	return TestRule{withAssertion(r.c)}
 }
