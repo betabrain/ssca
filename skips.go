@@ -12,7 +12,7 @@ import (
 
 // NotSkip and its allowances: a skip in a test, or in a function of its module that the test
 // calls or takes as a value, directly or not, or in the value a package-level var of the module it
-// uses is declared with.
+// uses is declared with; and every other skip written in the code the tests' binaries hold.
 
 // skipAllowance is one AllowingSkip: the function it allows by name, and the call as written.
 type skipAllowance struct {
@@ -39,11 +39,13 @@ func skipCondition(module model.Module, allowances []skipAllowance) condition[te
 				allowed[a.name] = true
 			}
 			seen := map[string]bool{}
+			reached := map[token.Pos]bool{}
 			bodies := bodiesOf(module)
 			var found []finding
 			for _, u := range units {
 				test, _ := u.file.Info().Defs[u.decl.Name].(*types.Func)
 				for _, s := range skipsOf(u, bodies) {
+					reached[s.pos] = true
 					if allowed[s.in] {
 						seen[s.in] = true
 						continue
@@ -53,6 +55,11 @@ func skipCondition(module model.Module, allowances []skipAllowance) condition[te
 						detail += " in " + s.in
 					}
 					found = append(found, finding{s.pos, detail})
+				}
+			}
+			for _, s := range skipsWritten(binaryFiles(module, units)) {
+				if !reached[s.pos] && !allowed[s.in] {
+					found = append(found, finding{s.pos, "a skip in " + s.in + " that no judged test is followed into: a call that is not followed, such as one the standard library makes through an interface, can reach it"})
 				}
 			}
 			for _, a := range allowances {
@@ -188,6 +195,33 @@ func skipsIn(body ast.Node, info *types.Info, in string, b bodies, seen map[toke
 		return false
 	}
 	ast.Inspect(body, visit)
+	return out
+}
+
+// skipsWritten returns every use of Skip, Skipf or SkipNow of package testing or of any interface
+// that files hold, called, taken as a method value or written as a method expression, each named by
+// the declaration it lies in, as skipsIn reports one: a skip is refused wherever it is written,
+// since no reading follows every call that can reach it.
+func skipsWritten(files []model.File) []skip {
+	var out []skip
+	for _, file := range files {
+		info := file.Info()
+		var stack []ast.Node
+		ast.Inspect(file.Syntax(), func(node ast.Node) bool {
+			if node == nil {
+				stack = stack[:len(stack)-1]
+				return true
+			}
+			stack = append(stack, node)
+			// A method is named by a selector alone, its receiver's or its type's.
+			if sel, ok := node.(*ast.SelectorExpr); ok {
+				if fn, ok := info.Uses[sel.Sel].(*types.Func); ok && isSkip(fn.Origin()) {
+					out = append(out, skip{pos: sel.Pos(), in: declaredIn(info, stack, sel.Pos())})
+				}
+			}
+			return true
+		})
+	}
 	return out
 }
 

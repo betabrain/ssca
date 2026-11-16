@@ -118,5 +118,9 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   skip, and a call through an interface value, whatever the interface (one the module declares or
   one of another package, such as `io.Closer`), is followed into every method of that name the
   module declares. It does not follow a function stored in a field, a parameter or a var by code
-  the test does not reach, or assigned to a var after its declaration, or anything into a
-  required module.
+  the test does not reach, or assigned to a var after its declaration, a method the standard
+  library calls through an interface (`fmt.Sprint(s)` calling `s.String`), or anything into a
+  required module. So it does not rest on what it follows: every skip written in the code a
+  test's binary holds that no judged test is followed into is reported once as well, by the
+  declaration it lies in, and `AllowingSkip` allows it by that name. A skip in a required module
+  stays out of its reach.

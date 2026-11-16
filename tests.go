@@ -50,7 +50,11 @@ func (r TestRule) HaveAAAMarkers() TestRule {
 // Skip, Skipf or SkipNow of any interface counts as a skip too, since a testing value may stand
 // behind it, and a call of an interface's method is followed into every method of that name the
 // module's packages declare. A value stored by code the test does not reach is not followed. A
-// skip is reported at its position, naming the test, and once for each test that reaches it.
+// skip is reported at its position, naming the test, and once for each test that reaches it. Since
+// a call that is not followed can reach a skip all the same, such as the standard library's call of
+// a String method through an interface, every other use of Skip, Skipf or SkipNow written in the
+// code the tests' binaries hold, every file of their packages and the non-test files of the
+// module's packages they import, is reported once too, naming the declaration it lies in.
 func (r TestRule) NotSkip() TestRule {
 	return TestRule{withNotSkip(r.c)}
 }
