@@ -139,9 +139,10 @@ func skipsOf(u testUnit, b bodies) []skip {
 	return skipsIn(u.decl.Body, u.file.Info(), funcName(test), b, seen)
 }
 
-// skipsIn finds the skips in body: each use of Skip, Skipf or SkipNow of package testing, called or
-// taken as a value, and those of each function of the module it uses, called or taken as a value,
-// and of the value each package-level var of the module it uses is declared with.
+// skipsIn finds the skips in body: each use of Skip, Skipf or SkipNow of package testing or of any
+// interface, called or taken as a value; those of each function of the module it uses, called or
+// taken as a value, a method of an interface followed into the module's methods of its name; and
+// those of the value each package-level var of the module it uses is declared with.
 func skipsIn(body ast.Node, info *types.Info, in string, b bodies, seen map[token.Pos]bool) []skip {
 	var out []skip
 	var visit func(node ast.Node) bool
@@ -169,12 +170,19 @@ func skipsIn(body ast.Node, info *types.Info, in string, b bodies, seen map[toke
 		}
 		fn = fn.Origin()
 		switch {
-		case fn.Pkg() != nil && fn.Pkg().Path() == "testing" && slices.Contains([]string{"Skip", "Skipf", "SkipNow"}, fn.Name()):
+		case isSkip(fn):
 			out = append(out, skip{pos: node.Pos(), in: in})
 		case !seen[fn.Pos()]:
 			if hp, ok := b.funcs[fn.Pos()]; ok {
 				seen[fn.Pos()] = true
 				out = append(out, skipsIn(hp.decl.Body, hp.info, funcName(fn), b, seen)...)
+			}
+			for _, hp := range dispatched(fn, b.funcs) {
+				if !seen[hp.decl.Name.Pos()] {
+					seen[hp.decl.Name.Pos()] = true
+					method, _ := hp.info.Defs[hp.decl.Name].(*types.Func)
+					out = append(out, skipsIn(hp.decl.Body, hp.info, funcName(method), b, seen)...)
+				}
 			}
 		}
 		return false

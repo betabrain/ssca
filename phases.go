@@ -203,6 +203,7 @@ func assertFindings(units []testUnit) []finding {
 	helpersFor := helperCache()
 	for _, u := range units {
 		h := helpersFor(u)
+		own := ownValuesOf(u, h)
 		bodies := phaseBodies(u, h)
 		found = append(found, outerReturns(u, h)...)
 		for _, b := range bodies {
@@ -214,7 +215,7 @@ func assertFindings(units []testUnit) []finding {
 				found = append(found, finding{ret.Pos(), u.label() + ": a return before the // Assert marker" + b.where + " can end the test before its Assert"})
 			}
 			stmts := b.statementsAfter(b.marks["Assert"], token.NoPos)
-			if !slices.ContainsFunc(stmts, func(stmt ast.Stmt) bool { return canFail(u.file.Info(), h, stmt) }) {
+			if !slices.ContainsFunc(stmts, func(stmt ast.Stmt) bool { return canFail(u.file.Info(), h, own, stmt) }) {
 				found = append(found, finding{b.marks["Assert"], u.label() + ": the Assert phase" + b.where + " holds no statement that can fail the test"})
 			}
 		}
@@ -256,12 +257,13 @@ func returnsIn(body *ast.BlockStmt, before token.Pos) []*ast.ReturnStmt {
 }
 
 // canFail reports whether a statement runs a call that can fail the test: a failing method of
-// package testing, or a call given a testing value. The body of a function literal counts only
+// package testing, or a call given a testing value, each through one of the test's own testing
+// values (ownValuesOf). The body of a function literal counts only
 // where the statement runs it: called where it stands (func() { ... }(), deferred too), or passed
 // to t.Run or f.Fuzz, or to a helper that runs it as a case, as HaveAAAMarkers reads case literals.
 // A literal that is assigned, discarded or handed to any other call may never run, and a name it
 // is bound to is not followed; a go statement's call may run after the test has ended.
-func canFail(info *types.Info, h helpers, stmt ast.Stmt) bool {
+func canFail(info *types.Info, h helpers, own ownValues, stmt ast.Stmt) bool {
 	fails := false
 	runs := map[*ast.FuncLit]bool{}
 	ast.Inspect(stmt, func(node ast.Node) bool {
@@ -274,7 +276,7 @@ func canFail(info *types.Info, h helpers, stmt ast.Stmt) bool {
 		case *ast.FuncLit:
 			return runs[n]
 		case *ast.CallExpr:
-			fails = callFails(info, n)
+			fails = callFails(info, own, n)
 			for _, lit := range runLiterals(info, h, n) {
 				runs[lit] = true
 			}
@@ -285,12 +287,13 @@ func canFail(info *types.Info, h helpers, stmt ast.Stmt) bool {
 }
 
 // callFails reports whether a call can fail the test by itself: it is a failing method of package
-// testing, or it is given a testing value.
-func callFails(info *types.Info, call *ast.CallExpr) bool {
+// testing called on one of the test's own testing values, or it is given one of them.
+func callFails(info *types.Info, own ownValues, call *ast.CallExpr) bool {
 	if fn := calledFunc(info, call); fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "testing" && slices.Contains(failing(), fn.Name()) {
-		return true
+		sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+		return ok && own.holds(info, sel.X)
 	}
-	return slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return isTestingValue(info.TypeOf(arg)) })
+	return slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return isTestingValue(info.TypeOf(arg)) && own.holds(info, arg) })
 }
 
 // runLiterals returns the function literals a call runs: the one it calls, the one it passes last

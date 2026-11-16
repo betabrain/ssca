@@ -45,10 +45,11 @@ func (r TestRule) HaveAAAMarkers() TestRule {
 // packages are those the Load holds, the ones it imports but the pattern did not match included. A
 // function used as a value counts as called: a method value of Skip, Skipf or SkipNow (skip :=
 // t.Skip) is a skip where it is taken, and a helper taken as a value is followed, as is the value a
-// package-level var of the module is declared with (var RequireTool = requireTool). A call through
-// an interface value is not followed, whatever the interface, nor a value stored by code the test
-// does not reach. A skip is reported at its position, naming the test, and once for each test that
-// reaches it.
+// package-level var of the module is declared with (var RequireTool = requireTool). A method named
+// Skip, Skipf or SkipNow of any interface counts as a skip too, since a testing value may stand
+// behind it, and a call of an interface's method is followed into every method of that name the
+// module's packages declare. A value stored by code the test does not reach is not followed. A
+// skip is reported at its position, naming the test, and once for each test that reaches it.
 func (r TestRule) NotSkip() TestRule {
 	return TestRule{withNotSkip(r.c)}
 }
@@ -84,10 +85,14 @@ func (r TestRule) HaveOneAct() TestRule {
 // that runs it as a case; one that is discarded, bound to a name or passed to any other call does
 // not, nor does the call of a go statement. It also reports each return that can end a test before
 // its Assert: one before the // Assert marker of a body, outside the function literals in it, and,
-// in a test with case literals, one in the test's own body outside them. A body whose markers
+// in a test with case literals, one in the test's own body outside them. A failing call counts only
+// through the test's own testing value: the parameter of the test, or of a literal it runs as a
+// case, that it assigns nothing to; a testing.TB that wraps it and drops failures counts for none.
+// It reports each goto, and each defer of recover or of a function that calls it, in a test's body
+// or a literal in it: either can end the test before its Assert. A body whose markers
 // HaveAAAMarkers reports has no phases to judge and is reported as such.
 func (r TestRule) HaveAssertion() TestRule {
-	return TestRule{r.c.with("HaveAssertion()", "HaveAssertion", assertFindings)}
+	return TestRule{withAssertion(r.c)}
 }
 
 // Check reports every violation of the rule through t.
