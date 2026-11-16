@@ -97,6 +97,7 @@ func (r *reach) visit(t types.Type) {
 		r.visit(t.Key())
 		r.visit(t.Elem())
 	case *types.Signature:
+		r.visitTypeParams(t.TypeParams())
 		r.visit(t.Params())
 		r.visit(t.Results())
 	case *types.Tuple:
@@ -116,6 +117,30 @@ func (r *reach) visit(t types.Type) {
 				r.visit(method.Type())
 			}
 		}
+		for i := range t.NumEmbeddeds() {
+			r.visitTerm(t.EmbeddedType(i))
+		}
+	}
+}
+
+// visitTypeParams walks the constraints of type parameters, which a caller must satisfy.
+func (r *reach) visitTypeParams(params *types.TypeParamList) {
+	for param := range params.TypeParams() {
+		r.visit(param.Constraint())
+	}
+}
+
+// visitTerm walks what an interface embeds beside its methods: the terms of a union and a type
+// that is no interface, the type set of a constraint. An embedded interface's methods are its own.
+func (r *reach) visitTerm(t types.Type) {
+	if union, ok := t.(*types.Union); ok {
+		for term := range union.Terms() {
+			r.visitTerm(term.Type())
+		}
+		return
+	}
+	if _, iface := t.Underlying().(*types.Interface); !iface {
+		r.visit(t)
 	}
 }
 
@@ -139,6 +164,7 @@ func (r *reach) expose(named *types.Named) {
 		return
 	}
 	r.exposed[named] = true
+	r.visitTypeParams(named.TypeParams())
 	r.visit(named.Underlying())
 	for method := range named.Methods() {
 		if method.Exported() {
@@ -167,7 +193,10 @@ type member struct {
 // pins: a struct's fields and methods, each reported at the embedded field it comes through, and
 // an interface's methods, each reported where it is declared. A member that a declared one shadows,
 // that two embedded types make ambiguous, or that comes through an exported embedded type, is
-// pinned elsewhere or not at all.
+// pinned elsewhere or not at all. A type defined over another named type gains no member of its
+// own when that type is exported or of another package, which pins them; over an unexported type
+// of its package, whose name the list may not hold, it gains that type's declared fields or
+// interface methods too.
 func promoted(info *types.Info, spec *ast.TypeSpec) []member {
 	obj, ok := info.Defs[spec.Name].(*types.TypeName)
 	if !ok || obj.IsAlias() {
@@ -177,18 +206,51 @@ func promoted(info *types.Info, spec *ast.TypeSpec) []member {
 	if !ok {
 		return nil
 	}
+	pkg := obj.Pkg()
 	switch under := named.Underlying().(type) {
 	case *types.Struct:
-		return promotedFields(named, under)
+		if _, literal := ast.Unparen(spec.Type).(*ast.StructType); literal {
+			return promotedFields(named, under, pkg)
+		}
+		if !overUnexported(info, spec, pkg) {
+			return nil
+		}
+		return append(declaredFields(under), promotedFields(named, under, pkg)...)
 	case *types.Interface:
-		return promotedMethods(obj, under)
+		if _, literal := ast.Unparen(spec.Type).(*ast.InterfaceType); literal {
+			return promotedMethods(under, pkg, true)
+		}
+		if !overUnexported(info, spec, pkg) {
+			return nil
+		}
+		return promotedMethods(under, pkg, false)
 	default:
 		return nil
 	}
 }
 
-func promotedFields(named *types.Named, st *types.Struct) []member {
-	pkg := named.Obj().Pkg()
+// overUnexported reports whether the type spec declares is defined over an unexported named type
+// of pkg.
+func overUnexported(info *types.Info, spec *ast.TypeSpec, pkg *types.Package) bool {
+	over, ok := types.Unalias(info.TypeOf(spec.Type)).(*types.Named)
+	return ok && over.Obj().Pkg() == pkg && !over.Obj().Exported()
+}
+
+// declaredFields are the exported fields a struct declares itself, an embedded one by its type's
+// name, each reported where it is declared.
+func declaredFields(st *types.Struct) []member {
+	var out []member
+	for field := range st.Fields() {
+		if field.Exported() {
+			out = append(out, member{name: field.Name(), pos: field.Pos()})
+		}
+	}
+	return out
+}
+
+// promotedFields are the exported fields and methods that t, whose struct is st, gains from the
+// unexported types of pkg it embeds, each reported at the embedded field it comes through.
+func promotedFields(t types.Type, st *types.Struct, pkg *types.Package) []member {
 	var out []member
 	seen := map[string]bool{}
 	for _, name := range candidates(st, pkg, map[*types.Named]bool{}) {
@@ -196,7 +258,7 @@ func promotedFields(named *types.Named, st *types.Struct) []member {
 			continue
 		}
 		seen[name] = true
-		obj, index, _ := types.LookupFieldOrMethod(types.NewPointer(named), false, pkg, name)
+		obj, index, _ := types.LookupFieldOrMethod(types.NewPointer(t), false, pkg, name)
 		if obj == nil || len(index) < 2 || !throughUnexported(st, index[:len(index)-1]) {
 			continue
 		}
@@ -238,34 +300,33 @@ func candidates(st *types.Struct, pkg *types.Package, walked map[*types.Named]bo
 }
 
 // throughUnexported reports whether every embedded field the path of indexes passes, starting in
-// st, holds an unexported type: a struct, or last an interface, whose method ends the path.
+// st, holds an unexported type: a struct, or last a type of any other kind, an interface or one
+// defined over a type that is no struct, whose method ends the path.
 func throughUnexported(st *types.Struct, path []int) bool {
 	for n, i := range path {
 		named, ok := embeddedNamed(st.Field(i).Type())
 		if !ok || named.Obj().Exported() {
 			return false
 		}
-		switch under := named.Underlying().(type) {
-		case *types.Struct:
-			st = under
-		case *types.Interface:
+		under, isStruct := named.Underlying().(*types.Struct)
+		if !isStruct {
 			return n == len(path)-1
-		default:
-			return false
 		}
+		st = under
 	}
 	return true
 }
 
-// promotedMethods are the exported methods an interface gains from the unexported interfaces it
-// embeds and declares no other way.
-func promotedMethods(obj *types.TypeName, iface *types.Interface) []member {
+// promotedMethods are the exported methods an interface gains from the unexported interfaces of pkg
+// it embeds, or, when explicit is false, every exported method an unexported interface of pkg
+// declares in it; with explicit, those it declares itself are left out.
+func promotedMethods(iface *types.Interface, pkg *types.Package, explicit bool) []member {
 	declared := map[string]bool{}
 	for method := range iface.ExplicitMethods() {
-		declared[method.Name()] = true
+		declared[method.Name()] = explicit
 	}
 	var out []member
-	for _, method := range ownMethods(iface, obj.Pkg()) {
+	for _, method := range ownMethods(iface, pkg) {
 		if !declared[method.Name()] {
 			out = append(out, member{name: method.Name(), pos: method.Pos()})
 		}

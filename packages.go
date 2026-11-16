@@ -115,12 +115,16 @@ func (r PackageRule) HaveNameMatching(expr string) PackageRule {
 // ExportExactly reports each name a package's non-test files export that names does not list, and
 // each listed name the package does not export. A name is a top-level const, var, func or type
 // ("Load"), or a member of an exported type qualified by the type ("Code.Packages"): an exported
-// method declared on the type, an exported field of its struct (an embedded one by its type's
-// name), an exported method of its interface, and an exported field or method it gains from an
-// unexported type it embeds. Members promoted from an exported embedded type are not names of their
-// own: they are pinned where they are declared. The exported members of an unexported type that
-// the exported names reach, through a type or a signature a caller sees, are qualified by that
-// type ("impl.Do").
+// method declared on the type, an alias of it as the receiver included, an exported field of its
+// struct (an embedded one by its type's name), an exported method of its interface, and an exported
+// field or method it gains from an unexported type it embeds, of whatever kind. Members promoted
+// from an exported embedded type are not names of their own: they are pinned where they are
+// declared, as are the members of a type defined over an exported type ("type T2 T1"); a type
+// defined over an unexported type of its package names that type's members as its own. The
+// exported members of an unexported type that the exported names reach, through a type, a
+// signature or a type-parameter constraint a caller sees, are qualified by that type ("impl.Do"),
+// and the exported fields of the unnamed struct type an exported var is declared with by the var
+// ("Config.Port"); an unnamed struct anywhere else has its fields named by nothing.
 func (r PackageRule) ExportExactly(names ...string) PackageRule {
 	return PackageRule{withExports(r.c, names)}
 }

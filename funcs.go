@@ -20,11 +20,11 @@ func (s Funcs) InPackage(patterns ...string) Funcs {
 }
 
 // AreExported keeps the exported functions, and the methods whose name and receiver type are
-// exported.
+// exported, the type as written or as the type an alias of it names.
 func (s Funcs) AreExported() Funcs {
 	return Funcs{s.c.narrow("AreExported()", func(u funcUnit) bool {
-		base := receiverBase(u.decl)
-		return u.decl.Name.IsExported() && (base == "" || ast.IsExported(base))
+		base := receiverBase(u.info, u.decl)
+		return u.decl.Name.IsExported() && (base == "" || ast.IsExported(base) || ast.IsExported(writtenReceiver(u.decl)))
 	})}
 }
 
@@ -44,7 +44,7 @@ func (r FuncRule) HaveDocComment() FuncRule {
 		var found []finding
 		for _, u := range units {
 			if err := judgeDoc(u.decl.Doc, u.decl.Name.Name); err != nil {
-				found = append(found, finding{u.decl.Name.Pos(), funcLabel(u.decl) + ": " + err.Error()})
+				found = append(found, finding{u.decl.Name.Pos(), funcLabel(u.info, u.decl) + ": " + err.Error()})
 			}
 		}
 		return found
@@ -54,7 +54,7 @@ func (r FuncRule) HaveDocComment() FuncRule {
 // HaveNameMatching reports each function whose name the regular expression does not match.
 func (r FuncRule) HaveNameMatching(expr string) FuncRule {
 	return FuncRule{withNameMatching(r.c, expr, func(u funcUnit) (string, string, token.Pos) {
-		return funcLabel(u.decl), u.decl.Name.Name, u.decl.Name.Pos()
+		return funcLabel(u.info, u.decl), u.decl.Name.Name, u.decl.Name.Pos()
 	})}
 }
 

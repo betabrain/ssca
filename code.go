@@ -83,7 +83,7 @@ func (c Code) Funcs() Funcs {
 		for _, file := range nonTestFiles(pkg) {
 			for _, decl := range file.Syntax().Decls {
 				if fn, ok := decl.(*ast.FuncDecl); ok {
-					units = append(units, funcUnit{pkg: pkg, decl: fn})
+					units = append(units, funcUnit{pkg: pkg, decl: fn, info: file.Info()})
 				}
 			}
 		}
@@ -141,6 +141,7 @@ type fileUnit struct {
 type funcUnit struct {
 	pkg  model.Package
 	decl *ast.FuncDecl
+	info *types.Info // of the function's file
 }
 
 type typeUnit struct {
@@ -181,16 +182,31 @@ func packagePos(pkg model.Package) token.Pos {
 func fileBase(file model.File) string { return path.Base(file.Name()) }
 
 // funcLabel names a function as a report does: "function Run" or "method Engine.Start".
-func funcLabel(fn *ast.FuncDecl) string {
-	if base := receiverBase(fn); base != "" {
+func funcLabel(info *types.Info, fn *ast.FuncDecl) string {
+	if base := receiverBase(info, fn); base != "" {
 		return "method " + base + "." + fn.Name.Name
 	}
 	return "function " + fn.Name.Name
 }
 
-// receiverBase is the name of a method's receiver type, without pointer and type parameters, or ""
-// for a function.
-func receiverBase(fn *ast.FuncDecl) string {
+// receiverBase is the name of the type a method's receiver has, without pointer and type
+// parameters, the type an alias names when the receiver is written by one; "" for a function. It
+// is the receiver as written when info holds no type for the method.
+func receiverBase(info *types.Info, fn *ast.FuncDecl) string {
+	if fn.Recv == nil || len(fn.Recv.List) == 0 {
+		return ""
+	}
+	if method, ok := info.Defs[fn.Name].(*types.Func); ok && method.Signature().Recv() != nil {
+		if named, ok := embeddedNamed(method.Signature().Recv().Type()); ok {
+			return named.Obj().Name()
+		}
+	}
+	return writtenReceiver(fn)
+}
+
+// writtenReceiver is the name of a method's receiver type as written, without pointer and type
+// parameters.
+func writtenReceiver(fn *ast.FuncDecl) string {
 	if fn.Recv == nil || len(fn.Recv.List) == 0 {
 		return ""
 	}

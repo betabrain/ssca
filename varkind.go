@@ -11,7 +11,8 @@ const (
 	SentinelError VarKind = iota + 1
 	// CompiledRegexp is a var initialized by regexp.MustCompile.
 	CompiledRegexp
-	// Embedded is the target of a //go:embed directive.
+	// Embedded is the target of a //go:embed directive: the var it precedes with nothing but
+	// blank lines and comments between them.
 	Embedded
 )
 

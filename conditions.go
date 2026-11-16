@@ -323,6 +323,7 @@ func notPathRune(r rune) bool {
 // allowed by name; it records in seen each var allowed by name that the file declares.
 func vars(file model.File, allowed map[VarKind]bool, byName, seen map[qualifiedVar]bool) []finding {
 	var found []finding
+	embeds := embedTargets(file.Syntax())
 	for _, decl := range file.Syntax().Decls {
 		gen, ok := decl.(*ast.GenDecl)
 		if !ok || gen.Tok != token.VAR {
@@ -341,7 +342,7 @@ func vars(file model.File, allowed map[VarKind]bool, byName, seen map[qualifiedV
 					seen[v] = true
 					continue
 				}
-				kind, known := varKind(file.Info(), gen, value, i)
+				kind, known := varKind(file.Info(), value, i, embeds[value])
 				if !known || !allowed[kind] {
 					found = append(found, finding{name.Pos(), "var " + name.Name + ": not of an allowed kind"})
 				}
@@ -363,9 +364,10 @@ func declaredVar(info *types.Info, name *ast.Ident) (qualifiedVar, bool) {
 	return qualifiedVar{path: obj.Pkg().Path(), name: obj.Name()}, true
 }
 
-// varKind tells the kind of the i-th var of a spec, if it is one.
-func varKind(info *types.Info, gen *ast.GenDecl, spec *ast.ValueSpec, i int) (VarKind, bool) {
-	if hasEmbed(docOf(gen, spec.Doc)) {
+// varKind tells the kind of the i-th var of a spec, if it is one; embedded tells that a //go:embed
+// directive precedes the spec.
+func varKind(info *types.Info, spec *ast.ValueSpec, i int, embedded bool) (VarKind, bool) {
+	if embedded {
 		return Embedded, true
 	}
 	if len(spec.Values) != len(spec.Names) {
@@ -394,22 +396,41 @@ func varKind(info *types.Info, gen *ast.GenDecl, spec *ast.ValueSpec, i int) (Va
 	}
 }
 
-// docOf is the doc comment of a spec: its own, or its declaration's when the declaration is not a
-// parenthesized group.
-func docOf(gen *ast.GenDecl, own *ast.CommentGroup) *ast.CommentGroup {
-	if own == nil && !gen.Lparen.IsValid() {
-		return gen.Doc
+// embedTargets returns the var specs of a file that a //go:embed directive precedes as go build
+// reads it: nothing but blank lines and comments lie between the directive and the spec. The
+// comments before a var declaration count for its spec when it holds one, grouped or not, and those
+// inside a group before a spec, after the one before it, for that spec.
+func embedTargets(file *ast.File) map[*ast.ValueSpec]bool {
+	targets := map[*ast.ValueSpec]bool{}
+	after := file.Name.End()
+	for _, decl := range file.Decls {
+		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR {
+			if len(gen.Specs) == 1 && embedBetween(file, after, gen.Pos()) {
+				if value, ok := gen.Specs[0].(*ast.ValueSpec); ok {
+					targets[value] = true
+				}
+			}
+			from := gen.Lparen
+			for _, spec := range gen.Specs {
+				if value, ok := spec.(*ast.ValueSpec); ok && from.IsValid() && embedBetween(file, from, spec.Pos()) {
+					targets[value] = true
+				}
+				from = spec.End()
+			}
+		}
+		after = decl.End()
 	}
-	return own
+	return targets
 }
 
-func hasEmbed(doc *ast.CommentGroup) bool {
-	if doc == nil {
-		return false
-	}
-	for _, comment := range doc.List {
-		if strings.HasPrefix(comment.Text, "//go:embed ") {
-			return true
+// embedBetween reports whether a //go:embed directive lies in a file between the positions from
+// and to.
+func embedBetween(file *ast.File, from, to token.Pos) bool {
+	for _, group := range file.Comments {
+		for _, comment := range group.List {
+			if comment.Pos() > from && comment.End() <= to && strings.HasPrefix(comment.Text, "//go:embed ") {
+				return true
+			}
 		}
 	}
 	return false

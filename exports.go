@@ -79,7 +79,7 @@ func exportsOf(pkg model.Package) []export {
 		for _, decl := range file.Syntax().Decls {
 			switch d := decl.(type) {
 			case *ast.FuncDecl:
-				base := receiverBase(d)
+				base := receiverBase(file.Info(), d)
 				switch {
 				case base == "":
 					out = exported(out, d.Name.Name, d.Name.Pos())
@@ -98,13 +98,20 @@ func exportsOf(pkg model.Package) []export {
 
 // specExports returns the exported names of a const, var or type spec: an exported type's name,
 // and the members of an exported or a reached type: its declared fields and interface methods,
-// and the members promoted into it from unexported embedded types.
+// and the members promoted into it from unexported embedded types; an exported var's name, and the
+// fields of the unnamed struct it is declared with.
 func specExports(info *types.Info, spec ast.Spec, reached map[string]bool) []export {
 	var out []export
 	switch s := spec.(type) {
 	case *ast.ValueSpec:
 		for _, name := range s.Names {
+			if !name.IsExported() {
+				continue
+			}
 			out = exported(out, name.Name, name.Pos())
+			for _, field := range structFields(info.Defs[name]) {
+				out = exported(out, name.Name+"."+field.name, field.pos)
+			}
 		}
 	case *ast.TypeSpec:
 		if !s.Name.IsExported() && !reached[s.Name.Name] {
@@ -119,6 +126,25 @@ func specExports(info *types.Info, spec ast.Spec, reached map[string]bool) []exp
 		}
 	}
 	return out
+}
+
+// structFields returns the exported fields of the unnamed struct type a var is declared with,
+// directly or through a pointer, and the members the struct gains from the unexported types it
+// embeds; none for a var of any other type, or for a const.
+func structFields(obj types.Object) []member {
+	v, ok := obj.(*types.Var)
+	if !ok {
+		return nil
+	}
+	t := types.Unalias(v.Type())
+	if ptr, isPtr := t.(*types.Pointer); isPtr {
+		t = types.Unalias(ptr.Elem())
+	}
+	st, isStruct := t.(*types.Struct)
+	if !isStruct {
+		return nil
+	}
+	return append(declaredFields(st), promotedFields(st, st, v.Pkg())...)
 }
 
 // exported appends the name to out when its last part is exported.
