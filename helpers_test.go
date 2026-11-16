@@ -82,6 +82,21 @@ func wantErrors(t *testing.T, r *recorder, want []string) {
 	}
 }
 
+// wantErrorsEndingIn fails the test unless nothing is fatal and the recorded errors end, in order,
+// in want, one each: a module that writeModule writes lies in a temporary directory, whose path
+// the reports name relative to the test's.
+func wantErrorsEndingIn(t *testing.T, r *recorder, want []string) {
+	t.Helper()
+	ok := len(r.fatals) == 0 && len(r.errors) == len(want)
+	for i := 0; ok && i < len(want); i++ {
+		ok = strings.HasSuffix(r.errors[i], want[i])
+	}
+	if !ok {
+		t.Errorf("fatal failures %q and errors:\n%s\nwant no fatal one and errors ending in:\n%s",
+			r.fatals, strings.Join(r.errors, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // writeModule writes files, by slash-separated path, into a fresh temporary directory and returns
 // the directory.
 func writeModule(t *testing.T, files map[string]string) string {

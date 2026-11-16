@@ -636,6 +636,30 @@ func Test_yqvvbxnc_HaveNoVarsExceptOneKindReportsTheOthers(t *testing.T) {
 	})
 }
 
+func Test_cbh2g10x_HaveNoVarsExceptReadsSeparatedEmbedDirectives(t *testing.T) {
+	t.Parallel()
+	// Arrange: a //go:embed directive precedes Text across a blank line and a doc comment, Block
+	// across a block comment, and Grouped in a group across a blank line; Other follows Block, which
+	// the directive before it belongs to.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module embeds\n\ngo 1.27\n",
+		"a.txt":  "hi\n",
+		"a.go": "package embeds\n\nimport _ \"embed\"\n\n//go:embed a.txt\n\n// Text is the greeting.\nvar Text string\n\n" +
+			"//go:embed a.txt\n/* a block comment */\nvar Block string\n\n// Other follows Block.\nvar Other string\n\n" +
+			"var (\n\t//go:embed a.txt\n\n\t// Grouped is in a group.\n\tGrouped string\n)\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Packages().Must().HaveNoVarsExcept(ssca.Embedded).Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{
+		"/a.go:15:5: var Other: not of an allowed kind [HaveNoVarsExcept]",
+	})
+}
+
 func Test_j8mftq10_PackagesHaveNoInitReportsInitFunctions(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{

@@ -183,3 +183,115 @@ func Test_xx09j5mk_ExportExactlyRejectsInvalidNamesButNotUnexportedTypes(t *test
 		chain + `ExportExactly("1impl.Do"): invalid name "1impl.Do"` + want,
 	})
 }
+
+func Test_k9zmyj3z_ExportExactlyPinsMethodsPromotedFromEmbeddedDefinedTypes(t *testing.T) {
+	t.Parallel()
+	// Arrange: S embeds counter, a type defined over int, and P a pointer to it; counter's method
+	// Inc is theirs.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module kinds\n\ngo 1.27\n",
+		"a.go": "package kinds\n\ntype counter int\n\n// Inc increments.\nfunc (counter) Inc() {}\n\n" +
+			"// S embeds counter.\ntype S struct{ counter }\n\n// P embeds a pointer to counter.\ntype P struct{ *counter }\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Packages().Must().ExportExactly("S", "P").Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{
+		"/a.go:9:16: package kinds: exports S.Inc, which is not listed [ExportExactly]",
+		"/a.go:12:17: package kinds: exports P.Inc, which is not listed [ExportExactly]",
+	})
+}
+
+func Test_yzyr9kd3_ExportExactlyNamesMethodsOfAliasReceivers(t *testing.T) {
+	t.Parallel()
+	// Arrange: T's methods are declared on alias, an unexported alias of it, by value and by pointer.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module aliasrecv\n\ngo 1.27\n",
+		"a.go": "package aliasrecv\n\n// T is a type.\ntype T struct{}\n\ntype alias = T\n\n" +
+			"// Close closes T.\nfunc (alias) Close() {}\n\n// Open opens T.\nfunc (*alias) Open() {}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Packages().Must().ExportExactly("T", "T.Close", "T.Open").Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, nil)
+}
+
+func Test_rc2sqpvb_ExportExactlyPinsMembersReachedThroughConstraints(t *testing.T) {
+	t.Parallel()
+	// Arrange: Run's type parameter is constrained by the unexported interface doer, and Box's by a
+	// union whose terms name the unexported small.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module constraints\n\ngo 1.27\n",
+		"a.go": "package constraints\n\ntype doer interface{ Do() }\n\n// Run runs v.\nfunc Run[T doer](v T) { v.Do() }\n\n" +
+			"type small int8\n\n// Twice doubles.\nfunc (small) Twice() {}\n\n" +
+			"// Box holds a value.\ntype Box[T interface{ ~int | small }] struct{}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Packages().Must().ExportExactly("Run", "Box").Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{
+		"/a.go:3:22: package constraints: exports doer.Do, which is not listed [ExportExactly]",
+		"/a.go:11:14: package constraints: exports small.Twice, which is not listed [ExportExactly]",
+	})
+}
+
+func Test_dapg7smb_ExportExactlyPinsTheFieldsOfAnExportedVarsStruct(t *testing.T) {
+	t.Parallel()
+	// Arrange: Config is declared with an unnamed struct, which embeds the unexported impl; Ptr points
+	// to one.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module config\n\ngo 1.27\n",
+		"a.go": "package config\n\ntype impl struct{ Level int }\n\n// Config is the configuration.\nvar Config struct {\n" +
+			"\tPort int\n\thost string\n\timpl\n}\n\n// Ptr points to one.\nvar Ptr = &struct{ Name string }{}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Packages().Must().ExportExactly("Config", "Ptr").Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{
+		"/a.go:7:2: package config: exports Config.Port, which is not listed [ExportExactly]",
+		"/a.go:9:2: package config: exports Config.Level, which is not listed [ExportExactly]",
+		"/a.go:13:20: package config: exports Ptr.Name, which is not listed [ExportExactly]",
+	})
+}
+
+func Test_z40kt9e2_ExportExactlyPinsMembersOfDefinedTypesWhereTheirTypeIsDeclared(t *testing.T) {
+	t.Parallel()
+	// Arrange: T2 is defined over the exported T1, which pins what it gains from impl; T3 over the
+	// unexported inner and C over the unexported interface closer, which nothing else pins.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module defined\n\ngo 1.27\n",
+		"a.go": "package defined\n\ntype impl struct{ X int }\n\n// Do does.\nfunc (impl) Do() {}\n\n" +
+			"// T1 embeds impl.\ntype T1 struct{ impl }\n\n// T2 is defined over T1.\ntype T2 T1\n\n" +
+			"type inner struct {\n\tY int\n\timpl\n}\n\n// T3 is defined over inner.\ntype T3 inner\n\n" +
+			"type closer interface{ Close() error }\n\n// C is defined over closer.\ntype C closer\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Packages().Must().ExportExactly("T1", "T1.X", "T1.Do", "T2", "T3", "C").Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{
+		"/a.go:15:2: package defined: exports T3.Y, which is not listed [ExportExactly]",
+		"/a.go:16:2: package defined: exports T3.Do, which is not listed [ExportExactly]",
+		"/a.go:16:2: package defined: exports T3.X, which is not listed [ExportExactly]",
+		"/a.go:22:24: package defined: exports C.Close, which is not listed [ExportExactly]",
+	})
+}

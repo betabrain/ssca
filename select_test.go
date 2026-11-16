@@ -181,6 +181,28 @@ func Test_fhwqv1tx_FuncsAreExportedKeepsExportedFuncs(t *testing.T) {
 	})
 }
 
+func Test_ppzt0ra1_FuncsAreExportedReadsAliasReceivers(t *testing.T) {
+	t.Parallel()
+	// Arrange: Close is declared on alias, an unexported alias of the exported T, and Peek on Shown,
+	// an exported alias of the unexported hidden; hide is declared on hidden itself.
+	rec := record(t)
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module aliasrecv\n\ngo 1.27\n",
+		"a.go": "package aliasrecv\n\n// T is a type.\ntype T struct{}\n\ntype alias = T\n\nfunc (alias) Close() {}\n\n" +
+			"type hidden struct{}\n\n// Shown shows hidden.\ntype Shown = hidden\n\nfunc (Shown) Peek() {}\n\nfunc (hidden) Hide() {}\n",
+	})
+	code := ssca.Load(rec, dir)
+
+	// Act
+	code.Funcs().That().AreExported().Must().HaveNameMatching("^$").Check(rec)
+
+	// Assert
+	wantErrorsEndingIn(t, rec, []string{
+		"/a.go:8:14: method T.Close: name does not match ^$ [HaveNameMatching]",
+		"/a.go:15:14: method hidden.Peek: name does not match ^$ [HaveNameMatching]",
+	})
+}
+
 func Test_ejbcx81d_TypesAreExportedKeepsExportedTypes(t *testing.T) {
 	t.Parallel()
 	// Arrange
