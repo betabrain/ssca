@@ -134,7 +134,7 @@ func explainedByOpaque(err types.Error, files []*ast.File, info *types.Info) boo
 	switch {
 	case strings.Contains(err.Msg, "has no field or method"):
 		sel := selectorAt(files, err.Pos)
-		return sel != nil && embedsOpaque(info.TypeOf(sel.X), map[types.Type]bool{})
+		return sel != nil && embedsOpaque(info.TypeOf(sel.X))
 	case strings.Contains(err.Msg, "(missing method "):
 		var outer ast.Expr
 		for expr := range info.Types {
@@ -142,7 +142,7 @@ func explainedByOpaque(err types.Error, files []*ast.File, info *types.Info) boo
 				outer = expr
 			}
 		}
-		return outer != nil && embedsOpaque(info.TypeOf(outer), map[types.Type]bool{})
+		return outer != nil && embedsOpaque(info.TypeOf(outer))
 	default:
 		return false
 	}
@@ -166,34 +166,40 @@ func selectorAt(files []*ast.File, pos token.Pos) *ast.SelectorExpr {
 }
 
 // embedsOpaque reports whether t, through a pointer, is a struct or an interface that embeds a type
-// of an opaque package, which go/types leaves invalid, directly or through other embedded types.
-func embedsOpaque(t types.Type, seen map[types.Type]bool) bool {
-	if t == nil || seen[t] {
-		return false
-	}
-	seen[t] = true
-	if ptr, ok := types.Unalias(t).(*types.Pointer); ok {
-		t = ptr.Elem()
-	}
-	var embedded []types.Type
-	switch under := t.Underlying().(type) {
-	case *types.Struct:
-		for field := range under.Fields() {
-			if field.Embedded() {
-				embedded = append(embedded, field.Type())
+// of an opaque package, which go/types leaves invalid, directly or through other embedded types,
+// each walked once.
+func embedsOpaque(t types.Type) bool {
+	seen := map[types.Type]bool{}
+	var walk func(t types.Type) bool
+	walk = func(t types.Type) bool {
+		if t == nil || seen[t] {
+			return false
+		}
+		seen[t] = true
+		if ptr, ok := types.Unalias(t).(*types.Pointer); ok {
+			t = ptr.Elem()
+		}
+		var embedded []types.Type
+		switch under := t.Underlying().(type) {
+		case *types.Struct:
+			for field := range under.Fields() {
+				if field.Embedded() {
+					embedded = append(embedded, field.Type())
+				}
+			}
+		case *types.Interface:
+			for i := range under.NumEmbeddeds() {
+				embedded = append(embedded, under.EmbeddedType(i))
 			}
 		}
-	case *types.Interface:
-		for i := range under.NumEmbeddeds() {
-			embedded = append(embedded, under.EmbeddedType(i))
+		for _, e := range embedded {
+			if e == types.Typ[types.Invalid] || walk(e) {
+				return true
+			}
 		}
+		return false
 	}
-	for _, e := range embedded {
-		if e == types.Typ[types.Invalid] || embedsOpaque(e, seen) {
-			return true
-		}
-	}
-	return false
+	return walk(t)
 }
 
 // opaquePackage is the package an import of path resolves to: empty, named as goimports assumes a

@@ -253,7 +253,7 @@ func declaredFields(st *types.Struct) []member {
 func promotedFields(t types.Type, st *types.Struct, pkg *types.Package) []member {
 	var out []member
 	seen := map[string]bool{}
-	for _, name := range candidates(st, pkg, map[*types.Named]bool{}) {
+	for _, name := range candidates(st, pkg) {
 		if seen[name] {
 			continue
 		}
@@ -268,35 +268,41 @@ func promotedFields(t types.Type, st *types.Struct, pkg *types.Package) []member
 }
 
 // candidates are the exported names of the fields and methods of the unexported types of pkg that
-// st embeds, directly or through other such types, an interface's own methods included.
-func candidates(st *types.Struct, pkg *types.Package, walked map[*types.Named]bool) []string {
-	var names []string
-	for field := range st.Fields() {
-		named, ok := embeddedNamed(field.Type())
-		if !field.Embedded() || !ok || named.Obj().Exported() || named.Obj().Pkg() != pkg || walked[named] {
-			continue
-		}
-		walked[named] = true
-		for method := range named.Methods() {
-			if method.Exported() {
-				names = append(names, method.Name())
+// st embeds, directly or through other such types, an interface's own methods included; each
+// embedded type is walked once.
+func candidates(st *types.Struct, pkg *types.Package) []string {
+	walked := map[*types.Named]bool{}
+	var walk func(st *types.Struct) []string
+	walk = func(st *types.Struct) []string {
+		var names []string
+		for field := range st.Fields() {
+			named, ok := embeddedNamed(field.Type())
+			if !field.Embedded() || !ok || named.Obj().Exported() || named.Obj().Pkg() != pkg || walked[named] {
+				continue
 			}
-		}
-		switch inner := named.Underlying().(type) {
-		case *types.Struct:
-			for f := range inner.Fields() {
-				if f.Exported() {
-					names = append(names, f.Name())
+			walked[named] = true
+			for method := range named.Methods() {
+				if method.Exported() {
+					names = append(names, method.Name())
 				}
 			}
-			names = append(names, candidates(inner, pkg, walked)...)
-		case *types.Interface:
-			for _, method := range ownMethods(inner, pkg) {
-				names = append(names, method.Name())
+			switch inner := named.Underlying().(type) {
+			case *types.Struct:
+				for f := range inner.Fields() {
+					if f.Exported() {
+						names = append(names, f.Name())
+					}
+				}
+				names = append(names, walk(inner)...)
+			case *types.Interface:
+				for _, method := range ownMethods(inner, pkg) {
+					names = append(names, method.Name())
+				}
 			}
 		}
+		return names
 	}
-	return names
+	return walk(st)
 }
 
 // throughUnexported reports whether every embedded field the path of indexes passes, starting in

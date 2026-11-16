@@ -532,7 +532,7 @@ func (l *loader) checkTestCycles(d *dir) {
 			if err != nil {
 				continue // the check of the test variant reports it at the import
 			}
-			if path == d.path || reaches(l, pkg, d.path, map[string]bool{}) {
+			if path == d.path || reaches(l, pkg, d.path) {
 				l.errs = append(l.errs, fmt.Errorf("%s: import cycle not allowed in test: %s imports %s",
 					l.fset.PositionFor(spec.Path.Pos(), false), path, d.path))
 			}
@@ -541,21 +541,26 @@ func (l *loader) checkTestCycles(d *dir) {
 }
 
 // reaches reports whether pkg, a package of the module, imports the package target, directly or
-// through other packages of the module.
-func reaches(l *loader, pkg *types.Package, target string, seen map[string]bool) bool {
-	for _, imp := range pkg.Imports() {
-		switch {
-		case imp.Path() == target:
-			return true
-		case seen[imp.Path()] || !l.inModule(imp.Path()):
-		default:
-			seen[imp.Path()] = true
-			if reaches(l, imp, target, seen) {
+// through other packages of the module, each walked once.
+func reaches(l *loader, pkg *types.Package, target string) bool {
+	seen := map[string]bool{}
+	var walk func(pkg *types.Package) bool
+	walk = func(pkg *types.Package) bool {
+		for _, imp := range pkg.Imports() {
+			switch {
+			case imp.Path() == target:
 				return true
+			case seen[imp.Path()] || !l.inModule(imp.Path()):
+			default:
+				seen[imp.Path()] = true
+				if walk(imp) {
+					return true
+				}
 			}
 		}
+		return false
 	}
-	return false
+	return walk(pkg)
 }
 
 // modelOf returns the model of a matched package: its non-test files with the type information of
@@ -601,7 +606,7 @@ func (v variant) ImportFrom(path, from string, mode types.ImportMode) (*types.Pa
 		return pkg, nil
 	}
 	pkg, err := v.loader.ImportFrom(path, from, mode)
-	if err != nil || !v.loader.inModule(path) || !reaches(v.loader, pkg, v.path, map[string]bool{}) {
+	if err != nil || !v.loader.inModule(path) || !reaches(v.loader, pkg, v.path) {
 		return pkg, err
 	}
 	// The loader has checked the package once and recorded its errors, an import cycle among them;

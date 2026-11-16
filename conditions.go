@@ -249,7 +249,11 @@ func varsCondition[U any](allowed map[VarKind]bool, allowances []varAllowance, f
 			var found []finding
 			for _, unit := range units {
 				for _, file := range files(unit) {
-					found = append(found, vars(file, allowed, byName, seen)...)
+					more, named := vars(file, allowed, byName)
+					found = append(found, more...)
+					for _, v := range named {
+						seen[v] = true
+					}
 				}
 			}
 			for _, a := range allowances {
@@ -320,9 +324,10 @@ func notPathRune(r rune) bool {
 }
 
 // vars finds every package-level var of a file that is not blank, not of an allowed kind and not
-// allowed by name; it records in seen each var allowed by name that the file declares.
-func vars(file model.File, allowed map[VarKind]bool, byName, seen map[qualifiedVar]bool) []finding {
+// allowed by name; it returns them with each var allowed by name that the file declares.
+func vars(file model.File, allowed map[VarKind]bool, byName map[qualifiedVar]bool) ([]finding, []qualifiedVar) {
 	var found []finding
+	var named []qualifiedVar
 	embeds := embedTargets(file.Syntax())
 	for _, decl := range file.Syntax().Decls {
 		gen, ok := decl.(*ast.GenDecl)
@@ -339,7 +344,7 @@ func vars(file model.File, allowed map[VarKind]bool, byName, seen map[qualifiedV
 					continue
 				}
 				if v, ok := declaredVar(file.Info(), name); ok && byName[v] {
-					seen[v] = true
+					named = append(named, v)
 					continue
 				}
 				kind, known := varKind(file.Info(), value, i, embeds[value])
@@ -349,7 +354,7 @@ func vars(file model.File, allowed map[VarKind]bool, byName, seen map[qualifiedV
 			}
 		}
 	}
-	return found
+	return found, named
 }
 
 // declaredVar names the package-level var that name declares, by its package's path and its name.
