@@ -119,9 +119,9 @@ judge.
   (`t.Run(name, func(t *testing.T) { body(t) })`); a helper that only names it, or calls it on
   another value, runs none.
 
-The defaults a `Load` can opt out of refuse what good practice rules out (backlog `p2gq65hw`),
-in non-test and test files alike, each refusal naming its `Default` constant as its rule and the
-scope an opt-out of it names:
+The defaults a `Load` can opt out of refuse what good practice rules out (backlogs `p2gq65hw`,
+`qnadwkmr`), in non-test and test files alike unless the table says otherwise, each refusal naming
+its `Default` constant as its rule and the scope an opt-out of it names:
 
 | Refuses | Where | Rule | Scope |
 |---|---|---|---|
@@ -133,6 +133,7 @@ scope an opt-out of it names:
 | a `goto` outside a test, whose own the test shape refuses | the statement | `[Goto]` | the function, method or var it lies in |
 | a package-level var of a non-test file but a sentinel error, a compiled regexp and an embed target, and every one of a test file (GO-09); never the blank identifier | the var | `[PackageVar]` | the var, `10kpm/x/load.cache` |
 | a `func init`, test files included (GO-10) | its name | `[Init]` | the package's init functions, `10kpm/x/ext.init` |
+| an exported name of a non-test file, but in a package `main`, without a doc comment whose first word is its name (GO-24): a function, a method of an exported type, a type, after an optional A, An or The, a const, a var, a parenthesised group's doc comment standing for its members without one | its name | `[DocComment]` | the declaration, `10kpm/x/api.Config`, a method `10kpm/x/api.Server.Start` |
 
 `ssca.OptOut(rule, scope, reason)` takes one of them off for one scope, with the decision or the
 backlog entry that allows it, and every other refusal of the rule stands:
@@ -191,8 +192,8 @@ What it offers today:
 |---|---|---|---|
 | `Packages()` | `Files()`, `Funcs()`, `Types()`, `Tests()` | `At`, `Inside` | `NotImport`, `OnlyImport`, `NotCall`, `MatchName`, `ExportExactly` |
 | `Files()` | `Funcs()`, `Types()`, `Tests()` | `Test`, `NonTest` | `NotImport`, `OnlyImport`, `NotCall`, `MatchName` |
-| `Funcs()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `HaveDocComment`, `MatchName` |
-| `Types()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `HaveDocComment`, `MatchName` |
+| `Funcs()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `MatchName` |
+| `Types()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `MatchName` |
 | `Tests()` | — | — | `MatchName` |
 
 Every selection also has the name selectors `NameStartsWith`, `NameEndsWith`, `NameContains` and

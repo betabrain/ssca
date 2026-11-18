@@ -19,7 +19,8 @@
 // another tool, //go:linkname, unsafe, calls through reflect by name, and every test out of the
 // shape of GO-32, its markers, its one Act and an Assert that can fail. Its other defaults, plugin,
 // the template packages, skips, fallthrough, naked returns, goto outside tests, package-level vars
-// beyond GO-09's and func init, a Load takes off for one scope each with OptOut(rule, scope,
+// beyond GO-09's, func init and an exported name without a doc comment that starts with its name,
+// a Load takes off for one scope each with OptOut(rule, scope,
 // reason), naming a Default; an opt-out that excuses nothing fails the Load. A chain starts on the
 // loaded Code (Packages, Files, Funcs, Types, Tests) and steps down only, Packages to Files to Funcs, Types or Tests, any step skippable, each step
 // holding every unit inside the selection, test files' included. Selectors keep part of a selection: At and

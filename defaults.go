@@ -46,6 +46,7 @@ func defaultRefusals(module model.Module) []load.Refusal {
 		{Goto, statements[token.GOTO]},
 		{PackageVar, varRefusals(module)},
 		{Init, initRefusals(module)},
+		{DocComment, docRefusals(module)},
 	}
 	for _, r := range rules {
 		for _, s := range r.found {

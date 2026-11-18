@@ -85,8 +85,14 @@ type Code struct {
 // declaration they lie in; a package-level var but the blank identifier, of a non-test file unless
 // a sentinel error, made by errors.New or fmt.Errorf, a compiled regexp, made by
 // regexp.MustCompile, or a //go:embed target, and every one of a test file ([PackageVar]), at its
-// name, scoped to the var; and a func init of any file ([Init]), at its name, scoped to its
-// package's init functions, path.init. A Load leaves out each refusal of the rule an OptOut names in
+// name, scoped to the var; a func init of any file ([Init]), at its name, scoped to its
+// package's init functions, path.init; and, in the non-test files of every package but a package
+// main, an exported name without a doc comment whose first word is its name, directives aside
+// (GO-24, backlog qnadwkmr; [DocComment]), at its name, scoped to the declaration, path.Name or
+// path.Type.Name: a function, a method whose receiver type is exported as written or as the type an
+// alias names, a type, whose comment may start with A, An or The, and each name of a const or var,
+// a spec without a doc comment of its own taking its declaration's, which in a parenthesised group
+// stands for it whatever it starts with. A Load leaves out each refusal of the rule an OptOut names in
 // its scope; an OptOut whose scope names no package of the module fails it, and, once every
 // configuration's module type-checked and was judged, so does one that left out no refusal, as
 // stale. A

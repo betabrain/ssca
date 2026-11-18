@@ -7,7 +7,6 @@ import (
 	"go/token"
 	"go/types"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -293,29 +292,4 @@ func withMatchName[U any](c chain[U], expr string, named func(U) (label, name st
 		}
 		return found
 	})
-}
-
-// errNoDoc and errDocStart are what a doc comment can lack.
-var (
-	errNoDoc    = errors.New("no doc comment")
-	errDocStart = errors.New("doc comment does not start with")
-)
-
-// judgeDoc checks that doc starts with name, after one of the articles when any are given and name
-// is not that article itself.
-func judgeDoc(doc *ast.CommentGroup, name string, articles ...string) error {
-	if doc == nil {
-		return errNoDoc
-	}
-	words := strings.Fields(doc.Text())
-	if len(words) == 0 {
-		return errNoDoc
-	}
-	if words[0] != name && len(words) > 1 && slices.Contains(articles, words[0]) {
-		words = words[1:]
-	}
-	if words[0] != name {
-		return fmt.Errorf("%w %s", errDocStart, name)
-	}
-	return nil
 }

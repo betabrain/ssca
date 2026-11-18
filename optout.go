@@ -82,12 +82,13 @@ func (d Default) String() string {
 // ("10kpm/x/ext"); a function or package-level var by its package's import path and its name joined
 // by a dot for Skip, Fallthrough, NakedReturn and Goto ("10kpm/x/store.requireGit"), a method with
 // its receiver's type between them ("10kpm/x/lex.Lexer.next"); a var so named for PackageVar
-// ("10kpm/x/load.cache"); and a package's init functions, path.init, for Init. An external test
-// package is named by its path, the directory's with _test. A Default that names none of the
-// constants, an empty or blank reason, a scope malformed for its rule's unit, and two OptOuts of
-// one rule and scope fail the Load, reading nothing; an OptOut whose scope names no package of the
-// module, and one that leaves out no refusal, stale, fail it too, so that no exception outlives
-// what it excuses.
+// ("10kpm/x/load.cache"); a package's init functions, path.init, for Init; and a declaration by
+// name for DocComment, a function, type, const or var as path.Name ("10kpm/x/api.Config"), a method
+// as path.Type.Name. An external test package is named by its path, the directory's with _test. A
+// Default that names none of the constants, an empty or blank reason, a scope malformed for its
+// rule's unit, and two OptOuts of one rule and scope fail the Load, reading nothing; an OptOut
+// whose scope names no package of the module, and one that leaves out no refusal, stale, fail it
+// too, so that no exception outlives what it excuses.
 func OptOut(rule Default, scope, reason string) Option {
 	return optOutOption{rule: rule, scope: scope, reason: reason}
 }
@@ -133,6 +134,11 @@ func (o optOutOption) excuse() (load.OptOut, string) {
 		paths = []string{v.path}
 		if !ok || v.name != "init" {
 			problem = "the init functions of a package, named path.init"
+		}
+	case DocComment:
+		paths = funcPaths(o.scope)
+		if !validFuncName(o.scope) {
+			problem = "a declaration, named by its package's import path and its name joined by a dot, path.Name, a method as path.Type.Name"
 		}
 	default:
 		return load.OptOut{}, "no default a Load can opt out of: name one of the Default constants"

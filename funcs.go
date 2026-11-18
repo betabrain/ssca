@@ -76,20 +76,6 @@ func (s Funcs) Must() FuncRule { return FuncRule{s.c.step("Must()")} }
 // FuncRule is a rule over functions after Must(): its conditions, joined by and.
 type FuncRule struct{ c chain[funcUnit] }
 
-// HaveDocComment reports each function without a doc comment, or whose doc comment does not
-// start with its name.
-func (r FuncRule) HaveDocComment() FuncRule {
-	return FuncRule{r.c.with("HaveDocComment()", "HaveDocComment", func(units []funcUnit) []finding {
-		var found []finding
-		for _, u := range units {
-			if err := judgeDoc(u.decl.Doc, u.decl.Name.Name); err != nil {
-				found = append(found, finding{u.decl.Name.Pos(), funcLabel(u.info, u.decl) + ": " + err.Error()})
-			}
-		}
-		return found
-	})}
-}
-
 // MatchName reports each function whose name the regular expression does not match.
 func (r FuncRule) MatchName(expr string) FuncRule {
 	return FuncRule{withMatchName(r.c, expr, func(u funcUnit) (string, string, token.Pos) {
