@@ -71,7 +71,7 @@ func (s Funcs) Except(other Funcs) Funcs {
 func (s Funcs) AllowEmpty() Funcs { return Funcs{s.c.allow()} }
 
 // Must ends the selection; the conditions follow.
-func (s Funcs) Must() FuncRule { return FuncRule{s.c.step("Must()")} }
+func (s Funcs) Must() FuncRule { return FuncRule{s.c.must()} }
 
 // FuncRule is a rule over functions after Must(): its conditions, joined by and.
 type FuncRule struct{ c chain[funcUnit] }
@@ -80,6 +80,30 @@ type FuncRule struct{ c chain[funcUnit] }
 func (r FuncRule) MatchName(expr string) FuncRule {
 	return FuncRule{withMatchName(r.c, expr, func(u funcUnit) (string, string, token.Pos) {
 		return funcLabel(u.info, u.decl), u.decl.Name.Name, u.decl.Name.Pos()
+	})}
+}
+
+// NotCall reports each use of one of the named functions, named as PackageRule.NotCall names
+// them, in a selected function's declaration: its signature, its body and the function literals
+// in it. A use in another function of the same file is not reported.
+func (r FuncRule) NotCall(names ...string) FuncRule {
+	return FuncRule{withNotCall(r.c, names, funcRegions)}
+}
+
+// NotReference reports each use of one of the named declarations, named as
+// PackageRule.NotReference names them, in a selected function's declaration, as NotCall reads it.
+func (r FuncRule) NotReference(names ...string) FuncRule {
+	return FuncRule{withNotReference(r.c, names, funcRegions)}
+}
+
+// BeInside reports each function and method that lies outside the packages the paths name, read
+// as Inside reads them: a package whose import path is one of the paths or lies below one. A unit
+// lies in the package of its file's directory, an external test file's included. Each path that
+// matches no package of the module fails the rule as an unmatched argument of Inside does; no
+// path, a malformed one and one ending in /... are invalid arguments.
+func (r FuncRule) BeInside(paths ...string) FuncRule {
+	return FuncRule{withBeInside(r.c, paths, func(u funcUnit) (string, string, token.Pos) {
+		return funcLabel(u.info, u.decl), u.pkg.Path(), u.decl.Name.Pos()
 	})}
 }
 
@@ -100,3 +124,6 @@ func isExportedFunc(u funcUnit) bool {
 // selectors.
 func funcKey(u funcUnit) *ast.FuncDecl { return u.decl }
 func declName(u funcUnit) string       { return u.decl.Name.Name }
+
+// funcRegions is a function's declaration as the region a condition on functions reads.
+func funcRegions(u funcUnit) []region { return []region{{node: u.decl, info: u.info}} }

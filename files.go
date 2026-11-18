@@ -68,7 +68,7 @@ func (s Files) Tests() Tests { return Tests{descend(s.c, "Tests()", testsOf)} }
 func (s Files) AllowEmpty() Files { return Files{s.c.allow()} }
 
 // Must ends the selection; the conditions follow.
-func (s Files) Must() FileRule { return FileRule{s.c.step("Must()")} }
+func (s Files) Must() FileRule { return FileRule{s.c.must()} }
 
 // FileRule is a rule over files after Must(): its conditions, joined by and.
 type FileRule struct{ c chain[fileUnit] }
@@ -86,7 +86,13 @@ func (r FileRule) OnlyImport(patterns ...string) FileRule {
 
 // NotCall reports each use of one of the named functions, named as PackageRule.NotCall names them.
 func (r FileRule) NotCall(names ...string) FileRule {
-	return FileRule{withNotCall(r.c, names, fileOf)}
+	return FileRule{withNotCall(r.c, names, fileUnitRegions)}
+}
+
+// NotReference reports each use of one of the named declarations, named as
+// PackageRule.NotReference names them.
+func (r FileRule) NotReference(names ...string) FileRule {
+	return FileRule{withNotReference(r.c, names, fileUnitRegions)}
 }
 
 // MatchName reports each file whose base name the regular expression does not match.
@@ -103,6 +109,9 @@ func (r FileRule) Check(t testing.TB) {
 }
 
 func fileOf(u fileUnit) []model.File { return []model.File{u.file} }
+
+// fileUnitRegions is a file as the region a condition on files reads.
+func fileUnitRegions(u fileUnit) []region { return fileRegions(fileOf(u)) }
 
 // fileKey tells files apart in a set operation; fileName is a file's name for the name selectors.
 func fileKey(u fileUnit) string  { return u.file.Name() }

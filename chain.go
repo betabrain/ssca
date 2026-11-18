@@ -23,6 +23,7 @@ type chain[U any] struct {
 	relative   func(string) string // names a file of the module relative to the directory Load ran in
 	imports    types.Importer      // resolves the packages a condition's arguments name
 	text       string              // the chain as written, e.g. Packages().Inside("10kpm/rtm").Files().NonTest().Must()
+	selection  string              // the selection as written, the text before Must(); "" before Must()
 	groups     []group[U]          // the selection, one group for each build configuration of the load, in its order
 	allowEmpty bool
 	conditions []condition[U]
@@ -94,6 +95,12 @@ func (c chain[U]) narrow(text string, keep func(unit U) bool) chain[U] {
 	}
 	c.groups = groups
 	return c
+}
+
+// must ends the selection, keeping its text.
+func (c chain[U]) must() chain[U] {
+	c.selection = c.text
+	return c.step("Must()")
 }
 
 func (c chain[U]) allow() chain[U] {

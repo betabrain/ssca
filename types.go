@@ -30,6 +30,44 @@ func (s Types) Unexported() Types {
 	return Types{s.c.narrow("Unexported()", func(u typeUnit) bool { return !u.spec.Name.IsExported() })}
 }
 
+// Implementing keeps the types that implement the interface iface, by value or through their
+// pointer, a method with a pointer receiver counting, an interface type that holds its methods
+// included; a generic type is judged as instantiated with its own type parameters. iface is
+// named by its package's path and its name ("io.Reader", "10kpm/x/domain.Repository"), or by its
+// name alone when predeclared ("error"), the package resolved whether the loaded code imports it or
+// not; an empty name, one no package declares as a type and one of a type that is no interface
+// are invalid arguments.
+func (s Types) Implementing(iface string) Types {
+	return Types{withImplementing(s.c, "Implementing", iface, true)}
+}
+
+// NotImplementing keeps the types Implementing does not keep.
+func (s Types) NotImplementing(iface string) Types {
+	return Types{withImplementing(s.c, "NotImplementing", iface, false)}
+}
+
+// Embedding keeps the struct types with an embedded field of the named type or a pointer to it,
+// and the interface types that embed it, a field of their own: one promoted from another embedded
+// type does not count, and an instance of a generic type counts as the type. The type is named as
+// Implementing names an interface, of any kind; an empty name and one no package declares as a
+// type are invalid arguments.
+func (s Types) Embedding(name string) Types {
+	return Types{withEmbedding(s.c, "Embedding", name, true)}
+}
+
+// NotEmbedding keeps the types Embedding does not keep.
+func (s Types) NotEmbedding(name string) Types {
+	return Types{withEmbedding(s.c, "NotEmbedding", name, false)}
+}
+
+// Interfaces keeps the interface types, constraints included.
+func (s Types) Interfaces() Types { return Types{s.c.narrow("Interfaces()", isInterface)} }
+
+// NonInterfaces keeps the types that are not interface types.
+func (s Types) NonInterfaces() Types {
+	return Types{s.c.narrow("NonInterfaces()", func(u typeUnit) bool { return !isInterface(u) })}
+}
+
 // NameStartsWith keeps the types whose name starts with one of the prefixes.
 func (s Types) NameStartsWith(prefixes ...string) Types {
 	return Types{withName(s.c, "NameStartsWith", prefixes, typeName, strings.HasPrefix)}
@@ -68,7 +106,7 @@ func (s Types) Except(other Types) Types {
 func (s Types) AllowEmpty() Types { return Types{s.c.allow()} }
 
 // Must ends the selection; the conditions follow.
-func (s Types) Must() TypeRule { return TypeRule{s.c.step("Must()")} }
+func (s Types) Must() TypeRule { return TypeRule{s.c.must()} }
 
 // TypeRule is a rule over types after Must(): its conditions, joined by and.
 type TypeRule struct{ c chain[typeUnit] }
@@ -77,6 +115,26 @@ type TypeRule struct{ c chain[typeUnit] }
 func (r TypeRule) MatchName(expr string) TypeRule {
 	return TypeRule{withMatchName(r.c, expr, func(u typeUnit) (string, string, token.Pos) {
 		return "type " + u.spec.Name.Name, u.spec.Name.Name, u.spec.Name.Pos()
+	})}
+}
+
+// Implement reports each type that does not implement the interface iface, read and named as
+// Types.Implementing reads and names it.
+func (r TypeRule) Implement(iface string) TypeRule {
+	return TypeRule{withImplement(r.c, "Implement", iface, true)}
+}
+
+// NotImplement reports each type that implements the interface iface, read and named as
+// Types.Implementing reads and names it.
+func (r TypeRule) NotImplement(iface string) TypeRule {
+	return TypeRule{withImplement(r.c, "NotImplement", iface, false)}
+}
+
+// BeInside reports each type that lies outside the packages the paths name, read as
+// FuncRule.BeInside reads them.
+func (r TypeRule) BeInside(paths ...string) TypeRule {
+	return TypeRule{withBeInside(r.c, paths, func(u typeUnit) (string, string, token.Pos) {
+		return "type " + u.spec.Name.Name, u.pkg.Path(), u.spec.Name.Pos()
 	})}
 }
 

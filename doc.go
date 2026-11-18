@@ -26,7 +26,11 @@
 // holding every unit inside the selection, test files' included. Selectors keep part of a selection: At and
 // Inside by package path, failing the rule for a path that matches nothing; Test and NonTest,
 // Exported and Unexported; and the name selectors. Or, And and Except combine two selections of one
-// kind and one load. Must() switches to conditions, and Check(t) reports: one t.Errorf per
+// kind and one load; Implementing, Embedding and Interfaces, each with its negation, keep types by
+// what they are. Must() switches to conditions: on imports, who imports a package as well
+// (NotBeImportedBy, OnlyBeImportedBy); on uses, of functions (NotCall) and of any declaration
+// (NotReference); where functions and types lie (BeInside); what types implement (Implement,
+// NotImplement); names; the exported surface. Check(t) reports: one t.Errorf per
 // violation, naming its file:line:col. A rule whose selection is empty fails unless the selection
 // Must() ends says AllowEmpty(), because a rule that matches nothing proves nothing.
 //

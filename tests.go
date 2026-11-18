@@ -48,7 +48,7 @@ func (s Tests) Except(other Tests) Tests {
 func (s Tests) AllowEmpty() Tests { return Tests{s.c.allow()} }
 
 // Must ends the selection; the conditions follow.
-func (s Tests) Must() TestRule { return TestRule{s.c.step("Must()")} }
+func (s Tests) Must() TestRule { return TestRule{s.c.must()} }
 
 // TestRule is a rule over tests after Must(): its conditions, joined by and. A test's shape, its
 // markers, its one Act and an Assert that can fail, is no condition: Load refuses every test out of

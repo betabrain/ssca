@@ -190,15 +190,53 @@ What it offers today:
 
 | Units | Steps down to | Selected by | Conditions |
 |---|---|---|---|
-| `Packages()` | `Files()`, `Funcs()`, `Types()`, `Tests()` | `At`, `Inside` | `NotImport`, `OnlyImport`, `NotCall`, `MatchName`, `ExportExactly` |
-| `Files()` | `Funcs()`, `Types()`, `Tests()` | `Test`, `NonTest` | `NotImport`, `OnlyImport`, `NotCall`, `MatchName` |
-| `Funcs()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `MatchName` |
-| `Types()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `MatchName` |
+| `Packages()` | `Files()`, `Funcs()`, `Types()`, `Tests()` | `At`, `Inside` | `NotImport`, `OnlyImport`, `NotBeImportedBy`, `OnlyBeImportedBy`, `NotCall`, `NotReference`, `MatchName`, `ExportExactly` |
+| `Files()` | `Funcs()`, `Types()`, `Tests()` | `Test`, `NonTest` | `NotImport`, `OnlyImport`, `NotCall`, `NotReference`, `MatchName` |
+| `Funcs()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `NotCall`, `NotReference`, `BeInside`, `MatchName` |
+| `Types()` | — | `Test`, `NonTest`, `Exported`, `Unexported`, `Implementing`, `NotImplementing`, `Embedding`, `NotEmbedding`, `Interfaces`, `NonInterfaces` | `Implement`, `NotImplement`, `BeInside`, `MatchName` |
 | `Tests()` | — | — | `MatchName` |
 
 Every selection also has the name selectors `NameStartsWith`, `NameEndsWith`, `NameContains` and
 `NameMatches`, which read a unit's identifier (a package's name, a file's base name, a method's own
 name), the set operations `Or`, `And` and `Except`, and `AllowEmpty`.
+
+The rules ArchUnit makes standard read as one chain each (backlog `tt2yn3n9`):
+
+```go
+domain := code.Packages().At("10kpm/x/domain")
+domain.Must().NotBeImportedBy(code.Packages().Inside("10kpm/x/http")).Check(t)
+domain.Must().OnlyBeImportedBy(code.Packages().Inside("10kpm/x/app")).Check(t)
+code.Packages().Inside("10kpm/x/core").Must().NotReference("os.Args", "net/http.Request.Header").Check(t)
+code.Funcs().NonTest().NameStartsWith("Must").Must().NotCall("panic").Check(t)
+code.Types().NameEndsWith("Handler").Must().BeInside("10kpm/x/http").Check(t)
+code.Packages().Inside("10kpm/x/persistence").Types().NonInterfaces().
+	Must().Implement("10kpm/x/domain.Repository").Check(t)
+```
+
+- **Who imports.** `NotBeImportedBy(pkgs)` reports each import of a selected package by a
+  package of `pkgs`, `OnlyBeImportedBy(pkgs)` each by any other package of the load, one of the
+  selection included; both at the import, as `NotImport` reports one. An importer is a package's
+  non-test files: a test file is none, nor is an external test package. The argument is a
+  selection of the same load holding a package; an unmatched `At` or `Inside` in it fails the
+  rule, and `AllowEmpty` on it is an invalid argument.
+- **What code references.** `NotReference(names...)` reports every use of a declaration, read or
+  written, called or not: what `NotCall` names, a package-level var, const or type
+  (`"os.Args"`, `"time.Duration"`) and a struct field by its type
+  (`"net/http.Request.Header"`), a promoted one included. Names resolve as `NotCall`'s do, by
+  type and whether the code imports their packages or not: a local of the same name is no use,
+  and a name written in another form is quoted in the form its uses have (a promoted field by the
+  type that declares it). On functions, `NotCall` and `NotReference` read a selected function's
+  declaration alone, its signature, body and function literals.
+- **Where units lie.** `BeInside(paths...)` on functions and types reports each one outside the
+  paths, read as `Inside` reads them; a unit lies in the package of its file's directory, an
+  external test file's included, and a path that matches no package of the module fails the rule.
+- **What types are.** `Implementing(iface)` keeps the types that implement an interface, by value
+  or through their pointer, and `Implement`/`NotImplement` judge the same; `Embedding(type)` keeps
+  the struct types that embed the type or a pointer to it as a field of their own and the
+  interface types that embed it; `Interfaces()` keeps the interface types, constraints included.
+  Each selector has its negation, and the two partition the types. A type is named by its
+  package's path and its name (`"io.Reader"`), a predeclared one by its name (`"error"`); a generic
+  type is judged as instantiated with its own type parameters.
 
 The package documentation (`go doc 10kpm/ssca`) describes each.
 

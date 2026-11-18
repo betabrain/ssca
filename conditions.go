@@ -54,51 +54,79 @@ func judgeImport(module model.Module, spec *ast.ImportSpec, patterns []pattern, 
 	}
 }
 
-// withNotCall adds NotCall: every use of a named builtin, function or method, resolved by type.
-func withNotCall[U any](c chain[U], names []string, files func(U) []model.File) chain[U] {
+// withNotCall adds NotCall: every use of a named builtin, function or method, resolved by type, in
+// the regions of each unit.
+func withNotCall[U any](c chain[U], names []string, regions func(U) []region) chain[U] {
 	text := call("NotCall", quoted(names)...)
-	if len(names) == 0 {
-		return c.invalid(text, "no name")
-	}
-	forbidden := map[string]bool{}
-	for _, name := range names {
-		if strings.TrimSpace(name) == "" {
-			return c.invalid(text, "an empty name")
-		}
-		written, err := useName(c.imports, name)
-		switch {
-		case err != nil:
-			return c.invalid(text, fmt.Sprintf("invalid name %q: %v", name, err))
-		case written != name:
-			return c.invalid(text, fmt.Sprintf("invalid name %q: a use of it is named %q", name, written))
-		}
-		forbidden[name] = true
+	forbidden, problem := resolveNames(names, func(name string) (string, error) { return useName(c.imports, name) })
+	if problem != "" {
+		return c.invalid(text, problem)
 	}
 	return c.with(text, "NotCall", func(units []U) []finding {
 		var found []finding
 		for _, unit := range units {
-			for _, file := range files(unit) {
-				found = append(found, uses(file, forbidden)...)
+			for _, r := range regions(unit) {
+				found = append(found, usesIn(r, forbidden, usedName)...)
 			}
 		}
 		return found
 	})
 }
 
-// uses finds every use of a forbidden function in a file, a qualified one at its qualifier.
-func uses(file model.File, forbidden map[string]bool) []finding {
-	info := file.Info()
+// resolveNames resolves the names a condition forbids by resolve, which returns how a use of what
+// a name names is named. It returns the set of the names, or the first thing wrong with them: no
+// name, an empty one, one resolve fails on, or one written otherwise than its uses are named.
+func resolveNames(names []string, resolve func(string) (string, error)) (map[string]bool, string) {
+	if len(names) == 0 {
+		return nil, "no name"
+	}
+	forbidden := map[string]bool{}
+	for _, name := range names {
+		if strings.TrimSpace(name) == "" {
+			return nil, "an empty name"
+		}
+		written, err := resolve(name)
+		switch {
+		case err != nil:
+			return nil, fmt.Sprintf("invalid name %q: %v", name, err)
+		case written != name:
+			return nil, fmt.Sprintf("invalid name %q: a use of it is named %q", name, written)
+		}
+		forbidden[name] = true
+	}
+	return forbidden, ""
+}
+
+// region is a piece of code a condition reads uses in: a syntax node, a file or a declaration, and
+// the type information of its file.
+type region struct {
+	node ast.Node
+	info *types.Info
+}
+
+// fileRegions returns each file as a region.
+func fileRegions(files []model.File) []region {
+	regions := make([]region, 0, len(files))
+	for _, file := range files {
+		regions = append(regions, region{node: file.Syntax(), info: file.Info()})
+	}
+	return regions
+}
+
+// usesIn finds every use in a region of an object whose name, as nameOf names it, is forbidden,
+// a qualified one at its qualifier.
+func usesIn(r region, forbidden map[string]bool, nameOf func(types.Object) string) []finding {
 	var found []finding
 	selected := map[*ast.Ident]bool{}
-	ast.Inspect(file.Syntax(), func(node ast.Node) bool {
+	ast.Inspect(r.node, func(node ast.Node) bool {
 		switch n := node.(type) {
 		case *ast.SelectorExpr:
 			selected[n.Sel] = true
-			if name := usedName(info.Uses[n.Sel]); forbidden[name] {
+			if name := nameOf(r.info.Uses[n.Sel]); forbidden[name] {
 				found = append(found, finding{n.Pos(), "uses " + name})
 			}
 		case *ast.Ident:
-			if name := usedName(info.Uses[n]); !selected[n] && forbidden[name] {
+			if name := nameOf(r.info.Uses[n]); !selected[n] && forbidden[name] {
 				found = append(found, finding{n.Pos(), "uses " + name})
 			}
 		}

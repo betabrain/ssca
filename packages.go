@@ -83,7 +83,7 @@ func (s Packages) Tests() Tests {
 func (s Packages) AllowEmpty() Packages { return Packages{s.c.allow()} }
 
 // Must ends the selection; the conditions follow.
-func (s Packages) Must() PackageRule { return PackageRule{s.c.step("Must()")} }
+func (s Packages) Must() PackageRule { return PackageRule{s.c.must()} }
 
 // PackageRule is a rule over packages after Must(): its conditions, joined by and.
 type PackageRule struct{ c chain[model.Package] }
@@ -106,7 +106,36 @@ func (r PackageRule) OnlyImport(patterns ...string) PackageRule {
 // written in another form is quoted in the form its uses have; the packages are resolved whether
 // the loaded code imports them or not.
 func (r PackageRule) NotCall(names ...string) PackageRule {
-	return PackageRule{withNotCall(r.c, names, nonTestFiles)}
+	return PackageRule{withNotCall(r.c, names, packageRegions)}
+}
+
+// NotReference reports each use, in a non-test file, of one of the named declarations, read or
+// written, called or not: a builtin, function or method named as NotCall names it; a
+// package-level var, const or type by its package's path and its name ("os.Args",
+// "math.MaxInt", "time.Duration"); and a field of a struct type its package declares, by the type
+// ("net/http.Request.Header"), a field promoted through an embedded type included. Uses are
+// resolved by type, so that a local of the same name is not reported. A name that no use can
+// match is an invalid argument, and one written in another form, a promoted field by the type
+// that embeds it among them, is quoted in the form its uses have; the packages are resolved
+// whether the loaded code imports them or not.
+func (r PackageRule) NotReference(names ...string) PackageRule {
+	return PackageRule{withNotReference(r.c, names, packageRegions)}
+}
+
+// NotBeImportedBy reports each import of a selected package by a non-test file of a package
+// importers holds, at the import: a test file is no importer, nor is an external test package. The
+// argument is a selection of the same load that holds a package; written otherwise, or with
+// AllowEmpty, it is an invalid argument, and an argument of its At or Inside that matches nothing
+// fails the rule as one of the rule's own does.
+func (r PackageRule) NotBeImportedBy(importers Packages) PackageRule {
+	return PackageRule{withImportedBy(r.c, "NotBeImportedBy", importers.c, false)}
+}
+
+// OnlyBeImportedBy reports each import of a selected package by a non-test file of a package of
+// the load that importers does not hold, a package of the selection included, at the import; its
+// argument is read as NotBeImportedBy reads it.
+func (r PackageRule) OnlyBeImportedBy(importers Packages) PackageRule {
+	return PackageRule{withImportedBy(r.c, "OnlyBeImportedBy", importers.c, true)}
 }
 
 // MatchName reports each package whose name the regular expression does not match.
@@ -143,3 +172,6 @@ func (r PackageRule) Check(t testing.TB) {
 
 // packageKey tells packages apart in a set operation.
 func packageKey(p model.Package) string { return p.Path() }
+
+// packageRegions are the non-test files of a package, which a condition on packages reads.
+func packageRegions(p model.Package) []region { return fileRegions(nonTestFiles(p)) }
