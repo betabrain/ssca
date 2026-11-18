@@ -337,7 +337,32 @@ func Test_avwn01cy_LoadFailsOnBrokenCode(t *testing.T) {
 		{"two packages in one directory", map[string]string{
 			"go.mod": goMod, "a.go": "package broken\n", "b.go": "package other\n",
 		}, "found packages broken (a.go) and other (b.go)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			dir := writeModule(t, tc.files)
+
+			// Act
+			_, err := ssca.Load(ssca.Module(dir))
+
+			// Assert
+			wantLoadError(t, err, tc.want)
+		})
+	}
+}
+
+func Test_wd4s0a6v_LoadFailsOnAGoModWithoutAModulePathOrUnreadable(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
 		{"no module line", map[string]string{"go.mod": "go 1.27\n", "a.go": "package a\n"}, "/go.mod: no module line"},
+		{"a module line without a path", map[string]string{"go.mod": "module\n\ngo 1.27\n", "a.go": "package a\n"}, "/go.mod: no module line"},
+		{"a module line with two paths", map[string]string{"go.mod": "module a b\n\ngo 1.27\n", "a.go": "package a\n"}, "/go.mod: no module line"},
 		{"unreadable module", map[string]string{"go.mod/keep": "", "a.go": "package a\n"}, "/go.mod: read "},
 	}
 	for _, tc := range cases {
