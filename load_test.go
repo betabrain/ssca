@@ -247,28 +247,34 @@ func Test_fd33sdjk_LoadSkipsVendorDirectories(t *testing.T) {
 	})
 }
 
-func Test_ah731fk6_LoadHonoursBuildConstraints(t *testing.T) {
+func Test_ah731fk6_LoadRefusesAFileNoConfigurationBuilds(t *testing.T) {
 	t.Parallel()
-	// Arrange: besides a.go, testdata/load/constraints holds a file behind //go:build ignore, a
-	// plan9-only file (_GOOS) and a mips-only file (_GOARCH), each with a type error that would fail
-	// the load.
-	rec := record(t)
+	// Arrange: besides a.go and c.go, which imports C, testdata/load/constraints holds a file behind
+	// //go:build ignore, one behind //go:build cgo, a plan9-only file and its test file (_GOOS) and
+	// a mips-only file (_GOARCH), each of the last three with a type error; no test host is plan9
+	// or mips.
+	const refused = ": no declared build configuration builds it [Unbuilt]"
 
 	// Act
-	code, err := ssca.Load(ssca.Module("testdata/load/constraints"))
+	_, err := ssca.Load(ssca.Module("testdata/load/constraints"))
 
 	// Assert
-	wantLoadError(t, err, "")
-	code.Files().Must().MatchName("^$").Check(rec)
-	wantErrors(t, rec, []string{
-		"ssca: testdata/load/constraints/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
-	})
+	want := []string{
+		"testdata/load/constraints/a_mips.go:1:1" + refused,
+		"testdata/load/constraints/a_plan9.go:1:1" + refused,
+		"testdata/load/constraints/a_plan9_test.go:1:1" + refused,
+		"testdata/load/constraints/ignored.go:1:1" + refused,
+		"testdata/load/constraints/tagged.go:1:1" + refused,
+	}
+	if problems := problemsOf(err); !slices.Equal(problems, want) {
+		t.Errorf("Load: %v\nwant the problems:\n%s", err, strings.Join(want, "\n"))
+	}
 }
 
 func Test_qyfn5ss1_LoadSkipsCgoFiles(t *testing.T) {
 	t.Parallel()
-	// Arrange: besides a.go, testdata/load/cgo holds c.go, which imports C, and tagged.go, built
-	// only with cgo and holding a type error that would fail the load.
+	// Arrange: besides a.go, testdata/load/cgo holds c.go, which imports C and would not type-check
+	// with cgo disabled.
 	rec := record(t)
 
 	// Act

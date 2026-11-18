@@ -45,6 +45,18 @@ func Test_vj6j1prn_NoFileImportsC(t *testing.T) {
 	}
 }
 
+func Test_bq1eqvdm_LoadOfSscaRefusesNothing(t *testing.T) {
+	t.Parallel()
+	// Arrange: nothing, ssca's module as it is.
+
+	// Act
+	_, err := ssca.Load()
+	// Assert
+	if err != nil {
+		t.Errorf("Load() of ssca: %v, want no error", err)
+	}
+}
+
 func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 	t.Parallel()
 	// Arrange
@@ -123,10 +135,10 @@ func Test_bf8nnsfa_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
 
 func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
-	// Arrange: the surface criterion hxzcdfwz of ssca's interface decision states.
+	// Arrange: the surface criterion md8fm4qp of ssca's interface decision states.
 	code := loaded(t)
 	surface := []string{
-		"Load", "Option", "Module", "LoadError", "LoadError.Error", "LoadError.Problems",
+		"Load", "Option", "Module", "Build", "LoadError", "LoadError.Error", "LoadError.Problems",
 		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
 		"Packages", "Packages.At", "Packages.Inside", "Packages.NameStartsWith", "Packages.NameEndsWith", "Packages.NameContains", "Packages.NameMatches", "Packages.Or", "Packages.And", "Packages.Except",
 		"Packages.Files", "Packages.Funcs", "Packages.Types", "Packages.Tests", "Packages.AllowEmpty", "Packages.Must",
@@ -339,11 +351,11 @@ func Test_zcjk9ags_ModelSurfaceIsTheDecidedOne(t *testing.T) {
 
 func Test_tr5dhmbk_LoaderSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
-	// Arrange: the surface criterion s102j9fg states.
+	// Arrange: the surface criterion m3eggd7k states.
 	code := loaded(t)
 
 	// Act
-	rule := code.Packages().At("10kpm/ssca/internal/load").Must().ExportExactly("Load")
+	rule := code.Packages().At("10kpm/ssca/internal/load").Must().ExportExactly("Load", "Config", "NewConfig")
 
 	// Assert
 	rule.Check(t)

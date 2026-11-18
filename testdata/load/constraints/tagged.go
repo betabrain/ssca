@@ -1,5 +1,5 @@
 //go:build cgo
 
-package cgo
+package constraints
 
 var broken int = "built only with cgo"

@@ -97,6 +97,30 @@ func problemsOf(err error) []string {
 	return loadErr.Problems()
 }
 
+// wantProblemsEndingIn fails the test unless err is a LoadError whose problems end, in order, in
+// want, one each: a module that writeModule writes lies in a temporary directory, whose path the
+// problems name relative to the test's.
+func wantProblemsEndingIn(t *testing.T, err error, want []string) {
+	t.Helper()
+	problems := problemsOf(err)
+	ok := len(problems) == len(want)
+	for i := 0; ok && i < len(want); i++ {
+		ok = strings.HasSuffix(problems[i], want[i])
+	}
+	if !ok {
+		t.Errorf("Load: %v\nwant a LoadError whose problems end in:\n%s", err, strings.Join(want, "\n"))
+	}
+}
+
+// wantLoadErrorText fails the test unless err is a LoadError whose text is want.
+func wantLoadErrorText(t *testing.T, err error, want string) {
+	t.Helper()
+	var loadErr ssca.LoadError
+	if !errors.As(err, &loadErr) || err.Error() != want {
+		t.Errorf("Load: %v, want a LoadError %q", err, want)
+	}
+}
+
 // checker is a rule of any kind, ready to be checked.
 type checker interface{ Check(t testing.TB) }
 
