@@ -44,7 +44,8 @@ type Code struct {
 // rule pass on code it never saw, each refusal a problem of the LoadError, file:line:col: detail
 // [Rule], by defaults that have no opt-out and hold for non-test and test files alike: a file of
 // the module that no declared configuration builds, by its //go:build line or its _GOOS or _GOARCH
-// name, is refused at its first line ([Unbuilt]); a file that a configuration builds and that
+// name, is refused at its first line ([Unbuilt]), but where its //go:build line is ignore alone, as
+// a generator script's is, and an OptOut of Ignored names the file (backlog cnfh94z7); a file that a configuration builds and that
 // imports C, at that import, read though cgo is disabled and not type-checked ([Cgo]); in a
 // package's directory, a file go build hands to the assembler ([Assembly]) or to another tool, C,
 // C++, Fortran, SWIG or a system object ([OtherSource]), at its first line, whatever the

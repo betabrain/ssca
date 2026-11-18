@@ -26,10 +26,11 @@ func (l *loader) refuse(position, detail, rule string) {
 // scanDir lists the files of directory as go build reads them, leaving out those whose names start
 // with _ or ., which it ignores, and returns the .go files that import C and that the
 // configuration's constraints build, each refused at that import ([Cgo]) unless it is a test file
-// of a directory the walk does not list, whose test files the load does not read. When the
-// directory holds a .go file, and so is a package's, it refuses each file go build hands to another
-// tool at its first line, assembly ([Assembly]) and the others ([OtherSource]), whatever the
-// constraints say of it. A directory it cannot read is go/build's to report.
+// of a directory the walk does not list, whose test files the load does not read. In a directory
+// the walk lists, it records the .go files whose //go:build line is ignore alone (ignored.go). When
+// the directory holds a .go file, and so is a package's, it refuses each file go build hands to
+// another tool at its first line, assembly ([Assembly]) and the others ([OtherSource]), whatever
+// the constraints say of it. A directory it cannot read is go/build's to report.
 func (l *loader) scanDir(directory string, walked bool) (cgo []string) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
@@ -45,11 +46,15 @@ func (l *loader) scanDir(directory string, walked bool) (cgo []string) {
 		switch ext := filepath.Ext(name); {
 		case ext == ".go":
 			hasGo = true
-			if position, ok := l.importOfC(directory, name); ok {
+			fset, header := l.header(filepath.Join(directory, name))
+			if position, ok := l.importOfC(directory, name, fset, header); ok {
 				cgo = append(cgo, name)
 				if walked || !strings.HasSuffix(name, "_test.go") {
 					l.refuse(position, "imports C, which cgo would build with code no rule reads", "Cgo")
 				}
+			}
+			if walked && ignoredAlone(header) {
+				l.recordScript(filepath.Join(directory, name))
 			}
 		case isAssembly(ext) || slices.Contains(otherSources(), ext):
 			foreign = append(foreign, filepath.Join(directory, name))
@@ -80,18 +85,26 @@ func otherSources() []string {
 	}
 }
 
-// importOfC returns the position of the path of the import of C in the .go file name of directory,
-// as the file holds it, when the file imports C and the configuration's constraints build it. A
-// file that does not parse is go/build's to report.
-func (l *loader) importOfC(directory, name string) (string, bool) {
-	path := filepath.Join(directory, name)
+// header parses the .go file at path up to its imports, with its comments, into a file set of its
+// own; a nil file for one it cannot read or that does not parse, which is go/build's to report.
+func (l *loader) header(path string) (*token.FileSet, *ast.File) {
+	fset := token.NewFileSet()
 	src, err := os.ReadFile(path) //nolint:gosec // reading the files the test names is the loader's job
 	if err != nil {
-		return "", false
+		return fset, nil
 	}
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, l.name(path), src, parser.ImportsOnly|parser.SkipObjectResolution)
+	file, err := parser.ParseFile(fset, l.name(path), src, parser.ImportsOnly|parser.ParseComments|parser.SkipObjectResolution)
 	if err != nil {
+		return fset, nil
+	}
+	return fset, file
+}
+
+// importOfC returns the position of the path of the import of C in file, the header of the .go file
+// name of directory, as the file holds it, when the file imports C and the configuration's
+// constraints build it; nothing for a nil file.
+func (l *loader) importOfC(directory, name string, fset *token.FileSet, file *ast.File) (string, bool) {
+	if file == nil {
 		return "", false
 	}
 	for _, spec := range file.Imports {

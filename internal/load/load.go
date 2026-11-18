@@ -45,7 +45,9 @@ import (
 // configuration that resolves it; and the function that names a file of the module, given by its
 // absolute path, relative to the working directory. Its error joins every problem it found, each
 // once, and every refusal: a file of a directory the walk lists that no configuration builds by
-// its constraints, its //go:build line or its name, is refused at its first line and column, and
+// its constraints, its //go:build line or its name, is refused at its first line and column, the
+// refusal of one whose //go:build line is ignore alone naming the rule Ignored and the file's path
+// relative to the module's root as its scope (ignored.go), and
 // the fixed defaults of refusals.go refuse a file that imports C, assembly and the other sources
 // go build hands to another tool, //go:linkname, an import of unsafe and a call through reflect by
 // name, each refusal once and naming no configuration. The problems are sorted by file, line and
@@ -58,7 +60,8 @@ import (
 // found it: so the caller's defaults are judged once with the module they judge and kept with it,
 // and every Load of a process passes the same judge. A refusal of a default that names its rule and
 // scope is left out where one of optOuts names the same rule and scope; each of optOuts whose
-// paths name no package the walk lists is a problem, and once every configuration's module
+// paths name no package the walk lists, or, of Ignored, whose scope names no file of a directory
+// the walk lists, is a problem, and once every configuration's module
 // type-checked and was judged, so is each other one that left out no refusal: so the opt-outs of
 // each Load filter the refusals kept with the module, and a module is not loaded again for them.
 // A package of a module that go.mod requires is opaque (requires.go). A module is loaded once per
@@ -171,7 +174,17 @@ func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, 
 		})
 	}
 	wg.Wait()
-	modules, imports, err := gather(configs, results, optOuts, walker.packagePaths(dirs))
+	paths := walker.packagePaths(dirs)
+	names := func(o OptOut) string {
+		switch {
+		case o.Rule == ignoredRule:
+			return walker.fileProblem(o.Scope, dirs)
+		case !namesPackage(o, paths):
+			return "its scope names no package of the module"
+		}
+		return ""
+	}
+	modules, imports, err := gather(configs, results, optOuts, names)
 	if err != nil {
 		return nil, nil, rel, sorted(relative(err, root, rel))
 	}
@@ -179,10 +192,10 @@ func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, 
 }
 
 // gather returns the modules and an importer of the results, one for each of configs, or every
-// problem they found, every file none of them builds, every refusal that none of optOuts leaves
-// out, and every opt-out that names no package of paths or, the results all judged, leaves out
-// nothing.
-func gather(configs []Config, results []result, optOuts []OptOut, paths map[string]bool) ([]model.Module, types.Importer, error) {
+// problem they found, every file none of them builds that none of optOuts leaves out, every
+// refusal that none of optOuts leaves out, and every opt-out whose scope names nothing of the
+// module, why names says, or, the results all judged, that leaves out nothing.
+func gather(configs []Config, results []result, optOuts []OptOut, names func(OptOut) string) ([]model.Module, types.Importer, error) {
 	var problems []string
 	found := map[string][]string{} // the configurations that found each problem, by its text
 	modules := make([]model.Module, 0, len(results))
@@ -205,35 +218,43 @@ func gather(configs []Config, results []result, optOuts []OptOut, paths map[stri
 			problems[i] = problem + " (in " + strings.Join(found[problem], "; ") + ")"
 		}
 	}
-	for _, path := range unbuiltByAll(results) {
-		problems = append(problems, filepath.ToSlash(path)+":1:1: no declared build configuration builds it [Unbuilt]")
-	}
 	type scope struct{ rule, scope string }
 	excused := map[scope]bool{}
 	for _, o := range optOuts {
 		excused[scope{o.Rule, o.Scope}] = false
 	}
 	refused := map[string]bool{}
+	refuse := func(refusal Refusal) {
+		key := scope{refusal.Rule, refusal.Scope}
+		if _, out := excused[key]; out && refusal.Rule != "" {
+			excused[key] = true
+			return
+		}
+		if !refused[refusal.Text] {
+			refused[refusal.Text] = true
+			problems = append(problems, refusal.Text)
+		}
+	}
+	for _, path := range unbuiltByAll(results) {
+		refusal := Refusal{Text: filepath.ToSlash(path) + ":1:1: no declared build configuration builds it [Unbuilt]"}
+		if scope, ok := results[0].scripts[path]; ok {
+			refusal.Rule, refusal.Scope = ignoredRule, scope
+		}
+		refuse(refusal)
+	}
 	judged := true
 	for _, r := range results {
 		judged = judged && r.err == nil
 		for _, refusal := range r.refused {
-			key := scope{refusal.Rule, refusal.Scope}
-			if _, out := excused[key]; out && refusal.Rule != "" {
-				excused[key] = true
-				continue
-			}
-			if !refused[refusal.Text] {
-				refused[refusal.Text] = true
-				problems = append(problems, refusal.Text)
-			}
+			refuse(refusal)
 		}
 	}
 	for _, o := range optOuts {
-		switch {
-		case !namesPackage(o, paths):
-			problems = append(problems, o.Text+": its scope names no package of the module")
-		case judged && !excused[scope{o.Rule, o.Scope}]:
+		if problem := names(o); problem != "" {
+			problems = append(problems, o.Text+": "+problem)
+			continue
+		}
+		if judged && !excused[scope{o.Rule, o.Scope}] {
 			problems = append(problems, o.Text+": stale: Load refuses nothing of "+o.Rule+" in "+o.Scope)
 		}
 	}
@@ -433,7 +454,7 @@ func newLoader(root string, std *stdlib, fset *token.FileSet) *loader {
 	return &loader{
 		fset: fset, root: root, ctxt: std.build, std: std, checked: map[string]*types.Package{},
 		variants: map[string]*types.Package{}, busy: map[string]bool{}, standard: map[string]bool{},
-		dirs: map[string]*dir{}, opaque: map[token.Pos]bool{},
+		dirs: map[string]*dir{}, opaque: map[token.Pos]bool{}, scripts: map[string]string{},
 	}
 }
 
@@ -446,12 +467,12 @@ func (l *loader) loadDirs(dirs []string, judge func(model.Module) []Refusal) res
 		refused = append(refused, Refusal{Text: text})
 	}
 	if err != nil {
-		return result{err: err, unbuilt: l.unbuilt, refused: refused}
+		return result{err: err, unbuilt: l.unbuilt, scripts: l.scripts, refused: refused}
 	}
 	if judge != nil {
 		refused = append(refused, judge(module)...)
 	}
-	return result{module: module, imports: &importer{l: l}, unbuilt: l.unbuilt, refused: refused}
+	return result{module: module, imports: &importer{l: l}, unbuilt: l.unbuilt, scripts: l.scripts, refused: refused}
 }
 
 // loader holds the state of one load of a module and of its importer, which std keeps with the
@@ -472,6 +493,7 @@ type loader struct {
 	ignores  []string                  // the directory paths go.mod ignores, as written
 	opaque   map[token.Pos]bool        // the import paths, by position, of the module's imports of a required module
 	unbuilt  []string                  // the files of the walked directories the configuration's constraints leave out
+	scripts  map[string]string         // the .go files of the walked directories behind //go:build ignore alone, by path, each's scope (ignored.go)
 	refused  []string                  // the refusals of the fixed defaults (refusals.go), each naming its file by its absolute path
 	errs     []error
 }

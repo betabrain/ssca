@@ -15,7 +15,8 @@
 // package of it with its test files, for the host's build configuration or for each one a
 // Build(target, tags...) declares, judging the union; it takes no test and returns the Code, or a
 // LoadError listing every problem and every refusal of its defaults: a file no declared
-// configuration builds, a file importing C, assembly and the other sources go build hands to
+// configuration builds, but a generator script behind //go:build ignore that OptOut(Ignored, file,
+// reason) names, a file importing C, assembly and the other sources go build hands to
 // another tool, //go:linkname, unsafe, calls through reflect by name, and every test out of the
 // shape of GO-32, its markers, its one Act and an Assert that can fail. Its other defaults, plugin,
 // the template packages, skips, fallthrough, naked returns, goto outside tests, package-level vars

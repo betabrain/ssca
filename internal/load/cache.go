@@ -41,9 +41,10 @@ type moduleKey struct {
 type result struct {
 	module  model.Module
 	imports types.Importer
-	err     error     // the problems, joined, naming files by their absolute paths
-	unbuilt []string  // absolute paths
-	refused []Refusal // each naming its file by its absolute path, the judge's after refusals.go's
+	err     error             // the problems, joined, naming files by their absolute paths
+	unbuilt []string          // absolute paths
+	scripts map[string]string // the walked .go files behind //go:build ignore alone, by absolute path, each's scope
+	refused []Refusal         // each naming its file by its absolute path, the judge's after refusals.go's
 }
 
 // fileSets holds the file set of each module key, which the loads of that key under every
