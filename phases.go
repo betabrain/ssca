@@ -10,14 +10,14 @@ import (
 
 // The phases of a test body (GO-32): the statements between its markers. The test-shape default
 // (shapeRefusals) judges the Act phase as [OneAct] and the Assert phase as [Assertion], both in
-// the bodies whose markers it judges as [AAAMarkers].
+// the bodies whose markers it judges as [AAAMarkers]; a body whose markers it refuses has no phases,
+// and its marker refusal alone is reported (backlog nr6ehqry).
 
 // phaseBody is one body that holds the three markers: a test's own body, or that of one of its case
 // literals. ok is false when its markers are not each once and in order, so it has no phases.
 type phaseBody struct {
 	body  *ast.BlockStmt
 	marks map[string]token.Pos // the position of each marker, by phase, when ok
-	at    token.Pos            // where the body is reported
 	where string               // "" or " in the t.Run literal", for reports
 	ok    bool
 }
@@ -44,7 +44,7 @@ func phaseBodies(u testUnit, h helpers) []phaseBody {
 }
 
 func newPhaseBody(u testUnit, body *ast.BlockStmt, marks []mark, at token.Pos, where string) phaseBody {
-	b := phaseBody{body: body, marks: map[string]token.Pos{}, at: at, where: where}
+	b := phaseBody{body: body, marks: map[string]token.Pos{}, where: where}
 	b.ok = len(judgePhases(u, marks, at, where)) == 0
 	for _, m := range marks {
 		b.marks[m.phase] = m.pos
@@ -116,11 +116,6 @@ func clause(stmt ast.Stmt) ([]ast.Stmt, token.Pos, bool) {
 // clause nested in it.
 func (b phaseBody) inBody(pos token.Pos) bool { return innermostList(b.body, pos).node == b.body }
 
-// unjudged is the finding of a body without phases.
-func unjudged(u testUnit, b phaseBody, phase string) finding {
-	return finding{b.at, u.label() + ": no " + phase + " phase to judge" + b.where + ": its markers are not // Arrange, // Act and // Assert, once each and in order"}
-}
-
 // actFindings judges the Act phase of each body: its markers in the body's own block, and between
 // them exactly one statement, an assignment, a var declaration or a call, that calls no function
 // literal anywhere in it.
@@ -130,7 +125,6 @@ func actFindings(units []testUnit) []finding {
 	for _, u := range units {
 		for _, b := range phaseBodies(u, helpersFor(u)) {
 			if !b.ok {
-				found = append(found, unjudged(u, b, "Act"))
 				continue
 			}
 			stmts := b.statementsAfter(b.marks["Act"], b.marks["Assert"])
@@ -221,7 +215,6 @@ func assertFindings(units []testUnit) []finding {
 		found = append(found, outerReturns(u, h)...)
 		for _, b := range bodies {
 			if !b.ok {
-				found = append(found, unjudged(u, b, "Assert"))
 				continue
 			}
 			for _, ret := range returnsIn(b.body, b.marks["Assert"]) {

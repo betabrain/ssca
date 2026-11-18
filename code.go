@@ -64,7 +64,7 @@ type Code struct {
 // its own testing value, no return that can end the test before its Assert, no goto, no deferred
 // recover, no recover anywhere in the code its binary holds but in a literal deferred where it
 // stands, and no write of a testing value ([Assertion]). A body whose markers are out of shape is
-// refused also as having no Act and no Assert phase to judge. The reading is syntactic: a guard
+// refused for its markers alone, its Act and Assert not judged. The reading is syntactic: a guard
 // that never lets the failing call run passes. A refusal is listed once, however many
 // configurations read its file, and names none of them. Load refuses as well, by defaults an
 // OptOut takes off for a scope (backlog p2gq65hw), each refusal naming its Default as its rule and

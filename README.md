@@ -104,8 +104,8 @@ well (backlog `ecpe3kh3`): one test out of shape fails every `Load` of its modul
 | an Act that is not one assignment, var declaration or call, in the body's own block beside the Assert, calling no function literal | the Act | `[OneAct]` |
 | an Assert with no statement that can fail the test through its own testing value; a `return` before it; a `goto`; a deferred `recover`, or any other that a test can defer; a write of a testing value | the statement | `[Assertion]` |
 
-A body whose markers are out of shape is refused, besides, as having no Act and no Assert phase to
-judge.
+A body whose markers are out of shape is refused for its markers alone: its Act and its Assert
+are not judged, so one problem is reported once.
 
 - **What a test phase is.** `[OneAct]` wants the Act and Assert markers in the body's own block
   and reads the one statement between them; `[Assertion]` reads the statements after the Assert
