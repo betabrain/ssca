@@ -85,18 +85,6 @@ func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 	}
 }
 
-func Test_ndfmdvts_OwnTestsCarryTheMarkers(t *testing.T) {
-	t.Parallel()
-	// Arrange
-	code := loaded(t)
-
-	// Act
-	rule := code.Tests().Must().HaveAAAMarkers()
-
-	// Assert
-	rule.Check(t)
-}
-
 func Test_y0g5hs4d_OwnTestsSkipNothing(t *testing.T) {
 	t.Parallel()
 	// Arrange

@@ -52,16 +52,20 @@ import (
 // column, those that name no position first, every file named relative to the working directory
 // and every position as the file holds it, whatever //line directives say; with several
 // configurations, each problem that type-checking or parsing found names the configurations that
-// found it after it. A package of a module that go.mod
+// found it after it. Each configuration's module, once it type-checks, is handed to judge, nil for
+// none, and each problem judge returns, file:line:col: detail [Rule] with the file named by its
+// absolute path, is a refusal beside those of refusals.go, listed once whatever configurations
+// found it: so the caller's defaults are judged once with the module they judge and kept with it,
+// and every Load of a process passes the same judge. A package of a module that go.mod
 // requires is opaque (requires.go). A module is loaded once per process and configuration while
 // its files are unchanged, and a load that failed fails again (cache.go).
-func Load(dir string, configs []Config) ([]model.Module, types.Importer, func(string) string, error) {
-	return stdlibs.load(dir, configs)
+func Load(dir string, configs []Config, judge func(model.Module) []string) ([]model.Module, types.Importer, func(string) string, error) {
+	return stdlibs.load(dir, configs, judge)
 }
 
 // load loads dir for configs as Load does, against the shelf's standard libraries and through the
 // modules and file sets they keep.
-func (s *shelf) load(dir string, configs []Config) ([]model.Module, types.Importer, func(string) string, error) {
+func (s *shelf) load(dir string, configs []Config, judge func(model.Module) []string) ([]model.Module, types.Importer, func(string) string, error) {
 	if len(configs) == 0 {
 		configs = []Config{{}}
 	}
@@ -69,7 +73,7 @@ func (s *shelf) load(dir string, configs []Config) ([]model.Module, types.Import
 	for i, config := range configs {
 		stds[i] = s.of(config.context())
 	}
-	return loadThrough(dir, configs, stds, s.files, (*stdlib).loaded)
+	return loadThrough(dir, configs, stds, s.files, (*stdlib).loaded, judge)
 }
 
 // hostContext is the build configuration of the host, with cgo disabled.
@@ -93,7 +97,7 @@ func loadWith(dir string, std *stdlib) (model.Module, types.Importer, func(strin
 
 // loadOne loads dir for the configuration of std alone.
 func loadOne(dir string, std *stdlib, files *fileSets, cache cacheFunc) (model.Module, types.Importer, func(string) string, error) {
-	modules, imports, rel, err := loadThrough(dir, []Config{{}}, []*stdlib{std}, files, cache)
+	modules, imports, rel, err := loadThrough(dir, []Config{{}}, []*stdlib{std}, files, cache, nil)
 	if err != nil {
 		return model.Module{}, nil, rel, err
 	}
@@ -105,9 +109,10 @@ type cacheFunc func(std *stdlib, key moduleKey, load func() result) result
 
 // loadThrough finds and walks the module of dir and loads it for each of configs, against the
 // standard library of each, stds, through cache, the configurations' loads at once, each parsing
-// into the file set files keeps for the module's key. The errors of a load name files by their
-// absolute paths until they are returned, so that one load serves every working directory.
-func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, cache cacheFunc) ([]model.Module, types.Importer, func(string) string, error) {
+// into the file set files keeps for the module's key, each module that type-checks judged by judge
+// as Load says. The errors of a load name files by their absolute paths until they are returned,
+// so that one load serves every working directory.
+func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, cache cacheFunc, judge func(model.Module) []string) ([]model.Module, types.Importer, func(string) string, error) {
 	wd, err := os.Getwd()
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("working directory: %w", err)
@@ -136,7 +141,7 @@ func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, 
 				if goModErr := l.readGoMod(goMod); goModErr != nil {
 					return result{err: goModErr}
 				}
-				return l.loadDirs(dirs)
+				return l.loadDirs(dirs, judge)
 			})
 		})
 	}
@@ -373,13 +378,18 @@ func newLoader(root string, std *stdlib, fset *token.FileSet) *loader {
 	}
 }
 
-// loadDirs loads the module from the directories its walk found.
-func (l *loader) loadDirs(dirs []string) result {
+// loadDirs loads the module from the directories its walk found and, when it type-checks, adds the
+// refusals judge, unless nil, finds in it to those of the fixed defaults.
+func (l *loader) loadDirs(dirs []string, judge func(model.Module) []string) result {
 	module, err := l.load(dirs)
 	if err != nil {
 		return result{err: err, unbuilt: l.unbuilt, refused: l.refused}
 	}
-	return result{module: module, imports: &importer{l: l}, unbuilt: l.unbuilt, refused: l.refused}
+	refused := l.refused
+	if judge != nil {
+		refused = slices.Concat(refused, judge(module))
+	}
+	return result{module: module, imports: &importer{l: l}, unbuilt: l.unbuilt, refused: refused}
 }
 
 // loader holds the state of one load of a module and of its importer, which std keeps with the

@@ -8,8 +8,9 @@ import (
 	"slices"
 )
 
-// The phases of a test body (GO-32): the statements between its markers. HaveOneAct judges the Act
-// phase, HaveAssertion the Assert phase; both judge the bodies HaveAAAMarkers judges.
+// The phases of a test body (GO-32): the statements between its markers. The test-shape default
+// (shapeRefusals) judges the Act phase as [OneAct] and the Assert phase as [Assertion], both in
+// the bodies whose markers it judges as [AAAMarkers].
 
 // phaseBody is one body that holds the three markers: a test's own body, or that of one of its case
 // literals. ok is false when its markers are not each once and in order, so it has no phases.
@@ -21,7 +22,7 @@ type phaseBody struct {
 	ok    bool
 }
 
-// phaseBodies returns the bodies of a test that HaveAAAMarkers judges, with their markers.
+// phaseBodies returns the bodies of a test whose markers the test-shape default judges, with them.
 func phaseBodies(u testUnit, h helpers) []phaseBody {
 	marks := marksOf(u)
 	cases := caseLiterals(u, h)
@@ -272,7 +273,7 @@ func returnsIn(body *ast.BlockStmt, before token.Pos) []*ast.ReturnStmt {
 // package testing, or a call given a testing value, each through one of the test's own testing
 // values (ownValuesOf). The body of a function literal counts only
 // where the statement runs it: called where it stands (func() { ... }(), deferred too), or passed
-// to t.Run or f.Fuzz, or to a helper that runs it as a case, as HaveAAAMarkers reads case literals.
+// to t.Run or f.Fuzz, or to a helper that runs it as a case, as the markers' default reads case literals.
 // A literal that is assigned, discarded or handed to any other call may never run, and a name it
 // is bound to is not followed; a go statement's call may run after the test has ended.
 func canFail(info *types.Info, h helpers, own ownValues, stmt ast.Stmt) bool {

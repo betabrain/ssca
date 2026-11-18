@@ -52,7 +52,19 @@ type Code struct {
 // and a use, called or taken as a value, of a method of reflect that reaches code by name,
 // (reflect.Value).Call, CallSlice, Method and MethodByName and (reflect.Type).Method and
 // MethodByName, or of an interface's or constraint's method of the same name and signature, which
-// a reflect value can stand behind ([ReflectByName]). A refusal is listed once, however many
+// a reflect value can stand behind ([ReflectByName]). Every test Tests() selects, in every package
+// of the module and under every configuration, is held to the test shape of GO-32 by fixed defaults
+// too (backlog ecpe3kh3): its markers // Arrange, // Act and // Assert, each once and in order, in
+// its body or, for a test that runs cases, in each outermost function literal it passes to t.Run,
+// f.Fuzz or a helper of its package that runs it as a case, and nowhere outside them
+// ([AAAMarkers]); in each such body, the // Act and // Assert markers in the body's own block and
+// between them one statement, an assignment, a var declaration or a call, that calls no function
+// literal ([OneAct]); and after the // Assert marker a statement that can fail the test through
+// its own testing value, no return that can end the test before its Assert, no goto, no deferred
+// recover, no recover anywhere in the code its binary holds but in a literal deferred where it
+// stands, and no write of a testing value ([Assertion]). A body whose markers are out of shape is
+// refused also as having no Act and no Assert phase to judge. The reading is syntactic: a guard
+// that never lets the failing call run passes. A refusal is listed once, however many
 // configurations read its file, and names none of them. A
 // package of a module that go.mod requires is opaque: Load reads none of its files, and what the
 // module takes from it carries no type, so no condition can name it; nor do the members a type of
@@ -68,7 +80,7 @@ func Load(options ...Option) (Code, error) {
 	if len(problems) > 0 {
 		return Code{}, LoadError{call: call, problems: problems}
 	}
-	modules, imports, rel, err := load.Load(d.dir, d.configs)
+	modules, imports, rel, err := load.Load(d.dir, d.configs, shapeRefusals)
 	if err != nil {
 		return Code{}, LoadError{call: call, problems: problemsOf(err)}
 	}

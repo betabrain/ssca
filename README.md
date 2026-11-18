@@ -81,6 +81,44 @@ none of them:
 load. A file or directory whose name starts with `_` or `.`, which go build ignores, and a
 directory without a `.go` file are not judged.
 
+Every test of the module, as `Tests()` selects it, in every package and under every declared
+configuration, is held to the shape of a test (`rules/testing.md`, GO-32) by fixed defaults as
+well (backlog `ecpe3kh3`): one test out of shape fails every `Load` of its module.
+
+| Refuses | Where | Rule |
+|---|---|---|
+| a marker `// Arrange`, `// Act` or `// Assert` missing, twice or out of order, in the test's body or, for a test that runs cases, in an outermost literal it passes to `t.Run`, `f.Fuzz` or a helper that runs it as a case; a marker outside those literals | the marker, or the body that lacks it | `[AAAMarkers]` |
+| an Act that is not one assignment, var declaration or call, in the body's own block beside the Assert, calling no function literal | the Act | `[OneAct]` |
+| an Assert with no statement that can fail the test through its own testing value; a `return` before it; a `goto`; a deferred `recover`, or any other that a test can defer; a write of a testing value | the statement | `[Assertion]` |
+
+A body whose markers are out of shape is refused, besides, as having no Act and no Assert phase to
+judge.
+
+- **What a test phase is.** `[OneAct]` wants the Act and Assert markers in the body's own block
+  and reads the one statement between them; `[Assertion]` reads the statements after the Assert
+  marker in the innermost block, or case clause of a `switch` or `select`, that holds it. An
+  Assert "can fail" when it runs a call of a failing method of package `testing` on the test's own
+  testing value, or a call that is handed that value, whatever that call does with it: the test's
+  parameter, a case literal's, a name bound to one of them, or a conversion of one to a testing
+  type; a wrapper such as `quiet{t}` is not the test's own, and a conversion is no call. A
+  function literal's body counts only where the Assert runs it (called where it stands, or passed
+  to `t.Run`, `f.Fuzz` or a helper that runs it as a case), never through a name it is bound to,
+  and a `go` statement's call never counts. It also refuses a `return` that can end the test
+  before its Assert, outside function literals, and a `goto`. The reading is syntactic: a guard
+  that never lets the failing call run (`if false && …`) passes.
+- **What is refused, not followed.** A value can reach a test by more ways than any reading
+  follows, so three constructs are refused where they stand. Every `recover` in the code a test's
+  binary holds is refused but one in a function literal deferred where it stands
+  (`defer func() { ... recover() ... }()`), which ends its caller alone and, in a test, is
+  refused at the defer: a function that calls `recover` can reach a test's `defer` by a name, a
+  var, a field, an interface or a returned value. The code a test's binary holds is read as go
+  test builds it: every file of the test's package and the non-test files of the module's
+  packages it imports; a required module's stays out of reach. Every write of a testing value in
+  a test is refused: an assignment, a range clause that assigns it, or its address taken. And a
+  helper runs a case only where it calls the body it is given with the case's own testing value
+  (`t.Run(name, func(t *testing.T) { body(t) })`); a helper that only names it, or calls it on
+  another value, runs none.
+
 A selection starts on the `Code` and steps down, never up: `Packages()`, then `Files()`, then
 `Funcs()`, `Types()` or `Tests()`, any step skippable, each holding every unit inside the
 selection, test files' included (`core.Funcs().NonTest()` for product code alone). Selectors keep
@@ -110,7 +148,7 @@ What it offers today:
 | `Files()` | `Funcs()`, `Types()`, `Tests()` | `Test`, `NonTest` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `MatchName` |
 | `Funcs()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `HaveDocComment`, `MatchName` |
 | `Types()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `HaveDocComment`, `MatchName` |
-| `Tests()` | — | — | `HaveAAAMarkers`, `NotSkip` (with `AllowingSkip`), `HaveOneAct`, `HaveAssertion`, `MatchName` |
+| `Tests()` | — | — | `NotSkip` (with `AllowingSkip`), `MatchName` |
 
 Every selection also has the name selectors `NameStartsWith`, `NameEndsWith`, `NameContains` and
 `NameMatches`, which read a unit's identifier (a package's name, a file's base name, a method's own
@@ -127,8 +165,10 @@ The package documentation (`go doc 10kpm/ssca`) describes each.
   library from Go's own source. The targets a `Build` may name are those `go tool dist list`
   lists for the dev shell's Go, kept as data, since ssca runs no program.
 - Every condition is tested on a pair of small fixture modules under `testdata/conditions/`: one
-  that keeps the rule and one that breaks it. A checker that is only shown good code proves
-  nothing.
+  that keeps the rule and one that breaks it, each keeping every default so that it loads and
+  only the condition fires. A default is tested on a fixture module that breaks it, whose
+  `LoadError` the test compares line by line, beside one that loads. A checker that is only shown
+  good code proves nothing.
 - A test's ID in its name is not ssca's concern: that is linkage, which rtm checks (backlog
   entry `v9a6z443`: one owner per rule).
 
@@ -175,30 +215,6 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   constraint with the same name and signature, which a reflect value can stand behind. A reflect
   value passed on through a method of another name, or into a required module, which stays
   opaque, is not followed.
-- **What a test phase is.** `HaveOneAct` wants the Act and Assert markers in the body's own block
-  and reads the one statement between them; `HaveAssertion` reads the statements after the Assert
-  marker in the innermost block, or case clause of a `switch` or `select`, that holds it. An
-  Assert "can fail" when it runs a call of a failing method of package `testing` on the test's own
-  testing value, or a call that is handed that value, whatever that call does with it: the test's
-  parameter, a case literal's, a name bound to one of them, or a conversion of one to a testing
-  type; a wrapper such as `quiet{t}` is not the test's own, and a conversion is no call. A
-  function literal's body counts only where the Assert runs it (called where it stands, or passed
-  to `t.Run`, `f.Fuzz` or a helper that runs it as a case), never through a name it is bound to,
-  and a `go` statement's call never counts. It also reports a `return` that can end the test
-  before its Assert, outside function literals, and a `goto`. The reading is syntactic: a guard
-  that never lets the failing call run (`if false && …`) passes.
-- **What is refused, not followed.** A value can reach a test by more ways than any reading
-  follows, so three constructs are refused where they stand. Every `recover` in the code a test's
-  binary holds is reported but one in a function literal deferred where it stands
-  (`defer func() { ... recover() ... }()`), which ends its caller alone and, in a test, is
-  reported at the defer: a function that calls `recover` can reach a test's `defer` by a name, a
-  var, a field, an interface or a returned value. The code a test's binary holds is read as go
-  test builds it: every file of the test's package and the non-test files of the module's
-  packages it imports; a required module's stays out of reach. Every write of a testing value in
-  a test is reported: an assignment, a range clause that assigns it, or its address taken. And a
-  helper runs a case only where it calls the body it is given with the case's own testing value
-  (`t.Run(name, func(t *testing.T) { body(t) })`); a helper that only names it, or calls it on
-  another value, runs none.
 - **What a skip is reached through.** `NotSkip` follows a test into the functions of every
   package of its module that the load holds, through calls and through functions taken as values,
   and into the value a package-level var of the module is declared with

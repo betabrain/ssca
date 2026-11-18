@@ -20,7 +20,7 @@ func Test_ns3nby5f_LoadKeepsTheModuleBesideEachConfigurationsStandardLibrary(t *
 	}
 
 	// Act
-	_, _, _, err := Load(stringsModule, []Config{linux, plan9})
+	_, _, _, err := Load(stringsModule, []Config{linux, plan9}, nil)
 	// Assert
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -41,13 +41,13 @@ func Test_r9gbwqf3_TheSameConfigurationsInAnotherOrderTakeTheSameLoads(t *testin
 		t.Fatal(err)
 	}
 	s := newShelf()
-	first, _, _, err := s.load(stringsModule, []Config{linux, plan9})
+	first, _, _, err := s.load(stringsModule, []Config{linux, plan9}, nil)
 	if err != nil || len(first) != 2 {
 		t.Fatalf("first load: %d modules, %v", len(first), err)
 	}
 
 	// Act
-	second, _, _, err := s.load(stringsModule, []Config{plan9, linux})
+	second, _, _, err := s.load(stringsModule, []Config{plan9, linux}, nil)
 
 	// Assert
 	if err != nil || len(second) != 2 {

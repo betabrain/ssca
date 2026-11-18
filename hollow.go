@@ -13,8 +13,9 @@ import (
 // What else can leave a test hollow (backlog p2y26eva, round 3, finding 9; v9a6z443, round 4 of
 // ssca's review): a skip through an interface, which NotSkip finds where it is made; and a goto, a
 // recover a test can defer, a write of a testing value and a failing call through a testing value
-// that is not the test's own, which HaveAssertion reports. Where following a construct through its
-// forms of indirection would never end, the construct is refused where it stands.
+// that is not the test's own, which Load refuses by the test-shape default ([Assertion]). Where
+// following a construct through its forms of indirection would never end, the construct is
+// refused where it stands.
 
 // skipNames are the methods of package testing that skip a test.
 func skipNames() []string { return []string{"Skip", "Skipf", "SkipNow"} }
@@ -58,14 +59,6 @@ func dispatched(fn *types.Func, funcs map[token.Pos]helper) []helper {
 		out = append(out, funcs[pos])
 	}
 	return out
-}
-
-// withAssertion adds HaveAssertion over the tests of each configuration's module: the Assert phase
-// and the returns of assertFindings, and the escapes of escapeFindings.
-func withAssertion(c chain[testUnit]) chain[testUnit] {
-	return c.withEach("HaveAssertion()", "HaveAssertion", func(module model.Module, units []testUnit) []finding {
-		return append(assertFindings(units), escapeFindings(module, units)...)
-	})
 }
 
 // escapeFindings reports, in each test's body and the function literals in it, each goto, which can

@@ -16,6 +16,30 @@ var marker = regexp.MustCompile(`^//\s*(Arrange|Act|Assert)\b`)
 
 func (u testUnit) label() string { return "test " + u.decl.Name.Name }
 
+// shapeRefusals is the fixed test-shape default (backlog ecpe3kh3), which Load hands the loader to
+// judge each configuration's module with: every test Tests() selects in the module's packages, its
+// markers ([AAAMarkers]), its Act ([OneAct]), and its Assert with what can end the test before it
+// ([Assertion]). Each refusal is file:line:col: detail [Rule], the file named as its syntax tree
+// names it, by its absolute path.
+func shapeRefusals(module model.Module) []string {
+	units := testsOf(filesOf(module.Packages()))
+	rules := []struct {
+		name  string
+		found []finding
+	}{
+		{"AAAMarkers", aaaFindings(units)},
+		{"OneAct", actFindings(units)},
+		{"Assertion", append(assertFindings(units), escapeFindings(module, units)...)},
+	}
+	var refused []string
+	for _, rule := range rules {
+		for _, f := range rule.found {
+			refused = append(refused, module.Fset().PositionFor(f.pos, false).String()+": "+f.detail+" ["+rule.name+"]")
+		}
+	}
+	return refused
+}
+
 // phases returns the markers in the order a test holds them.
 func phases() []string { return []string{"Arrange", "Act", "Assert"} }
 

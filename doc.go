@@ -9,14 +9,15 @@
 //	core := code.Packages().Inside("10kpm/rtm/trace")
 //	core.Files().NonTest().Must().NotImport("os", "net/...").Check(t)
 //	code.Files().Test().Must().NotCall("time.Sleep", "os.Setenv").HaveNoInit().Check(t)
-//	code.Packages().Except(core).Tests().Must().HaveAAAMarkers().Check(t)
+//	code.Packages().Except(core).Tests().Must().NotSkip().Check(t)
 //
 // Load loads the module the test runs in, or with Module(dir) the module whose root is dir, every
 // package of it with its test files, for the host's build configuration or for each one a
 // Build(target, tags...) declares, judging the union; it takes no test and returns the Code, or a
 // LoadError listing every problem and every refusal of its defaults: a file no declared
 // configuration builds, a file importing C, assembly and the other sources go build hands to
-// another tool, //go:linkname, unsafe, and calls through reflect by name. A chain starts on the
+// another tool, //go:linkname, unsafe, calls through reflect by name, and every test out of the
+// shape of GO-32, its markers, its one Act and an Assert that can fail. A chain starts on the
 // loaded Code (Packages, Files, Funcs, Types, Tests) and steps down only, Packages to Files to Funcs, Types or Tests, any step skippable, each step
 // holding every unit inside the selection, test files' included. Selectors keep part of a selection: At and
 // Inside by package path, failing the rule for a path that matches nothing; Test and NonTest,
