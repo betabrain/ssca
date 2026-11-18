@@ -327,12 +327,17 @@ func (r Areas) Check(t testing.TB) {
 		all[pkg.Path()] = true
 	}
 	m := r.model(c.load, all)
+	m.position = func(pos token.Pos) string {
+		at := c.load.fset.PositionFor(pos, false)
+		return fmt.Sprintf("%s:%d:%d", c.relative(at.Filename), at.Line, at.Column)
+	}
 	c.problems = append(c.problems, m.problems...)
 	c.unmatched = append(c.unmatched, m.unmatched...)
 	if len(m.problems) == 0 {
 		c = c.add("Check()", condition[model.Package]{name: "Areas", judge: m.judgeReferences})
 		c = c.add("Check()", condition[model.Package]{name: "Areas", judge: m.judgeClosed})
 		c = c.add("Check()", condition[model.Package]{name: "ImplementedBy", judge: m.judgeImplemented})
+		c = c.add("Check()", condition[model.Package]{name: "Areas", judge: m.judgeCycles})
 	}
 	c.text = r.text
 	c.check(t)
@@ -349,6 +354,9 @@ type areaModel struct {
 	held      map[*surface]map[string]string // the declarations each surface holds, by key, with their package
 	heldPkgs  map[*surface]map[string]bool
 	decls     map[*surface][][]surfaceDecl // the declarations each surface holds, by configuration
+	cycles    []allowedCycle
+	edges     map[edge]token.Pos // the edges between sibling areas, at the first reference of each
+	position  func(token.Pos) string
 }
 
 // model reads the areas of the rule, which judges the load load, whose packages all holds.
@@ -356,7 +364,7 @@ func (r Areas) model(load loadID, all map[string]bool) areaModel {
 	m := areaModel{
 		areas: r.areas, packages: map[*area]map[string]bool{}, chains: map[string][]*area{},
 		held: map[*surface]map[string]string{}, heldPkgs: map[*surface]map[string]bool{},
-		decls: map[*surface][][]surfaceDecl{},
+		decls: map[*surface][][]surfaceDecl{}, cycles: r.cycles, edges: map[edge]token.Pos{},
 	}
 	if len(r.areas) == 0 {
 		m.problems = append(m.problems, "no area, and a rule over no area proves nothing")
@@ -389,6 +397,7 @@ func (r Areas) model(load loadID, all map[string]bool) areaModel {
 			m.problems = append(m.problems, prefixed(label, m.internalProblems(s, all))...)
 		}
 	}
+	m.problems = append(m.problems, m.cycleProblems(r.cycles, inRule)...)
 	if len(m.problems) == 0 {
 		m.readNested()
 	}

@@ -36,7 +36,8 @@
 // from their packages; Area.Surface(name, selections...) a named part of an area, granted with For
 // or Public; and code.Areas(areas...).Check(t) refuses every reference that crosses into an area off
 // the surfaces granted to the referrer, at every area it enters, every surface that is not closed,
-// and every interface of a surface that the area its ImplementedBy names does not implement.
+// every interface of a surface that the area its ImplementedBy names does not implement, and every
+// cycle between sibling areas but those AllowCycle allows.
 // Check(t) reports: one t.Errorf per
 // violation, naming its file:line:col. A rule whose selection is empty fails unless the selection
 // Must() ends says AllowEmpty(), because a rule that matches nothing proves nothing.

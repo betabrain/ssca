@@ -35,10 +35,15 @@ func (m *areaModel) fileReferences(from string, file model.File) []finding {
 		if err != nil || spec.Name == nil || spec.Name.Name != "_" {
 			continue
 		}
+		refused := false
 		for _, entered := range m.entered(from, path) {
 			if detail := m.blankImport(entered, from, path); detail != "" {
 				found = append(found, finding{spec.Pos(), detail})
+				refused = true
 			}
+		}
+		if !refused {
+			m.recordEdge(from, path, spec.Pos())
 		}
 	}
 	info := file.Info()
@@ -52,10 +57,15 @@ func (m *areaModel) fileReferences(from string, file model.File) []finding {
 		if key == "" {
 			return true
 		}
+		refused := false
 		for _, entered := range m.entered(from, to) {
 			if detail := m.reference(entered, from, key); detail != "" {
 				found = append(found, finding{id.Pos(), detail})
+				refused = true
 			}
+		}
+		if !refused {
+			m.recordEdge(from, to, id.Pos())
 		}
 		return true
 	})

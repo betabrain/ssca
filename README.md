@@ -301,6 +301,10 @@ code.Areas(domain, persistence, http, cmd).Check(t)
   pointer (`[ImplementedBy]`); the surface must hold interfaces alone.
 - **`internal/`.** A surface whose package lies under an `internal` directory one of its users
   cannot import is refused, a contradiction of Go's own rule.
+- **Cycles.** No two sibling areas, nested directly in one area or in none, may reach each other
+  by the references that pass through their surfaces; a cycle is reported once, naming its areas
+  and each edge at its first reference. `code.Areas(...).AllowCycle(core, cmd, "decision …")`
+  leaves the references between two siblings out, and fails as stale once they form no cycle.
 - **Invalid arguments.** Areas and surfaces are handles, `For` and `Public` recording on the
   surface. Two areas of the same packages, two that overlap without nesting, an area or surface
   without a name or of nothing, a surface with neither `For` nor `Public` or with both, a grant to
