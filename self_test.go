@@ -117,7 +117,7 @@ func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	code := own(t)
 	surface := []string{
 		"Load", "Option", "Module", "Build", "OptOut", "LoadError", "LoadError.Error", "LoadError.Problems",
-		"Default", "Default.String", "Plugin", "Templates", "Skip", "Fallthrough", "NakedReturn", "Goto", "PackageVar", "Init",
+		"Default", "Default.String", "Plugin", "Templates", "Skip", "Fallthrough", "NakedReturn", "Goto", "PackageVar", "Init", "DocComment",
 		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
 		"Packages", "Packages.At", "Packages.Inside", "Packages.NameStartsWith", "Packages.NameEndsWith", "Packages.NameContains", "Packages.NameMatches", "Packages.Or", "Packages.And", "Packages.Except",
 		"Packages.Files", "Packages.Funcs", "Packages.Types", "Packages.Tests", "Packages.AllowEmpty", "Packages.Must",
@@ -128,40 +128,16 @@ func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 		"FileRule", "FileRule.NotImport", "FileRule.OnlyImport", "FileRule.NotCall", "FileRule.MatchName", "FileRule.Check",
 		"Funcs", "Funcs.Test", "Funcs.NonTest", "Funcs.Exported", "Funcs.Unexported", "Funcs.NameStartsWith", "Funcs.NameEndsWith", "Funcs.NameContains", "Funcs.NameMatches", "Funcs.Or", "Funcs.And", "Funcs.Except",
 		"Funcs.AllowEmpty", "Funcs.Must",
-		"FuncRule", "FuncRule.HaveDocComment", "FuncRule.MatchName", "FuncRule.Check",
+		"FuncRule", "FuncRule.MatchName", "FuncRule.Check",
 		"Types", "Types.Test", "Types.NonTest", "Types.Exported", "Types.Unexported", "Types.NameStartsWith", "Types.NameEndsWith", "Types.NameContains", "Types.NameMatches", "Types.Or", "Types.And", "Types.Except",
 		"Types.AllowEmpty", "Types.Must",
-		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.MatchName", "TypeRule.Check",
+		"TypeRule", "TypeRule.MatchName", "TypeRule.Check",
 		"Tests", "Tests.NameStartsWith", "Tests.NameEndsWith", "Tests.NameContains", "Tests.NameMatches", "Tests.Or", "Tests.And", "Tests.Except", "Tests.AllowEmpty", "Tests.Must",
 		"TestRule", "TestRule.MatchName", "TestRule.Check",
 	}
 
 	// Act
 	rule := code.Packages().At("10kpm/ssca").Must().ExportExactly(surface...)
-
-	// Assert
-	rule.Check(t)
-}
-
-func Test_c94xvz7f_OwnExportedFuncsAreDocumented(t *testing.T) {
-	t.Parallel()
-	// Arrange
-	code := own(t)
-
-	// Act
-	rule := code.Funcs().NonTest().Exported().Must().HaveDocComment()
-
-	// Assert
-	rule.Check(t)
-}
-
-func Test_cr87mm5c_OwnExportedTypesAreDocumented(t *testing.T) {
-	t.Parallel()
-	// Arrange
-	code := own(t)
-
-	// Act
-	rule := code.Types().NonTest().Exported().Must().HaveDocComment()
 
 	// Assert
 	rule.Check(t)

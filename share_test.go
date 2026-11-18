@@ -40,7 +40,9 @@ func Test_kn3vx0g0_ACodeSharedByParallelTestsJudgesAsOneOfItsOwn(t *testing.T) {
 			"ssca: testdata/skips/across/internal/testenv/testenv.go:7:6: function Need: name does not match ^$ [MatchName]",
 			"ssca: testdata/skips/across/internal/testenv/testenv.go:15:12: method Env.Require: name does not match ^$ [MatchName]",
 		}},
-		{"types", code.Types().NonTest().Must().HaveDocComment(), nil},
+		{"types", code.Types().NonTest().Must().MatchName("^$"), []string{
+			"ssca: testdata/skips/across/internal/testenv/testenv.go:12:6: type Env: name does not match ^$ [MatchName]",
+		}},
 		{"tests", code.Packages().At("across/a").Tests().Must().MatchName("^$"), []string{
 			"ssca: testdata/skips/across/a/a_test.go:10:6: test Test_aaaaaaaa_Direct: name does not match ^$ [MatchName]",
 			"ssca: testdata/skips/across/a/a_test.go:22:6: test Test_bbbbbbbb_Method: name does not match ^$ [MatchName]",
@@ -111,28 +113,28 @@ func Test_xaavhhhr_ALoadAfterAFileChangedLoadsAfresh(t *testing.T) {
 		change func(dir string) error
 		want   []string // the reports of Funcs().Must().MatchName("^$") after the change
 	}{
-		{"a file added", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n"}, func(dir string) error {
-			return os.WriteFile(filepath.Join(dir, "b.go"), []byte("package m\n\nfunc B() {}\n"), 0o600)
-		}, []string{"/a.go:3:6: function A: name does not match ^$ [MatchName]", "/b.go:3:6: function B: name does not match ^$ [MatchName]"}},
-		{"a file removed", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n", "b.go": "package m\n\nfunc B() {}\n"}, func(dir string) error {
+		{"a file added", map[string]string{"go.mod": goMod, "a.go": "package m\n\n// A is one.\nfunc A() {}\n"}, func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "b.go"), []byte("package m\n\n// B is one.\nfunc B() {}\n"), 0o600)
+		}, []string{"/a.go:4:6: function A: name does not match ^$ [MatchName]", "/b.go:4:6: function B: name does not match ^$ [MatchName]"}},
+		{"a file removed", map[string]string{"go.mod": goMod, "a.go": "package m\n\n// A is one.\nfunc A() {}\n", "b.go": "package m\n\n// B is one.\nfunc B() {}\n"}, func(dir string) error {
 			return os.Remove(filepath.Join(dir, "b.go"))
-		}, []string{"/a.go:3:6: function A: name does not match ^$ [MatchName]"}},
-		{"a file rewritten with another size", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n"}, func(dir string) error {
-			return os.WriteFile(filepath.Join(dir, "a.go"), []byte("package m\n\nfunc AB() {}\n"), 0o600)
-		}, []string{"/a.go:3:6: function AB: name does not match ^$ [MatchName]"}},
-		{"a file rewritten with its size, at a later time", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n"}, func(dir string) error {
+		}, []string{"/a.go:4:6: function A: name does not match ^$ [MatchName]"}},
+		{"a file rewritten with another size", map[string]string{"go.mod": goMod, "a.go": "package m\n\n// A is one.\nfunc A() {}\n"}, func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "a.go"), []byte("package m\n\n// AB is one.\nfunc AB() {}\n"), 0o600)
+		}, []string{"/a.go:4:6: function AB: name does not match ^$ [MatchName]"}},
+		{"a file rewritten with its size, at a later time", map[string]string{"go.mod": goMod, "a.go": "package m\n\n// A is one.\nfunc A() {}\n"}, func(dir string) error {
 			path := filepath.Join(dir, "a.go")
-			if err := os.WriteFile(path, []byte("package m\n\nfunc Z() {}\n"), 0o600); err != nil {
+			if err := os.WriteFile(path, []byte("package m\n\n// Z is one.\nfunc Z() {}\n"), 0o600); err != nil {
 				return err
 			}
 			return os.Chtimes(path, later, later)
-		}, []string{"/a.go:3:6: function Z: name does not match ^$ [MatchName]"}},
-		{"a package added in a new directory", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n"}, func(dir string) error {
+		}, []string{"/a.go:4:6: function Z: name does not match ^$ [MatchName]"}},
+		{"a package added in a new directory", map[string]string{"go.mod": goMod, "a.go": "package m\n\n// A is one.\nfunc A() {}\n"}, func(dir string) error {
 			if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
 				return err
 			}
-			return os.WriteFile(filepath.Join(dir, "sub", "s.go"), []byte("package sub\n\nfunc S() {}\n"), 0o600)
-		}, []string{"/a.go:3:6: function A: name does not match ^$ [MatchName]", "/sub/s.go:3:6: function S: name does not match ^$ [MatchName]"}},
+			return os.WriteFile(filepath.Join(dir, "sub", "s.go"), []byte("package sub\n\n// S is one.\nfunc S() {}\n"), 0o600)
+		}, []string{"/a.go:4:6: function A: name does not match ^$ [MatchName]", "/sub/s.go:4:6: function S: name does not match ^$ [MatchName]"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

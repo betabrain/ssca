@@ -382,13 +382,13 @@ func Test_ghw4g7y3_FailuresNameTheChainAsWritten(t *testing.T) {
 		}},
 		{"funcs", code.Packages().Files().Funcs().Test().NonTest().Exported().Unexported().NameStartsWith("R").NameEndsWith("n").
 			NameContains("u").NameMatches("^R").Or(code.Funcs()).And(code.Funcs().Exported()).Except(code.Funcs().Test()).
-			AllowEmpty().Must().HaveDocComment().MatchName("("), []string{
-			`ssca: Packages().Files().Funcs().Test().NonTest().Exported().Unexported().NameStartsWith("R").NameEndsWith("n").NameContains("u").NameMatches("^R").Or(Funcs()).And(Funcs().Exported()).Except(Funcs().Test()).AllowEmpty().Must().HaveDocComment().MatchName("("): MatchName("("): ` + regexpError,
+			AllowEmpty().Must().MatchName("("), []string{
+			`ssca: Packages().Files().Funcs().Test().NonTest().Exported().Unexported().NameStartsWith("R").NameEndsWith("n").NameContains("u").NameMatches("^R").Or(Funcs()).And(Funcs().Exported()).Except(Funcs().Test()).AllowEmpty().Must().MatchName("("): MatchName("("): ` + regexpError,
 		}},
 		{"types", code.Packages().Types().Test().NonTest().Exported().Unexported().NameStartsWith("E").NameEndsWith("e").
 			NameContains("n").NameMatches("^E").Or(code.Types()).And(code.Types().Exported()).Except(code.Types().Test()).
-			AllowEmpty().Must().HaveDocComment().MatchName("("), []string{
-			`ssca: Packages().Types().Test().NonTest().Exported().Unexported().NameStartsWith("E").NameEndsWith("e").NameContains("n").NameMatches("^E").Or(Types()).And(Types().Exported()).Except(Types().Test()).AllowEmpty().Must().HaveDocComment().MatchName("("): MatchName("("): ` + regexpError,
+			AllowEmpty().Must().MatchName("("), []string{
+			`ssca: Packages().Types().Test().NonTest().Exported().Unexported().NameStartsWith("E").NameEndsWith("e").NameContains("n").NameMatches("^E").Or(Types()).And(Types().Exported()).Except(Types().Test()).AllowEmpty().Must().MatchName("("): MatchName("("): ` + regexpError,
 		}},
 		{"tests", code.Packages().At("select/core").Files().Tests().NameStartsWith("T").NameEndsWith("e").NameContains("C").
 			NameMatches("^T").Or(code.Tests()).And(code.Packages().Tests()).Except(code.Tests().NameStartsWith("Fuzz")).AllowEmpty().

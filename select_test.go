@@ -402,9 +402,9 @@ func Test_ppzt0ra1_ExportedReadsAliasReceivers(t *testing.T) {
 	rec := record(t)
 	dir := writeModule(t, map[string]string{
 		"go.mod": "module aliasrecv\n\ngo 1.27\n",
-		"a.go": "package aliasrecv\n\n// T is a type.\ntype T struct{}\n\ntype alias = T\n\nfunc (alias) Close() {}\n\n" +
-			"type hidden struct{}\n\n// Shown shows hidden.\ntype Shown = hidden\n\nfunc (Shown) Peek() {}\n\nfunc (hidden) Hide() {}\n\n" +
-			"func (s (Shown)) Show() {}\n",
+		"a.go": "package aliasrecv\n\n// T is a type.\ntype T struct{}\n\ntype alias = T\n\n// Close closes.\nfunc (alias) Close() {}\n\n" +
+			"type hidden struct{}\n\n// Shown shows hidden.\ntype Shown = hidden\n\n// Peek peeks.\nfunc (Shown) Peek() {}\n\nfunc (hidden) Hide() {}\n\n" +
+			"// Show shows.\nfunc (s (Shown)) Show() {}\n",
 	})
 	code := loaded(t, ssca.Module(dir))
 
@@ -413,9 +413,9 @@ func Test_ppzt0ra1_ExportedReadsAliasReceivers(t *testing.T) {
 
 	// Assert
 	wantErrorsEndingIn(t, rec, []string{
-		"/a.go:8:14: method T.Close: name does not match ^$ [MatchName]",
-		"/a.go:15:14: method hidden.Peek: name does not match ^$ [MatchName]",
-		"/a.go:19:18: method hidden.Show: name does not match ^$ [MatchName]",
+		"/a.go:9:14: method T.Close: name does not match ^$ [MatchName]",
+		"/a.go:17:14: method hidden.Peek: name does not match ^$ [MatchName]",
+		"/a.go:22:18: method hidden.Show: name does not match ^$ [MatchName]",
 	})
 }
 

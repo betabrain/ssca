@@ -1,7 +1,6 @@
 package ssca_test
 
 import (
-	"strings"
 	"testing"
 
 	"10kpm/ssca"
@@ -237,107 +236,181 @@ func Test_tmnwbysy_TestsMatchNameReportsOthers(t *testing.T) {
 	}
 }
 
-func Test_cv0js45a_FuncsHaveDocCommentReportsMissingDocs(t *testing.T) {
+func Test_cv0js45a_LoadRefusesExportedFuncsWithoutDocComments(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/docs/bad", []string{
-			"ssca: testdata/conditions/docs/bad/docs.go:3:6: function Bare: no doc comment [HaveDocComment]",
-			"ssca: testdata/conditions/docs/bad/docs.go:6:6: function Wrong: doc comment does not start with Wrong [HaveDocComment]",
-			"ssca: testdata/conditions/docs/bad/docs.go:15:13: method Kind.String: doc comment does not start with String [HaveDocComment]",
-			"ssca: testdata/conditions/docs/bad/docs.go:39:6: function Directive: no doc comment [HaveDocComment]",
+			"testdata/conditions/docs/bad/docs.go:3:6: function docs.Bare: no doc comment [DocComment]",
+			"testdata/conditions/docs/bad/docs.go:6:6: function docs.Wrong: doc comment does not start with Wrong [DocComment]",
+			"testdata/conditions/docs/bad/docs.go:15:13: method docs.Kind.String: doc comment does not start with String [DocComment]",
+			"testdata/conditions/docs/bad/docs.go:18:6: function docs.Directive: no doc comment [DocComment]",
 		}},
 		{"good", "./testdata/conditions/docs/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			// Arrange
-			rec := record(t)
-			code := loaded(t, ssca.Module(tc.module))
+			// Arrange: nothing, the fixture module as it is; a directive is no doc comment, and the
+			// test files' unexported helpers are not judged.
 
 			// Act
-			code.Funcs().NonTest().Must().HaveDocComment().Check(rec)
+			_, err := ssca.Load(ssca.Module(tc.module))
 
 			// Assert
-			wantErrors(t, rec, tc.want)
+			wantProblems(t, err, tc.want)
 		})
 	}
 }
 
-func Test_hxky4zfz_TypesHaveDocCommentReportsMissingDocs(t *testing.T) {
+func Test_hxky4zfz_LoadRefusesExportedTypesWithoutDocComments(t *testing.T) {
 	t.Parallel()
-	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/docs/bad", []string{
-			"ssca: testdata/conditions/docs/bad/docs.go:17:6: type Naked: no doc comment [HaveDocComment]",
-			"ssca: testdata/conditions/docs/bad/docs.go:23:6: type Other: doc comment does not start with Other [HaveDocComment]",
-			"ssca: testdata/conditions/docs/bad/docs.go:28:2: type Loose: no doc comment [HaveDocComment]",
-			"ssca: testdata/conditions/docs/bad/docs.go:35:2: type Square: doc comment does not start with Square [HaveDocComment]",
-		}},
-		{"good", "./testdata/conditions/docs/good", nil},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			// Arrange
-			rec := record(t)
-			code := loaded(t, ssca.Module(tc.module))
+	// Arrange: Naked has no doc comment and Wrong's starts with another word; Thing, Other and Item
+	// start with an article, hidden is not exported.
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module kinds\n\ngo 1.27\n",
+		"kinds.go": "package kinds\n\ntype Naked struct{}\n\n// A Thing has an article.\ntype Thing struct{}\n\n" +
+			"// The Other has the other article.\ntype Other struct{}\n\n// An Item has the third.\ntype Item struct{}\n\n" +
+			"// Something else.\ntype Wrong struct{}\n\ntype hidden int\n",
+	})
 
-			// Act
-			code.Types().NonTest().Must().HaveDocComment().Check(rec)
+	// Act
+	_, err := ssca.Load(ssca.Module(dir))
 
-			// Assert
-			wantErrors(t, rec, tc.want)
-		})
-	}
+	// Assert
+	wantProblemsEndingIn(t, err, []string{
+		"/kinds.go:3:6: type kinds.Naked: no doc comment [DocComment]",
+		"/kinds.go:15:6: type kinds.Wrong: doc comment does not start with Wrong [DocComment]",
+	})
 }
 
-func Test_zksr9ysq_TypesHaveDocCommentReadsTheGroupsDoc(t *testing.T) {
+func Test_zksr9ysq_LoadReadsATypeGroupsDocComment(t *testing.T) {
 	t.Parallel()
 	// Arrange: Circle has no doc comment of its own, but its group's starts with its name; Square's
 	// group has one that does not; Loose's group has none.
-	rec := record(t)
 	dir := writeModule(t, map[string]string{
 		"go.mod": "module groups\n\ngo 1.27\n",
 		"groups.go": "package groups\n\n// Circle is documented by its group.\ntype (\n\tCircle int\n)\n\n" +
 			"// Shapes have a doc of their own, which starts with neither name.\ntype (\n\tSquare int\n" +
 			"\t// Line is documented itself.\n\tLine int\n)\n\ntype (\n\tLoose int\n)\n",
 	})
-	code := loaded(t, ssca.Module(dir))
 
 	// Act
-	code.Types().Must().HaveDocComment().Check(rec)
+	_, err := ssca.Load(ssca.Module(dir))
 
 	// Assert
-	want := []string{
-		"/groups.go:10:2: type Square: doc comment does not start with Square [HaveDocComment]",
-		"/groups.go:16:2: type Loose: no doc comment [HaveDocComment]",
-	}
-	if len(rec.fatals) != 0 || len(rec.errors) != len(want) ||
-		!strings.HasSuffix(rec.errors[0], want[0]) || !strings.HasSuffix(rec.errors[1], want[1]) {
-		t.Errorf("fatal failures %q and errors %q, want errors ending in %q", rec.fatals, rec.errors, want)
-	}
+	wantProblemsEndingIn(t, err, []string{
+		"/groups.go:10:2: type groups.Square: doc comment does not start with Square [DocComment]",
+		"/groups.go:16:2: type groups.Loose: no doc comment [DocComment]",
+	})
 }
 
-func Test_mfgxvy2g_TypesHaveDocCommentKeepsANameThatIsAnArticle(t *testing.T) {
+func Test_mfgxvy2g_LoadKeepsATypeNameThatIsAnArticle(t *testing.T) {
 	t.Parallel()
 	// Arrange: the types A, An and The are documented starting with their names; Box after an
 	// article; Lid after an article and another name.
-	rec := record(t)
 	dir := writeModule(t, map[string]string{
 		"go.mod": "module letters\n\ngo 1.27\n",
 		"letters.go": "package letters\n\n// A is the first letter.\ntype A int\n\n" +
 			"// An is an article, and the name of this type.\ntype An int\n\n// The is one too.\ntype The int\n\n" +
 			"// The Box has an article before its name.\ntype Box int\n\n// A Bin is another type.\ntype Lid int\n",
 	})
-	code := loaded(t, ssca.Module(dir))
 
 	// Act
-	code.Types().Must().HaveDocComment().Check(rec)
+	_, err := ssca.Load(ssca.Module(dir))
 
 	// Assert
-	const want = "/letters.go:16:6: type Lid: doc comment does not start with Lid [HaveDocComment]"
-	if len(rec.fatals) != 0 || len(rec.errors) != 1 || !strings.HasSuffix(rec.errors[0], want) {
-		t.Errorf("fatal failures %q and errors %q, want one error ending in %q", rec.fatals, rec.errors, want)
+	wantProblemsEndingIn(t, err, []string{
+		"/letters.go:16:6: type letters.Lid: doc comment does not start with Lid [DocComment]",
+	})
+}
+
+func Test_s1we6f63_LoadRefusesExportedConstsAndVarsWithoutDocComments(t *testing.T) {
+	t.Parallel()
+	// Arrange: ErrBare has no doc comment and Min's starts otherwise; the group of sizes covers
+	// Small, but Huge's own comment starts otherwise; in the group without a comment, Left's covers
+	// Left alone, and Up has none; down is not exported.
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module values\n\ngo 1.27\n",
+		"values.go": "package values\n\nimport \"errors\"\n\n// ErrGone is documented.\nvar ErrGone = errors.New(\"gone\")\n\n" +
+			"var ErrBare = errors.New(\"bare\")\n\n// Max is documented.\nconst Max = 3\n\n// the minimum.\nconst Min = 1\n\n" +
+			"// Sizes of things, a group's doc comment.\nconst (\n\tSmall = 1\n\t// Large is documented itself.\n\tLarge = 2\n" +
+			"\t// a wrong one.\n\tHuge = 3\n)\n\nvar (\n\t// Left is documented.\n\tLeft, Right = errors.New(\"l\"), errors.New(\"r\")\n" +
+			"\tUp          = errors.New(\"u\")\n\tdown        = errors.New(\"d\")\n)\n",
+	})
+
+	// Act
+	_, err := ssca.Load(ssca.Module(dir))
+
+	// Assert
+	wantProblemsEndingIn(t, err, []string{
+		"/values.go:8:5: var values.ErrBare: no doc comment [DocComment]",
+		"/values.go:14:7: const values.Min: doc comment does not start with Min [DocComment]",
+		"/values.go:22:2: const values.Huge: doc comment does not start with Huge [DocComment]",
+		"/values.go:27:8: var values.Right: doc comment does not start with Right [DocComment]",
+		"/values.go:28:2: var values.Up: no doc comment [DocComment]",
+	})
+}
+
+func Test_tgcgf0zc_LoadJudgesTheDocCommentsOfExportedNamesOfNonTestFilesOnly(t *testing.T) {
+	t.Parallel()
+	// Arrange: Shape.Area is the one name in reach without a doc comment. Out of reach: Shape's
+	// field and Namer's method, the method of the unexported shape, the exported names of a test
+	// file and of an external test file, and those of a package main.
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module reach\n\ngo 1.27\n",
+		"p/p.go": "package p\n\n// Shape is documented.\ntype Shape struct {\n\tWidth int\n}\n\n" +
+			"// Namer is documented.\ntype Namer interface {\n\tName() string\n}\n\ntype shape struct{}\n\n" +
+			"func (shape) Area() int { return 0 }\n\nfunc (s Shape) Area() int { return s.Width + shape{}.Area() }\n",
+		"p/p_test.go":      "package p\n\nfunc Helper() {}\n\n// Fake is documented, wrongly.\ntype Double int\n",
+		"p/x_test.go":      "package p_test\n\nconst Exported = 1\n",
+		"cmd/tool/main.go": "package main\n\nfunc Run() {}\n\ntype Flags int\n\nfunc main() { Run() }\n",
+	})
+
+	// Act
+	_, err := ssca.Load(ssca.Module(dir))
+
+	// Assert
+	wantProblemsEndingIn(t, err, []string{
+		"/p/p.go:17:16: method reach/p.Shape.Area: no doc comment [DocComment]",
+	})
+}
+
+func Test_ys3jst5d_OptOutOfDocCommentExcusesOneDeclaration(t *testing.T) {
+	t.Parallel()
+	dir := writeModule(t, map[string]string{
+		"go.mod":     "module optout\n\ngo 1.27\n",
+		"api/api.go": "package api\n\ntype Config struct{}\n\ntype Server struct{}\n\nfunc (Server) Start() {}\n\n// Done is documented.\nconst Done = 1\n",
+	})
+	const (
+		config = "/api/api.go:3:6: type optout/api.Config: no doc comment [DocComment]"
+		server = "/api/api.go:5:6: type optout/api.Server: no doc comment [DocComment]"
+		start  = "/api/api.go:7:15: method optout/api.Server.Start: no doc comment [DocComment]"
+	)
+	cases := []struct {
+		name    string
+		options []ssca.Option
+		want    []string
+	}{
+		{"refused", []ssca.Option{ssca.Module(dir)}, []string{config, server, start}},
+		{"opted out for one type", []ssca.Option{ssca.Module(dir), ssca.OptOut(ssca.DocComment, "optout/api.Server", "a fixture")}, []string{config, start}},
+		{"opted out for one method", []ssca.Option{ssca.Module(dir), ssca.OptOut(ssca.DocComment, "optout/api.Server.Start", "a fixture")}, []string{config, server}},
+		{"opted out for a documented name", []ssca.Option{ssca.Module(dir), ssca.OptOut(ssca.DocComment, "optout/api.Done", "documented")}, []string{
+			`OptOut(DocComment, "optout/api.Done", "documented"): stale: Load refuses nothing of DocComment in optout/api.Done`,
+			config, server, start,
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange: Config, Server and Server's method Start have no doc comment, Done has one; an
+			// opt-out of Server leaves Start refused, and one of Start leaves Server.
+
+			// Act
+			_, err := ssca.Load(tc.options...)
+
+			// Assert
+			wantProblemsEndingIn(t, err, tc.want)
+		})
 	}
 }
 
@@ -496,9 +569,9 @@ func Test_v6cqpvd5_InvalidOptOutsFailTheLoad(t *testing.T) {
 		options []ssca.Option
 		want    []string
 	}{
-		{"defaults", []ssca.Option{ssca.OptOut(0, "m.f", "r"), ssca.OptOut(ssca.Init+1, "m.f", "r")}, []string{
+		{"defaults", []ssca.Option{ssca.OptOut(0, "m.f", "r"), ssca.OptOut(ssca.DocComment+1, "m.f", "r")}, []string{
 			`OptOut(Default(0), "m.f", "r"): no default a Load can opt out of: name one of the Default constants`,
-			`OptOut(Default(9), "m.f", "r"): no default a Load can opt out of: name one of the Default constants`,
+			`OptOut(Default(10), "m.f", "r"): no default a Load can opt out of: name one of the Default constants`,
 		}},
 		{"reasons", []ssca.Option{ssca.OptOut(ssca.PackageVar, "m.v", ""), ssca.OptOut(ssca.Skip, "m.f", " \t")}, []string{
 			`OptOut(PackageVar, "m.v", ""): an empty reason`,
@@ -526,6 +599,10 @@ func Test_v6cqpvd5_InvalidOptOutsFailTheLoad(t *testing.T) {
 			`OptOut(PackageVar, "m._", "r"): invalid scope "m._": PackageVar opts out for a var, named by its package's import path and its name joined by a dot, path.name`,
 			`OptOut(Init, "m", "r"): invalid scope "m": Init opts out for the init functions of a package, named path.init`,
 			`OptOut(Init, "m.setup", "r"): invalid scope "m.setup": Init opts out for the init functions of a package, named path.init`,
+		}},
+		{"declarations", []ssca.Option{ssca.OptOut(ssca.DocComment, "10kpm/x/api", "r"), ssca.OptOut(ssca.DocComment, "m._", "r")}, []string{
+			`OptOut(DocComment, "10kpm/x/api", "r"): invalid scope "10kpm/x/api": DocComment opts out for a declaration, named by its package's import path and its name joined by a dot, path.Name, a method as path.Type.Name`,
+			`OptOut(DocComment, "m._", "r"): invalid scope "m._": DocComment opts out for a declaration, named by its package's import path and its name joined by a dot, path.Name, a method as path.Type.Name`,
 		}},
 		{"twice", []ssca.Option{ssca.OptOut(ssca.Skip, "m.f", "r"), ssca.OptOut(ssca.Goto, "m.f", "r"), ssca.OptOut(ssca.Skip, "m.f", "again")}, []string{
 			`OptOut(Skip, "m.f", "r") and OptOut(Skip, "m.f", "again") opt out of one default for one scope`,
@@ -602,7 +679,7 @@ func Test_cbh2g10x_LoadReadsSeparatedEmbedDirectives(t *testing.T) {
 		"go.mod": "module embeds\n\ngo 1.27\n",
 		"a.txt":  "hi\n",
 		"a.go": "package embeds\n\nimport _ \"embed\"\n\n//go:embed a.txt\n\n// Text is the greeting.\nvar Text string\n\n" +
-			"//go:embed a.txt\n/* a block comment */\nvar Block string\n\n// Other follows Block.\nvar Other string\n\n" +
+			"//go:embed a.txt\n/* Block is read across a block comment. */\nvar Block string\n\n// Other follows Block.\nvar Other string\n\n" +
 			"var (\n\t//go:embed a.txt\n\n\t// Grouped is in a group.\n\tGrouped string\n)\n",
 	})
 

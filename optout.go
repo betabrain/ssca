@@ -42,6 +42,12 @@ const (
 	// Init refuses a func init, test files included, as GO-10 has it. Its scope is the init
 	// functions of a package, path.init.
 	Init
+	// DocComment refuses an exported name of a non-test file, but in a package main, without a doc
+	// comment that starts with its name (GO-24): a function, a method of an exported type, a type,
+	// whose comment may start with A, An or The, a const and a var, a parenthesised group's doc
+	// comment standing for the specs without one. Its scope is the declaration, by name, path.Name,
+	// a method as path.Type.Name.
+	DocComment
 )
 
 // String names the default as Go source does, Default(n) for a value that is none of them.
@@ -63,6 +69,8 @@ func (d Default) String() string {
 		return "PackageVar"
 	case Init:
 		return "Init"
+	case DocComment:
+		return "DocComment"
 	default:
 		return fmt.Sprintf("Default(%d)", int(d))
 	}
