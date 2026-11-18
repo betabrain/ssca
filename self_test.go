@@ -75,8 +75,8 @@ func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	want := []string{
-		"aaa", "act", "assert", "calls", "docs", "early", "exports", "init", "members", "names", "notimport", "onlyimport",
-		"skip", "subtests", "table", "testcalls", "vars",
+		"aaa", "act", "assert", "calls", "docs", "early", "exports", "funccalls", "implements", "importedby", "init", "inside",
+		"members", "names", "notimport", "onlyimport", "references", "skip", "subtests", "table", "testcalls", "vars",
 	}
 
 	// Act
@@ -121,17 +121,19 @@ func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
 		"Packages", "Packages.At", "Packages.Inside", "Packages.NameStartsWith", "Packages.NameEndsWith", "Packages.NameContains", "Packages.NameMatches", "Packages.Or", "Packages.And", "Packages.Except",
 		"Packages.Files", "Packages.Funcs", "Packages.Types", "Packages.Tests", "Packages.AllowEmpty", "Packages.Must",
-		"PackageRule", "PackageRule.NotImport", "PackageRule.OnlyImport", "PackageRule.NotCall",
-		"PackageRule.MatchName", "PackageRule.ExportExactly", "PackageRule.Check",
+		"PackageRule", "PackageRule.NotImport", "PackageRule.OnlyImport", "PackageRule.NotCall", "PackageRule.NotReference",
+		"PackageRule.NotBeImportedBy", "PackageRule.OnlyBeImportedBy", "PackageRule.MatchName", "PackageRule.ExportExactly", "PackageRule.Check",
 		"Files", "Files.Test", "Files.NonTest", "Files.NameStartsWith", "Files.NameEndsWith", "Files.NameContains", "Files.NameMatches", "Files.Or", "Files.And", "Files.Except",
 		"Files.Funcs", "Files.Types", "Files.Tests", "Files.AllowEmpty", "Files.Must",
-		"FileRule", "FileRule.NotImport", "FileRule.OnlyImport", "FileRule.NotCall", "FileRule.MatchName", "FileRule.Check",
+		"FileRule", "FileRule.NotImport", "FileRule.OnlyImport", "FileRule.NotCall", "FileRule.NotReference", "FileRule.MatchName", "FileRule.Check",
 		"Funcs", "Funcs.Test", "Funcs.NonTest", "Funcs.Exported", "Funcs.Unexported", "Funcs.NameStartsWith", "Funcs.NameEndsWith", "Funcs.NameContains", "Funcs.NameMatches", "Funcs.Or", "Funcs.And", "Funcs.Except",
 		"Funcs.AllowEmpty", "Funcs.Must",
-		"FuncRule", "FuncRule.MatchName", "FuncRule.Check",
-		"Types", "Types.Test", "Types.NonTest", "Types.Exported", "Types.Unexported", "Types.NameStartsWith", "Types.NameEndsWith", "Types.NameContains", "Types.NameMatches", "Types.Or", "Types.And", "Types.Except",
+		"FuncRule", "FuncRule.NotCall", "FuncRule.NotReference", "FuncRule.BeInside", "FuncRule.MatchName", "FuncRule.Check",
+		"Types", "Types.Test", "Types.NonTest", "Types.Exported", "Types.Unexported", "Types.Implementing", "Types.NotImplementing",
+		"Types.Embedding", "Types.NotEmbedding", "Types.Interfaces", "Types.NonInterfaces",
+		"Types.NameStartsWith", "Types.NameEndsWith", "Types.NameContains", "Types.NameMatches", "Types.Or", "Types.And", "Types.Except",
 		"Types.AllowEmpty", "Types.Must",
-		"TypeRule", "TypeRule.MatchName", "TypeRule.Check",
+		"TypeRule", "TypeRule.Implement", "TypeRule.NotImplement", "TypeRule.BeInside", "TypeRule.MatchName", "TypeRule.Check",
 		"Tests", "Tests.NameStartsWith", "Tests.NameEndsWith", "Tests.NameContains", "Tests.NameMatches", "Tests.Or", "Tests.And", "Tests.Except", "Tests.AllowEmpty", "Tests.Must",
 		"TestRule", "TestRule.MatchName", "TestRule.Check",
 	}
@@ -342,6 +344,129 @@ func Test_vhwarqk2_OwnTestFilesLeaveDirectoryAndTemporaryFilesToTheTest(t *testi
 
 	// Act
 	rule := code.Files().Test().Must().NotCall("os.Chdir", "os.Unsetenv", "os.Clearenv", "os.MkdirTemp")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_t3ry8s5z_TheModelImportsNeitherTheLoaderNorThePublicPackage(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Packages().At("10kpm/ssca", "10kpm/ssca/internal/load").
+		Must().NotBeImportedBy(code.Packages().At("10kpm/ssca/internal/model"))
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_v4vh3q9q_OnlyThePublicPackageImportsTheLoader(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Packages().At("10kpm/ssca/internal/load").Must().OnlyBeImportedBy(code.Packages().At("10kpm/ssca"))
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_nbkvmhwh_OwnPackagesReferenceNeitherArgumentsNorStandardStreams(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Packages().Must().NotReference("os.Args", "os.Stdin", "os.Stdout", "os.Stderr")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_d8sbb8hj_OwnTestFilesReferenceNeitherArgumentsNorStandardStreams(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Files().Test().Must().NotReference("os.Args", "os.Stdin", "os.Stdout", "os.Stderr")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_f7mnvjtc_OwnFunctionsRecoverFromNothing(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Funcs().NonTest().Must().NotCall("recover")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_rzhgxkst_OnlyTheConfigurationsContextReadsTheDefaultBuildContext(t *testing.T) {
+	t.Parallel()
+	// Arrange: go/build.Default holds what go/build read from the environment, GOROOT and
+	// CGO_ENABLED among it; the loader's Config.context, the one place it enters, turns cgo off.
+	code := own(t)
+	context := code.Packages().At("10kpm/ssca/internal/load").Funcs().NonTest().NameMatches("^context$")
+
+	// Act
+	rule := code.Funcs().NonTest().Except(context).Must().NotReference("go/build.Default")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_x6m4wdqn_OwnConstructorsLieInTheInternalPackages(t *testing.T) {
+	t.Parallel()
+	// Arrange: the public package has no constructor; Load is the one way to a Code.
+	code := own(t)
+
+	// Act
+	rule := code.Funcs().NonTest().Exported().NameStartsWith("New").Must().BeInside("10kpm/ssca/internal")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_v7csag6b_OwnErrorTypesLieInThePublicPackage(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Types().NonTest().Implementing("error").Must().BeInside("10kpm/ssca")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_chzs8wzv_OwnTypesNamedErrorImplementError(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Types().NonTest().NameEndsWith("Error").Must().Implement("error")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_mhhaew6f_ModelTypesAreNeitherErrorsNorStringers(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Packages().At("10kpm/ssca/internal/model").Types().Must().NotImplement("error").NotImplement("fmt.Stringer")
 
 	// Assert
 	rule.Check(t)

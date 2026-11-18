@@ -548,3 +548,51 @@ func Test_zxgxnkkt_AllowEmptyCountsOnlyOnTheSelectionMustEnds(t *testing.T) {
 		})
 	}
 }
+
+func Test_nt4ggs24_TheArchitectureStepsCheckTheirArguments(t *testing.T) {
+	t.Parallel()
+	code := loaded(t, ssca.Module(kindsFixture))
+	const types = `ssca: Types().Implementing("").NotImplementing("os.File").Embedding("").NotEmbedding("sync.Nope").Implementing("kinds/gone.I").Embedding("Nope").Must().MatchName("^$"): `
+	const typeRule = `ssca: Types().Must().Implement("io.Nope").NotImplement("sync.Mutex").BeInside().BeInside("kinds/...", "./kinds"): `
+	const funcRule = `ssca: Funcs().Must().NotCall().NotReference().BeInside(): `
+	cases := []struct {
+		name string
+		rule checker
+		want []string
+	}{
+		{"the type selectors", code.Types().Implementing("").NotImplementing("os.File").Embedding("").NotEmbedding("sync.Nope").
+			Implementing("kinds/gone.I").Embedding("Nope").Must().MatchName("^$"), []string{
+			types + `Implementing(""): an empty name`,
+			types + `NotImplementing("os.File"): invalid name "os.File": os.File is no interface type`,
+			types + `Embedding(""): an empty name`,
+			types + `NotEmbedding("sync.Nope"): invalid name "sync.Nope": package sync declares no type Nope`,
+			types + `Implementing("kinds/gone.I"): invalid name "kinds/gone.I": no package kinds/gone in module kinds`,
+			types + `Embedding("Nope"): invalid name "Nope": Nope is no predeclared type, and a type is named with its package's path`,
+		}},
+		{"the conditions on types", code.Types().Must().Implement("io.Nope").NotImplement("sync.Mutex").BeInside().BeInside("kinds/...", "./kinds"), []string{
+			typeRule + `Implement("io.Nope"): invalid name "io.Nope": package io declares no type Nope`,
+			typeRule + `NotImplement("sync.Mutex"): invalid name "sync.Mutex": sync.Mutex is no interface type`,
+			typeRule + `BeInside(): no path`,
+			typeRule + `BeInside("kinds/...", "./kinds"): "kinds/..." is a pattern, and BeInside takes a path, which it reads as Inside does: "kinds" holds kinds and every package below it`,
+			typeRule + `BeInside("kinds/...", "./kinds"): invalid path "./kinds"`,
+		}},
+		{"the conditions on functions", code.Funcs().Must().NotCall().NotReference().BeInside(), []string{
+			funcRule + "NotCall(): no name",
+			funcRule + "NotReference(): no name",
+			funcRule + "BeInside(): no path",
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+
+			// Act
+			tc.rule.Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
