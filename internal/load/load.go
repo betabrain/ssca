@@ -1,6 +1,7 @@
 // Package load is ssca's edge: it finds a module's root from the working directory, reads its
 // go.mod, walks its directories, picks the files with go/build (cgo disabled), parses them with
-// go/parser and type-checks them with go/types, the standard library from GOROOT's source. The
+// go/parser and type-checks them with go/types, the standard library from GOROOT's source, and
+// refuses what could circumvent ssca's rules (refusals.go). The
 // standard library and the modules loaded against it are kept once per process and shared by
 // every Load (stdlib.go, cache.go). It is the only package of ssca that touches the file system,
 // and it runs no program.
@@ -44,11 +45,14 @@ import (
 // configuration that resolves it; and the function that names a file of the module, given by its
 // absolute path, relative to the working directory. Its error joins every problem it found, each
 // once, and every refusal: a file of a directory the walk lists that no configuration builds by
-// its constraints, its //go:build line or its name, is refused at its first line and column. The
-// problems are sorted by file, line and column, those that name no position first, every file
-// named relative to the working directory and every position as the file holds it, whatever
-// //line directives say; with several configurations, each problem that type-checking or parsing
-// found names the configurations that found it after it. A package of a module that go.mod
+// its constraints, its //go:build line or its name, is refused at its first line and column, and
+// the fixed defaults of refusals.go refuse a file that imports C, assembly and the other sources
+// go build hands to another tool, //go:linkname, an import of unsafe and a call through reflect by
+// name, each refusal once and naming no configuration. The problems are sorted by file, line and
+// column, those that name no position first, every file named relative to the working directory
+// and every position as the file holds it, whatever //line directives say; with several
+// configurations, each problem that type-checking or parsing found names the configurations that
+// found it after it. A package of a module that go.mod
 // requires is opaque (requires.go). A module is loaded once per process and configuration while
 // its files are unchanged, and a load that failed fails again (cache.go).
 func Load(dir string, configs []Config) ([]model.Module, types.Importer, func(string) string, error) {
@@ -171,6 +175,15 @@ func gather(configs []Config, results []result) ([]model.Module, types.Importer,
 	}
 	for _, path := range unbuiltByAll(results) {
 		problems = append(problems, filepath.ToSlash(path)+":1:1: no declared build configuration builds it [Unbuilt]")
+	}
+	refused := map[string]bool{}
+	for _, r := range results {
+		for _, refusal := range r.refused {
+			if !refused[refusal] {
+				refused[refusal] = true
+				problems = append(problems, refusal)
+			}
+		}
 	}
 	if len(problems) == 0 {
 		return modules, imports, nil
@@ -364,9 +377,9 @@ func newLoader(root string, std *stdlib, fset *token.FileSet) *loader {
 func (l *loader) loadDirs(dirs []string) result {
 	module, err := l.load(dirs)
 	if err != nil {
-		return result{err: err, unbuilt: l.unbuilt}
+		return result{err: err, unbuilt: l.unbuilt, refused: l.refused}
 	}
-	return result{module: module, imports: &importer{l: l}, unbuilt: l.unbuilt}
+	return result{module: module, imports: &importer{l: l}, unbuilt: l.unbuilt, refused: l.refused}
 }
 
 // loader holds the state of one load of a module and of its importer, which std keeps with the
@@ -387,6 +400,7 @@ type loader struct {
 	ignores  []string                  // the directory paths go.mod ignores, as written
 	opaque   map[token.Pos]bool        // the import paths, by position, of the module's imports of a required module
 	unbuilt  []string                  // the files of the walked directories the configuration's constraints leave out
+	refused  []string                  // the refusals of the fixed defaults (refusals.go), each naming its file by its absolute path
 	errs     []error
 }
 
@@ -419,9 +433,8 @@ type dir struct {
 	info   *types.Info // of the package as its non-test files build it, which its surface is
 	tinfo  *types.Info // of the variant with the in-package test files, nil without them
 	xinfo  *types.Info
-	// unparsed tells that a non-test file did not parse; complete that the directory holds no
-	// source but Go's, so that go build tells the compiler it has the whole package.
-	unparsed, complete bool
+	// unparsed tells that a non-test file did not parse.
+	unparsed bool
 }
 
 // name is how the loader names a path in what it reports: absolute and slash-separated, until
@@ -570,6 +583,7 @@ func (l *loader) load(dirs []string) (model.Module, error) {
 		l.checkVariants(d)
 	}
 	l.checkBuild(walked)
+	l.refuseReflect(walked)
 	if len(l.errs) > 0 {
 		return model.Module{}, l.joined()
 	}
@@ -613,12 +627,19 @@ func (l *loader) joined() error {
 
 // parseDir picks and parses the files of a module directory once; found is false when the
 // directory holds no Go package. For a directory the walk lists, walked, it records the files the
-// configuration's constraints leave out.
+// configuration's constraints leave out. It refuses what the fixed defaults refuse in the files it
+// picks, the test files of a walked directory alone among those it parses (refusals.go). A file
+// that imports C is refused and kept from go/build, which would leave it out, cgo being disabled,
+// or fail on it, in a test file.
 func (l *loader) parseDir(path, directory string, walked bool) (*dir, bool) {
 	if d, ok := l.dirs[path]; ok {
 		return d, true
 	}
-	pkg, err := l.ctxt.ImportDir(directory, 0)
+	ctxt := l.ctxt
+	if cgo := l.scanDir(directory, walked); len(cgo) > 0 {
+		ctxt.ReadDir = func(directory string) ([]fs.FileInfo, error) { return readDirWithout(directory, cgo) }
+	}
+	pkg, err := ctxt.ImportDir(directory, 0)
 	if walked && pkg != nil {
 		l.unbuilt = append(l.unbuilt, l.leftOut(directory, pkg.IgnoredGoFiles)...)
 	}
@@ -636,20 +657,46 @@ func (l *loader) parseDir(path, directory string, walked bool) (*dir, bool) {
 	d.tests = l.parseFiles(directory, pkg.TestGoFiles, parser.ParseComments, l.name)
 	d.xtests = l.parseFiles(directory, pkg.XTestGoFiles, parser.ParseComments, l.name)
 	d.unparsed = len(d.files) < len(pkg.GoFiles)
-	d.complete = len(slices.Concat(pkg.CgoFiles, pkg.CFiles, pkg.CXXFiles, pkg.MFiles, pkg.FFiles, pkg.SFiles,
-		pkg.SysoFiles, pkg.SwigFiles, pkg.SwigCXXFiles)) == 0
 	for _, file := range slices.Concat(d.files, d.tests, d.xtests) {
 		l.checkInternal(path, file)
 		l.markOpaque(file)
+	}
+	refused := d.files
+	if walked {
+		refused = slices.Concat(d.files, d.tests, d.xtests)
+	}
+	for _, file := range refused {
+		l.refuseSyntax(file)
 	}
 	l.dirs[path] = d
 	return d, true
 }
 
+// readDirWithout reads directory as go/build's Context.ReadDir does, sorted by name, without the
+// files named hidden.
+func readDirWithout(directory string, hidden []string) ([]fs.FileInfo, error) {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return nil, err
+	}
+	infos := make([]fs.FileInfo, 0, len(entries))
+	for _, entry := range entries {
+		if slices.Contains(hidden, entry.Name()) {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return nil, err
+		}
+		infos = append(infos, info)
+	}
+	return infos, nil
+}
+
 // leftOut returns the absolute paths of the files of directory, of those go/build ignored, that
 // the configuration's constraints leave out, by a //go:build line or the file's name: go/build also
-// ignores a file that imports C, cgo being disabled, and a file of package documentation, which
-// match the constraints and are no file a configuration leaves out.
+// ignores a file of package documentation, which matches the constraints and is no file a
+// configuration leaves out; a file that imports C and that they build parseDir keeps from it.
 func (l *loader) leftOut(directory string, ignored []string) []string {
 	var out []string
 	for _, name := range ignored {

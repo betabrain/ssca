@@ -14,9 +14,10 @@
 // Load loads the module the test runs in, or with Module(dir) the module whose root is dir, every
 // package of it with its test files, for the host's build configuration or for each one a
 // Build(target, tags...) declares, judging the union; it takes no test and returns the Code, or a
-// LoadError listing every problem and every refusal of its defaults, such as a file no declared
-// configuration builds. A chain starts on the loaded Code (Packages, Files, Funcs, Types, Tests)
-// and steps down only, Packages to Files to Funcs, Types or Tests, any step skippable, each step
+// LoadError listing every problem and every refusal of its defaults: a file no declared
+// configuration builds, a file importing C, assembly and the other sources go build hands to
+// another tool, //go:linkname, unsafe, and calls through reflect by name. A chain starts on the
+// loaded Code (Packages, Files, Funcs, Types, Tests) and steps down only, Packages to Files to Funcs, Types or Tests, any step skippable, each step
 // holding every unit inside the selection, test files' included. Selectors keep part of a selection: At and
 // Inside by package path, failing the rule for a path that matches nothing; Test and NonTest,
 // Exported and Unexported; and the name selectors. Or, And and Except combine two selections of one

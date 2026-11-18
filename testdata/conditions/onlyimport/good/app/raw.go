@@ -1,3 +1,3 @@
 package app
 
-import _ "unsafe"
+import _ "embed"

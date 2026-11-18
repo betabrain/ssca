@@ -38,13 +38,22 @@ type Code struct {
 // not: a package of a module that go.mod does not require, a nested module's included, a package
 // of cmd, the go command's own module, an internal package Go's rule forbids, a malformed import
 // path, a program from another directory, or, from an in-package test file, a package that imports
-// the package under test. It fails as go build does on a function without a body in a package of
-// Go files alone, on an import of a required package that its file uses nothing of, and on two
-// import paths that differ only in case. Load also refuses what would let a rule pass on code it
-// never saw, each refusal a problem of the LoadError, file:line:col: detail [Rule]: a file of the
-// module that no declared configuration builds, by its //go:build line or its _GOOS or _GOARCH
-// name, a test file included, is refused at its first line ([Unbuilt]); a file that a
-// configuration leaves out only because it imports C is not loaded either, cgo being disabled. A
+// the package under test. It fails as go build does on a function without a body, but one a
+// //go:wasmimport directive imports, on an import of a required package that its file uses
+// nothing of, and on two import paths that differ only in case. Load also refuses what would let a
+// rule pass on code it never saw, each refusal a problem of the LoadError, file:line:col: detail
+// [Rule], by defaults that have no opt-out and hold for non-test and test files alike: a file of
+// the module that no declared configuration builds, by its //go:build line or its _GOOS or _GOARCH
+// name, is refused at its first line ([Unbuilt]); a file that a configuration builds and that
+// imports C, at that import, read though cgo is disabled and not type-checked ([Cgo]); in a
+// package's directory, a file go build hands to the assembler ([Assembly]) or to another tool, C,
+// C++, Fortran, SWIG or a system object ([OtherSource]), at its first line, whatever the
+// constraints say of it; a //go:linkname directive ([Linkname]); an import of unsafe ([Unsafe]);
+// and a use, called or taken as a value, of a method of reflect that reaches code by name,
+// (reflect.Value).Call, CallSlice, Method and MethodByName and (reflect.Type).Method and
+// MethodByName, or of an interface's or constraint's method of the same name and signature, which
+// a reflect value can stand behind ([ReflectByName]). A refusal is listed once, however many
+// configurations read its file, and names none of them. A
 // package of a module that go.mod requires is opaque: Load reads none of its files, and what the
 // module takes from it carries no type, so no condition can name it; nor do the members a type of
 // the module gains from an opaque type it embeds, nor the names a file takes from one it

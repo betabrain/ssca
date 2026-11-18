@@ -823,26 +823,6 @@ func Test_yk09wxp3_NotCallOnTheZeroCodeAcceptsOnlyBuiltins(t *testing.T) {
 	})
 }
 
-func Test_x2cjm6xg_NotCallNamesBuiltinsOfUnsafeByTheirPackage(t *testing.T) {
-	t.Parallel()
-	// Arrange: a file uses unsafe.Sizeof, and a function of its own named Sizeof.
-	rec := record(t)
-	dir := writeModule(t, map[string]string{
-		"go.mod": "module sizes\n\ngo 1.27\n",
-		"a.go": "package sizes\n\nimport \"unsafe\"\n\n// Size is the size of an int.\nconst Size = unsafe.Sizeof(0)\n\n" +
-			"// Sizeof is not unsafe's.\nfunc Sizeof() int { return 0 }\n\nvar _ = Sizeof()\n",
-	})
-	code := loaded(t, ssca.Module(dir))
-
-	// Act
-	code.Files().Must().NotCall("unsafe.Sizeof").Check(rec)
-
-	// Assert
-	if len(rec.fatals) != 0 || len(rec.errors) != 1 || !strings.HasSuffix(rec.errors[0], "/a.go:6:14: uses unsafe.Sizeof [NotCall]") {
-		t.Errorf("fatal failures %q and errors %q, want one error for the use at a.go:6:14", rec.fatals, rec.errors)
-	}
-}
-
 func Test_hebwydbe_NotCallNamesAGenericTypesMethodByItsOrigin(t *testing.T) {
 	t.Parallel()
 	// Arrange: Load calls the method Load of atomic.Pointer[int], and Value takes that of

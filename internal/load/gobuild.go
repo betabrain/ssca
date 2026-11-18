@@ -10,7 +10,7 @@ import (
 )
 
 // What go build rejects that the type-checker accepts: an import of a program, a function without
-// a body in a package the compiler is given whole, and two import paths that differ only in case.
+// a body, and two import paths that differ only in case.
 
 // checkBuild records what go build or go test would reject in the packages a Load builds beyond
 // the type-checker's errors: the walked packages with their test files, and the packages of the
@@ -24,13 +24,12 @@ func (l *loader) checkBuild(walked []*dir) {
 			files = slices.Concat(d.files, d.tests)
 			for _, file := range d.xtests {
 				l.importsOfPrograms(d, file)
-				// An external test package is compiled alone, with no source but its Go files.
-				l.missingBodies(file, true)
+				l.missingBodies(file)
 			}
 		}
 		for _, file := range files {
 			l.importsOfPrograms(d, file)
-			l.missingBodies(file, d.complete)
+			l.missingBodies(file)
 		}
 	}
 	for i, path := range paths {
@@ -55,41 +54,22 @@ func (l *loader) importsOfPrograms(d *dir, file *ast.File) {
 	}
 }
 
-// missingBodies records each function of file declared without a body that go build rejects when
-// the package is complete, holding no source but Go's, such as the assembly a body may be written
-// in. A function that a //go:linkname directive of its file names, or that a //go:wasmimport
-// directive imports, may have none; an init or a generic function without one the type-checker
-// reports in any package.
-func (l *loader) missingBodies(file *ast.File, complete bool) {
-	if !complete {
-		return
-	}
-	linked := linknamed(file)
+// missingBodies records each function of file declared without a body, which go build rejects:
+// whatever else the package's directory holds, since the assembly or other source that could give
+// one a body is refused (refusals.go), and whatever directive names it, since a //go:linkname is
+// refused too; but a function that a //go:wasmimport directive imports, which the host gives its
+// body. An init or a generic function without one the type-checker reports.
+func (l *loader) missingBodies(file *ast.File) {
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok || fn.Body != nil || fn.Recv == nil && fn.Name.Name == "init" || fn.Type.TypeParams != nil {
 			continue
 		}
-		if fn.Recv == nil && linked[fn.Name.Name] || hasDirective(fn.Doc, "//go:wasmimport ") {
+		if hasDirective(fn.Doc, "//go:wasmimport ") {
 			continue
 		}
 		l.errs = append(l.errs, fmt.Errorf("%s: missing function body", l.fset.PositionFor(fn.Name.Pos(), false)))
 	}
-}
-
-// linknamed returns the local names the //go:linkname directives of file name.
-func linknamed(file *ast.File) map[string]bool {
-	names := map[string]bool{}
-	for _, group := range file.Comments {
-		for _, comment := range group.List {
-			if rest, ok := strings.CutPrefix(comment.Text, "//go:linkname "); ok {
-				if fields := strings.Fields(rest); len(fields) > 0 {
-					names[fields[0]] = true
-				}
-			}
-		}
-	}
-	return names
 }
 
 // hasDirective reports whether a comment group holds a line that starts with directive.

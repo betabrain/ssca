@@ -27,7 +27,7 @@ func Test_z3ydpykt_OnlyTheLoaderTouchesTheFileSystem(t *testing.T) {
 
 func Test_vj6j1prn_NoFileImportsC(t *testing.T) {
 	t.Parallel()
-	// Arrange: nothing, the files are read as they are; Load cannot see a cgo file.
+	// Arrange: nothing, the files are read as they are, as go/parser reads them.
 
 	// Act
 	imports, err := importsOf(".")

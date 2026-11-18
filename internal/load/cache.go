@@ -36,12 +36,13 @@ type moduleKey struct {
 
 // result is what one load of a module for one configuration gave: the module and its importer, or
 // the problems found; and, either way, the files of the directories its walk lists that the
-// configuration's constraints leave out.
+// configuration's constraints leave out, and the refusals of the fixed defaults.
 type result struct {
 	module  model.Module
 	imports types.Importer
 	err     error    // the problems, joined, naming files by their absolute paths
 	unbuilt []string // absolute paths
+	refused []string // each naming its file by its absolute path
 }
 
 // fileSets holds the file set of each module key, which the loads of that key under every

@@ -63,6 +63,24 @@ ssca's *defaults*, rules `Load` applies to every load; it has no opt-out. The pr
 several configurations each problem of parsing or type-checking names the configurations that
 found it, `(in darwin/arm64 -tags=integration; linux/amd64)`.
 
+The other fixed defaults refuse what would give a function code no Go file shows, or reach a
+declaration by no reference a rule can see, in non-test and test files alike (backlog
+`w4bt9vx2`). Each refusal is listed once, however many configurations read its file, and names
+none of them:
+
+| Refuses | Where | Rule |
+|---|---|---|
+| a file that imports `C`, read though cgo is off, not type-checked | the import | `[Cgo]` |
+| assembly: `.s`, `.S`, `.sx`, whatever the constraints say of it | the file's first line | `[Assembly]` |
+| another source go build hands to a tool: C, C++, Objective-C, headers, Fortran, SWIG, `.syso` | the file's first line | `[OtherSource]` |
+| a `//go:linkname` directive | the directive | `[Linkname]` |
+| an import of `unsafe`, blank and dot imports included | the import | `[Unsafe]` |
+| a use of `reflect.Value`'s `Call`, `CallSlice`, `Method` or `MethodByName`, or `reflect.Type`'s `Method` or `MethodByName`, or of an interface's or constraint's method of the same name and signature | the method's name | `[ReflectByName]` |
+
+`reflect.DeepEqual`, `reflect.TypeOf` and the other uses of `reflect` reach nothing by name and
+load. A file or directory whose name starts with `_` or `.`, which go build ignores, and a
+directory without a `.go` file are not judged.
+
 A selection starts on the `Code` and steps down, never up: `Packages()`, then `Files()`, then
 `Funcs()`, `Types()` or `Tests()`, any step skippable, each holding every unit inside the
 selection, test files' included (`core.Funcs().NonTest()` for product code alone). Selectors keep
@@ -131,7 +149,8 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   not require fails the load.
 - **What `go build` rejects is matched, not run.** Load runs no program, so it makes `go build`'s
   own checks itself: malformed import paths, by the rules of `golang.org/x/mod`; imports of a
-  program; functions without a body where no assembly could supply one; import paths that differ
+  program; functions without a body, but one a `//go:wasmimport` directive imports, since the
+  assembly and the `//go:linkname` that could supply one are refused; import paths that differ
   only in case, told from the paths loaded, as `go` tells them.
 - **The standard library and the loaded modules stay in memory.** The standard library is
   type-checked once per test process and build configuration, and each module once per
@@ -148,8 +167,14 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   parse or type-check fails every `Load` of it, also for a rule that judges other packages.
 - **What a configuration builds is go/build's reading of it.** A declared target other than the
   host's takes the experiments Go enables by default for it and no architecture feature level
-  (`amd64.v3` and the like), which `go/build` gives only for the host; a file that imports `C`
-  is left out, cgo being off in every configuration.
+  (`amd64.v3` and the like), which `go/build` gives only for the host. cgo is off in every
+  configuration, so a file that imports `C` is never built: it is read and refused instead.
+- **What reaches code through reflect is read by type.** A use of one of the refused methods is
+  told by the type that declares it, so an alias, a method value, a method expression and a
+  method promoted from an embedded `reflect.Value` are refused; so is a method of an interface or
+  constraint with the same name and signature, which a reflect value can stand behind. A reflect
+  value passed on through a method of another name, or into a required module, which stays
+  opaque, is not followed.
 - **What a test phase is.** `HaveOneAct` wants the Act and Assert markers in the body's own block
   and reads the one statement between them; `HaveAssertion` reads the statements after the Assert
   marker in the innermost block, or case clause of a `switch` or `select`, that holds it. An
