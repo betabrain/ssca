@@ -310,9 +310,10 @@ func (c Code) Areas(areas ...Area) Areas {
 
 // Areas is the rule over areas that Code.Areas starts.
 type Areas struct {
-	code  Code
-	areas []*area
-	text  string
+	code   Code
+	areas  []*area
+	cycles []allowedCycle
+	text   string
 }
 
 // Check reports through t every invalid argument of the areas, their surfaces and their grants;

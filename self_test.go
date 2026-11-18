@@ -113,13 +113,13 @@ func Test_bf8nnsfa_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
 
 func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
-	// Arrange: the surface criterion r632wy8x of ssca's interface decision states.
+	// Arrange: the surface criterion bpncp6k4 of ssca's interface decision states.
 	code := own(t)
 	surface := []string{
 		"Load", "Option", "Module", "Build", "OptOut", "LoadError", "LoadError.Error", "LoadError.Problems",
 		"Default", "Default.String", "Plugin", "Templates", "Skip", "Fallthrough", "NakedReturn", "Goto", "PackageVar", "Init", "DocComment", "Ignored",
 		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests", "Code.Area", "Code.Areas",
-		"Area", "Area.Surface", "Surface", "Surface.For", "Surface.Public", "Surface.ImplementedBy", "Selection", "SurfaceNames", "Areas", "Areas.Check",
+		"Area", "Area.Surface", "Surface", "Surface.For", "Surface.Public", "Surface.ImplementedBy", "Selection", "SurfaceNames", "Areas", "Areas.AllowCycle", "Areas.Check",
 		"Packages", "Packages.At", "Packages.Inside", "Packages.NameStartsWith", "Packages.NameEndsWith", "Packages.NameContains", "Packages.NameMatches", "Packages.Or", "Packages.And", "Packages.Except",
 		"Packages.Files", "Packages.Funcs", "Packages.Types", "Packages.Tests", "Packages.AllowEmpty", "Packages.Must",
 		"PackageRule", "PackageRule.NotImport", "PackageRule.OnlyImport", "PackageRule.NotCall", "PackageRule.NotReference",
