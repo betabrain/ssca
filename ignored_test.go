@@ -8,7 +8,7 @@ import (
 
 // The opt-out of a generator script's refusal (backlog cnfh94z7): a file behind //go:build ignore,
 // which no declared configuration builds, is refused as every unbuilt file is, and an opt-out of
-// Ignored names it by its path relative to the module's root.
+// Ignored names it by its package's import path joined with its name (backlog d08etx4b).
 
 func Test_qf1g8etz_OptOutOfIgnoredExcusesOneGeneratorScript(t *testing.T) {
 	t.Parallel()
@@ -26,11 +26,11 @@ func Test_qf1g8etz_OptOutOfIgnoredExcusesOneGeneratorScript(t *testing.T) {
 		want    []string
 	}{
 		{"refused", []ssca.Option{ssca.Module(dir)}, []string{"/other/gen.go" + unbuilt, "/tool/gen.go" + unbuilt}},
-		{"opted out for one file", []ssca.Option{ssca.Module(dir), ssca.OptOut(ssca.Ignored, "tool/gen.go", "generates the tables")}, []string{
+		{"opted out for one file", []ssca.Option{ssca.Module(dir), ssca.OptOut(ssca.Ignored, "x/tool/gen.go", "generates the tables")}, []string{
 			"/other/gen.go" + unbuilt,
 		}},
 		{"opted out for both", []ssca.Option{
-			ssca.Module(dir), ssca.OptOut(ssca.Ignored, "tool/gen.go", "generates the tables"), ssca.OptOut(ssca.Ignored, "other/gen.go", "generates more"),
+			ssca.Module(dir), ssca.OptOut(ssca.Ignored, "x/tool/gen.go", "generates the tables"), ssca.OptOut(ssca.Ignored, "x/other/gen.go", "generates more"),
 		}, []string{}},
 	}
 	for _, tc := range cases {
@@ -54,21 +54,21 @@ func Test_j5pnsx31_AnOptOutOfIgnoredIsStaleWithoutTheConstraintOrWhenBuilt(t *te
 		"go.mod": goMod, "a.go": "package m\n", "gen.go": "//go:build ignore\n\npackage m\n",
 		"lin.go": "//go:build linux\n\npackage m\n",
 	})
-	gen := ssca.OptOut(ssca.Ignored, "gen.go", "generates")
+	gen := ssca.OptOut(ssca.Ignored, "m/gen.go", "generates")
 	cases := []struct {
 		name    string
 		options []ssca.Option
 		want    []string
 	}{
-		{"no constraint", []ssca.Option{ssca.Module(dir), ssca.Build("linux/amd64"), gen, ssca.OptOut(ssca.Ignored, "a.go", "built")}, []string{
-			`OptOut(Ignored, "a.go", "built"): stale: Load refuses nothing of Ignored in a.go`,
+		{"no constraint", []ssca.Option{ssca.Module(dir), ssca.Build("linux/amd64"), gen, ssca.OptOut(ssca.Ignored, "m/a.go", "built")}, []string{
+			`OptOut(Ignored, "m/a.go", "built"): stale: Load refuses nothing of Ignored in m/a.go`,
 		}},
-		{"another constraint", []ssca.Option{ssca.Module(dir), ssca.Build("darwin/arm64"), gen, ssca.OptOut(ssca.Ignored, "lin.go", "linux")}, []string{
-			`OptOut(Ignored, "lin.go", "linux"): stale: Load refuses nothing of Ignored in lin.go`,
+		{"another constraint", []ssca.Option{ssca.Module(dir), ssca.Build("darwin/arm64"), gen, ssca.OptOut(ssca.Ignored, "m/lin.go", "linux")}, []string{
+			`OptOut(Ignored, "m/lin.go", "linux"): stale: Load refuses nothing of Ignored in m/lin.go`,
 			"/lin.go" + unbuilt,
 		}},
 		{"built by a declared configuration", []ssca.Option{ssca.Module(dir), ssca.Build("linux/amd64"), ssca.Build("linux/amd64", "ignore"), gen}, []string{
-			`OptOut(Ignored, "gen.go", "generates"): stale: Load refuses nothing of Ignored in gen.go`,
+			`OptOut(Ignored, "m/gen.go", "generates"): stale: Load refuses nothing of Ignored in m/gen.go`,
 		}},
 	}
 	for _, tc := range cases {
@@ -97,9 +97,10 @@ func Test_rx5jfbhe_AnOptOutOfIgnoredNamingNoFileOfTheModuleFailsTheLoad(t *testi
 		"testdata/gen.go": gen, "nested/go.mod": "module nested\n\ngo 1.27\n", "nested/n.go": "package nested\n", "nested/gen.go": gen,
 	})
 	options := []ssca.Option{
-		ssca.Module(dir), ssca.OptOut(ssca.Ignored, "tool/none.go", "no such file"), ssca.OptOut(ssca.Ignored, "tool", "a directory"),
-		ssca.OptOut(ssca.Ignored, "testdata/gen.go", "a fixture"), ssca.OptOut(ssca.Ignored, "nested/gen.go", "another module"),
-		ssca.OptOut(ssca.Ignored, "tool/gen.go", "generates"),
+		ssca.Module(dir), ssca.OptOut(ssca.Ignored, "m/tool/none.go", "no such file"), ssca.OptOut(ssca.Ignored, "tool/gen.go", "relative"),
+		ssca.OptOut(ssca.Ignored, "other/gen.go", "another path"), ssca.OptOut(ssca.Ignored, "m/tool", "a directory"),
+		ssca.OptOut(ssca.Ignored, "m/testdata/gen.go", "a fixture"), ssca.OptOut(ssca.Ignored, "m/nested/gen.go", "another module"),
+		ssca.OptOut(ssca.Ignored, "m/tool/gen.go", "generates"),
 	}
 
 	// Act
@@ -107,9 +108,11 @@ func Test_rx5jfbhe_AnOptOutOfIgnoredNamingNoFileOfTheModuleFailsTheLoad(t *testi
 
 	// Assert
 	wantProblems(t, err, []string{
-		`OptOut(Ignored, "tool/none.go", "no such file"): its scope names no file of the module`,
-		`OptOut(Ignored, "tool", "a directory"): its scope names a directory, not a file`,
-		`OptOut(Ignored, "testdata/gen.go", "a fixture"): its scope names a file of no directory the module's walk lists`,
-		`OptOut(Ignored, "nested/gen.go", "another module"): its scope names a file of no directory the module's walk lists`,
+		`OptOut(Ignored, "m/tool/none.go", "no such file"): its scope names no file of the module`,
+		`OptOut(Ignored, "tool/gen.go", "relative"): its scope names no file of the module`,
+		`OptOut(Ignored, "other/gen.go", "another path"): its scope names no file of the module`,
+		`OptOut(Ignored, "m/tool", "a directory"): its scope names a directory, not a file`,
+		`OptOut(Ignored, "m/testdata/gen.go", "a fixture"): its scope names a file of no directory the module's walk lists`,
+		`OptOut(Ignored, "m/nested/gen.go", "another module"): its scope names a file of no directory the module's walk lists`,
 	})
 }
