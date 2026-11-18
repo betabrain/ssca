@@ -465,14 +465,14 @@ func inits(file model.File) []finding {
 	return found
 }
 
-// withNameMatching adds HaveNameMatching; named returns a unit's label, name and position.
-func withNameMatching[U any](c chain[U], expr string, named func(U) (label, name string, pos token.Pos)) chain[U] {
-	text := call("HaveNameMatching", quoted([]string{expr})...)
+// withMatchName adds MatchName; named returns a unit's label, name and position.
+func withMatchName[U any](c chain[U], expr string, named func(U) (label, name string, pos token.Pos)) chain[U] {
+	text := call("MatchName", quoted([]string{expr})...)
 	re, err := regexp.Compile(expr)
 	if err != nil {
 		return c.invalid(text, "invalid regexp: "+err.Error())
 	}
-	return c.with(text, "HaveNameMatching", func(units []U) []finding {
+	return c.with(text, "MatchName", func(units []U) []finding {
 		var found []finding
 		for _, unit := range units {
 			label, name, pos := named(unit)

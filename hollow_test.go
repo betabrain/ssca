@@ -21,7 +21,7 @@ func Test_af343ayp_NotSkipSeesSkipsThroughInterfaces(t *testing.T) {
 	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().That().InPackage("hollow/skips").Must().NotSkip().Check(rec)
+	code.Packages().At("hollow/skips").Tests().Must().NotSkip().Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
@@ -40,7 +40,7 @@ func Test_x8kv6hy8_HaveAssertionReportsGoto(t *testing.T) {
 	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().That().InPackage("hollow/gotos").Must().HaveAssertion().Check(rec)
+	code.Packages().At("hollow/gotos").Tests().Must().HaveAssertion().Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
@@ -61,7 +61,7 @@ func Test_wrk2vq9p_HaveAssertionReportsDeferredRecover(t *testing.T) {
 	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().That().InPackage("hollow/recovers").Must().HaveAssertion().Check(rec)
+	code.Packages().At("hollow/recovers").Tests().Must().HaveAssertion().Check(rec)
 
 	// Assert
 	const recovers = "ssca: testdata/hollow/recovers/recovers_test.go:"
@@ -91,7 +91,7 @@ func Test_p2bt20gj_HaveAssertionCountsOnlyTheTestsOwnTestingValue(t *testing.T) 
 	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().That().InPackage("hollow/values").Must().HaveAssertion().Check(rec)
+	code.Packages().At("hollow/values").Tests().Must().HaveAssertion().Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
@@ -111,7 +111,7 @@ func Test_e830qm9s_HaveAssertionReportsEveryWriteOfATestingValue(t *testing.T) {
 	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().That().InPackage("hollow/writes").Must().HaveAssertion().Check(rec)
+	code.Packages().At("hollow/writes").Tests().Must().HaveAssertion().Check(rec)
 
 	// Assert
 	const writes = "ssca: testdata/hollow/writes/writes_test.go:"
@@ -138,7 +138,7 @@ func Test_r2v7mecm_CaseHelpersCallTheirBodyWithTheCasesOwnValue(t *testing.T) {
 	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().That().InPackage("hollow/cases").Must().HaveOneAct().HaveAssertion().Check(rec)
+	code.Packages().At("hollow/cases").Tests().Must().HaveOneAct().HaveAssertion().Check(rec)
 
 	// Assert
 	const cases = "ssca: testdata/hollow/cases/cases_test.go:"

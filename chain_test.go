@@ -16,7 +16,7 @@ func Test_p19b16vs_EmptySelectionFailsUnlessAllowed(t *testing.T) {
 		want  []string
 	}{
 		{"empty", false, []string{
-			`ssca: Packages().That().HaveNameSuffix("zzz").Must().NotImport("os"): the selection is empty, and a rule that matches nothing proves nothing; AllowEmpty() permits it`,
+			`ssca: Packages().NameEndsWith("zzz").Must().NotImport("os"): the selection is empty, and a rule that matches nothing proves nothing; AllowEmpty() permits it`,
 		}},
 		{"allowed", true, nil},
 	}
@@ -25,7 +25,7 @@ func Test_p19b16vs_EmptySelectionFailsUnlessAllowed(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			selection := loaded(t, ssca.Module(selectFixture)).Packages().That().HaveNameSuffix("zzz")
+			selection := loaded(t, ssca.Module(selectFixture)).Packages().NameEndsWith("zzz")
 			if tc.allow {
 				selection = selection.AllowEmpty()
 			}
@@ -418,10 +418,10 @@ func Test_nn8b61by_CheckFailuresPointAtTheCaller(t *testing.T) {
 	rec := record(t)
 	code := loaded(t, ssca.Module(selectFixture))
 	rules := []checker{
-		code.Packages().Must().HaveNameMatching("^$"),
-		code.Files().Must().HaveNameMatching("^$"),
-		code.Funcs().Must().HaveNameMatching("^$"),
-		code.Types().Must().HaveNameMatching("^$"),
+		code.Packages().Must().MatchName("^$"),
+		code.Files().Must().MatchName("^$"),
+		code.Funcs().Must().MatchName("^$"),
+		code.Types().Must().MatchName("^$"),
 		code.Tests().Must().HaveAAAMarkers(),
 		code.Packages().Must(),
 	}
@@ -448,13 +448,13 @@ func Test_m2d9zs5d_PackagesAreReportedAtTheirFirstNonTestFile(t *testing.T) {
 	code := loaded(t, ssca.Module("./testdata/positions"))
 
 	// Act
-	code.Packages().Must().HaveNameMatching("^$").Check(rec)
+	code.Packages().Must().MatchName("^$").Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
-		"ssca: testdata/positions/later/z.go:1:1: package later: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/positions/onlytests/a_test.go:1:1: package onlytests: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/positions/xonly/x_test.go:1:1: package xonly: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/positions/later/z.go:1:1: package later: name does not match ^$ [MatchName]",
+		"ssca: testdata/positions/onlytests/a_test.go:1:1: package onlytests: name does not match ^$ [MatchName]",
+		"ssca: testdata/positions/xonly/x_test.go:1:1: package xonly: name does not match ^$ [MatchName]",
 	})
 }
 
@@ -465,7 +465,7 @@ func Test_z0v8gjws_AnExternalTestPackageAloneIsNamedWithoutTest(t *testing.T) {
 	code := loaded(t, ssca.Module("./testdata/positions"))
 
 	// Act
-	code.Packages().That().HaveImportPath("positions/xonly").Must().HaveNameMatching("^xonly$").Check(rec)
+	code.Packages().At("positions/xonly").Must().MatchName("^xonly$").Check(rec)
 
 	// Assert
 	wantErrors(t, rec, nil)

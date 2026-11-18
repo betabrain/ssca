@@ -13,9 +13,9 @@ to its own code.
 
 ## Using it
 
-A test loads a whole module, picks the units to judge, states conditions and checks them:
+A test loads a whole module, selects the units to judge, states conditions and checks them:
 
-![Load, choose, narrow, state the conditions, check](chain.svg)
+![Load, choose, select, combine and step down, state the conditions, check](chain.svg)
 
 ```go
 func Test_fg1ny721_CorePackagesArePure(t *testing.T) {
@@ -25,10 +25,10 @@ func Test_fg1ny721_CorePackagesArePure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	core := []string{"10kpm/rtm/trace", "10kpm/rtm/view"}
+	core := code.Packages().At("10kpm/rtm/trace", "10kpm/rtm/view")
 
 	// Act
-	rule := code.Packages().That().HaveEachImportPath(core...).Must().NotImport("os", "net/...").NotCall("time.Now")
+	rule := core.Must().NotImport("os", "net/...").NotCall("time.Now")
 
 	// Assert
 	rule.Check(t)
@@ -38,29 +38,47 @@ func Test_fg1ny721_CorePackagesArePure(t *testing.T) {
 `ssca.Load()` loads the module the test runs in, found by walking up from the test's directory
 to the nearest `go.mod`; `ssca.Load(ssca.Module(dir))` loads the module whose root is `dir`,
 another module or a fixture module under `testdata`. Either way it loads every package of the
-module with its test files, and the rule's selectors choose what to judge. `Load` takes no test:
+module with its test files, and the rule's selection chooses what to judge. `Load` takes no test:
 it returns the `Code`, or the zero `Code`, on which every selection is empty, and a `LoadError`
 that lists every problem, each a line, for the test to fail on (`t.Fatal(err)`) or, in a test of
 a fixture that must not load, to match with `errors.As` and compare its `Problems()`. A module
 is loaded once per test process and shared by every `Load` of it while its files are unchanged,
 so tests that judge one module each call `Load` and pay for one load (backlog `ewqg47wm`).
 
+A selection starts on the `Code` and steps down, never up: `Packages()`, then `Files()`, then
+`Funcs()`, `Types()` or `Tests()`, any step skippable, each holding every unit inside the
+selection, test files' included (`core.Funcs().NonTest()` for product code alone). Selectors keep
+part of it, and two selections of one kind and one load combine with `a.Or(b)`, `a.And(b)` and
+`a.Except(b)`:
+
+```go
+cmds := code.Packages().Inside("10kpm/rtm/cmd")
+core.Or(cmds).Files().NonTest().Must().NotImport("net/...").Check(t)
+code.Packages().Except(core).Tests().NameStartsWith("Fuzz").Must().MatchName(`^Fuzz_`).Check(t)
+```
+
 `Check(t)` reports one `t.Errorf` per violation, naming its `file:line:col`. A rule whose
-selection matches nothing fails unless it says `AllowEmpty()`: a rule that matches nothing
-proves nothing; `HaveEachImportPath` also fails for each pattern that matches no package. The
+selection matches nothing fails unless it says `AllowEmpty()` on the selection `Must()` ends: a
+rule that matches nothing proves nothing. `At` and `Inside` also fail for each path that matches no
+package, so a package renamed or removed fails the rule instead of falling out of it; the name
+selectors are filters and fail nothing. The
 test above is a much shortened form of one in [`code/checks`](../checks/), where the repository
 applies ssca's rules to every module: there the core packages are read from the decisions in
 `rtm/`, and what they may import is an allowlist (decision `wprzh17j`).
 
 What it offers today:
 
-| Units | Narrowed by | Conditions |
-|---|---|---|
-| `Packages()` | `HaveImportPath`, `HaveEachImportPath`, `HaveNameSuffix` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `HaveNameMatching`, `ExportExactly` |
-| `Files()` | `InPackage`, `AreTests`, `AreNotTests` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `HaveNameMatching` |
-| `Funcs()` | `InPackage`, `AreExported` | `HaveDocComment`, `HaveNameMatching` |
-| `Types()` | `InPackage`, `AreExported` | `HaveDocComment`, `HaveNameMatching` |
-| `Tests()` | `InPackage` | `HaveAAAMarkers`, `NotSkip` (with `AllowingSkip`), `HaveOneAct`, `HaveAssertion` |
+| Units | Steps down to | Selected by | Conditions |
+|---|---|---|---|
+| `Packages()` | `Files()`, `Funcs()`, `Types()`, `Tests()` | `At`, `Inside` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `MatchName`, `ExportExactly` |
+| `Files()` | `Funcs()`, `Types()`, `Tests()` | `Test`, `NonTest` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `MatchName` |
+| `Funcs()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `HaveDocComment`, `MatchName` |
+| `Types()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `HaveDocComment`, `MatchName` |
+| `Tests()` | — | — | `HaveAAAMarkers`, `NotSkip` (with `AllowingSkip`), `HaveOneAct`, `HaveAssertion`, `MatchName` |
+
+Every selection also has the name selectors `NameStartsWith`, `NameEndsWith`, `NameContains` and
+`NameMatches`, which read a unit's identifier (a package's name, a file's base name, a method's own
+name), the set operations `Or`, `And` and `Except`, and `AllowEmpty`.
 
 The package documentation (`go doc 10kpm/ssca`) describes each.
 

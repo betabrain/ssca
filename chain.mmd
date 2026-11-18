@@ -1,9 +1,9 @@
 flowchart LR
   load["ssca.Load(options...)<br/>parse and type-check<br/>a whole module"]
   units["choose the units<br/>Packages() Files() Funcs()<br/>Types() Tests()"]
-  that["That() ...<br/>narrow them<br/>(optional)"]
+  select["At() Or() ...<br/>select, combine,<br/>step down"]
   must["Must() ...<br/>state the conditions"]
   check["Check(t)<br/>one t.Errorf per violation,<br/>at file:line:col"]
 
-  load --> units --> that --> must --> check
+  load --> units --> select --> must --> check
   units --> must

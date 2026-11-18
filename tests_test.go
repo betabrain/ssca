@@ -244,7 +244,7 @@ func Test_ksb5kgxa_AllowingSkipAllowsOneFunctionsSkips(t *testing.T) {
 			"ssca: testdata/conditions/skip/bad/skip_test.go:23:3: test Test_eeeeeeee_InCase skips [NotSkip]",
 		}},
 		{"allowed test", bad, func(c ssca.Code) ssca.TestRule {
-			return c.Tests().That().InPackage("skip").Must().NotSkip().AllowingSkip("skip.Test_aaaaaaaa_Direct", "a test of its own").
+			return c.Packages().At("skip").Tests().Must().NotSkip().AllowingSkip("skip.Test_aaaaaaaa_Direct", "a test of its own").
 				AllowingSkip("skip.Test_bbbbbbbb_Formatted", "formatted").AllowingSkip("skip.Test_eeeeeeee_InCase", "a case").
 				AllowingSkip("skip.requireIt", "the tool").AllowingSkip("skip.fixture.need", "the method")
 		}, nil},
@@ -321,10 +321,10 @@ func Test_nk5a95zc_NotSkipFollowsHelpersIntoTheModulesOtherPackages(t *testing.T
 	}{
 		{"every package selected", func(c ssca.Code) ssca.TestRule { return c.Tests().Must().NotSkip() }, reported},
 		{"the helpers' packages unselected", func(c ssca.Code) ssca.TestRule {
-			return c.Tests().That().InPackage("across/a").Must().NotSkip()
+			return c.Packages().At("across/a").Tests().Must().NotSkip()
 		}, reported},
 		{"the helpers allowed", func(c ssca.Code) ssca.TestRule {
-			return c.Tests().That().InPackage("across/a").Must().NotSkip().AllowingSkip("across/internal/testenv.Need", "no tool").
+			return c.Packages().At("across/a").Tests().Must().NotSkip().AllowingSkip("across/internal/testenv.Need", "no tool").
 				AllowingSkip("across/internal/testenv.Env.Require", "no tool")
 		}, nil},
 	}

@@ -13,20 +13,21 @@ import (
 )
 
 // The phase types of every unit kind (Packages and PackageRule, Files and FileRule, ...) wrap one
-// chain of their unit and add their own selectors and conditions. A chain is a value: every step
-// returns a new one, so a selection shared by two rules is never changed by either.
+// chain of their unit and add their own selectors, steps down and conditions. A chain is a value:
+// every step returns a new one, so a selection shared by two rules, or an operand of a set
+// operation, is never changed by either.
 
 // chain is a rule under construction over units of type U.
 type chain[U any] struct {
 	module     model.Module
 	relative   func(string) string // names a file of the module relative to the directory Load ran in
 	imports    types.Importer      // resolves the packages a condition's arguments name
-	text       string              // the chain as written, e.g. Packages().That().HaveNameSuffix("core").Must()
+	text       string              // the chain as written, e.g. Packages().Inside("10kpm/rtm").Files().NonTest().Must()
 	units      []U
 	allowEmpty bool
 	conditions []condition[U]
 	problems   []string // invalid arguments; Check reports them and evaluates nothing
-	unmatched  []string // the patterns of HaveEachImportPath that matched nothing; Check reports them and evaluates nothing
+	unmatched  []string // the arguments of At and Inside that matched nothing; Check reports them and evaluates nothing
 	afterVars  bool     // the last step was HaveNoVarsExcept or AllowingVar, which an AllowingVar may follow
 	afterSkip  bool     // the last step was NotSkip or AllowingSkip, which an AllowingSkip may follow
 }
@@ -52,7 +53,7 @@ func start[U any](code Code, text string, units []U) chain[U] {
 	return chain[U]{module: code.module, relative: code.relative, imports: code.importer(), text: text, units: units}
 }
 
-// step records a step that changes nothing but the text, such as That() or Must().
+// step records a step that changes nothing but the text, such as Must().
 func (c chain[U]) step(text string) chain[U] {
 	c.text += "." + text
 	c.afterVars, c.afterSkip = false, false
@@ -85,13 +86,79 @@ func (c chain[U]) add(text string, cond condition[U]) chain[U] {
 	return c
 }
 
-// invalid records a step whose arguments are invalid.
-func (c chain[U]) invalid(text, problem string) chain[U] {
+// invalid records a step whose arguments are invalid, with one problem or more.
+func (c chain[U]) invalid(text string, problems ...string) chain[U] {
 	c.text += "." + text
-	c.problems = append(slices.Clone(c.problems), text+": "+problem)
+	c.problems = slices.Clone(c.problems)
+	for _, problem := range problems {
+		c.problems = append(c.problems, text+": "+problem)
+	}
 	c.afterVars, c.afterSkip = false, false
 	return c
 }
+
+// emptyOnlyAtTheEnd ends the problem of an AllowEmpty that is not on the selection Must() ends.
+const emptyOnlyAtTheEnd = ", and only the selection Must() ends may be allowed to be empty"
+
+// descend steps down from the selection c to units, the units inside it; text is the step as
+// written. What c failed on, invalid or unmatched arguments, goes with it, and an AllowEmpty of c
+// is an invalid argument: it would allow a selection the rule does not judge.
+func descend[U, V any](c chain[U], text string, units []V) chain[V] {
+	d := chain[V]{
+		module: c.module, relative: c.relative, imports: c.imports, text: c.text + "." + text, units: units,
+		problems: slices.Clone(c.problems), unmatched: slices.Clone(c.unmatched),
+	}
+	if c.allowEmpty {
+		d.problems = append(d.problems, "AllowEmpty(): written before the step down "+text+emptyOnlyAtTheEnd)
+	}
+	return d
+}
+
+// combine is the set operation op of the selections a and b: it holds each unit of a or b, by key,
+// once, in their order, for which keep holds, told whether a and b hold it. What either operand
+// failed on goes with it; an AllowEmpty on either, and operands of two loads, are invalid
+// arguments.
+func combine[U any, K comparable](a, b chain[U], op string, key func(U) K, keep func(inA, inB bool) bool) chain[U] {
+	text := op + "(" + b.text + ")"
+	inA, inB := keys(a.units, key), keys(b.units, key)
+	var units []U
+	seen := map[K]bool{}
+	for _, unit := range slices.Concat(a.units, b.units) {
+		k := key(unit)
+		if !seen[k] && keep(inA[k], inB[k]) {
+			units = append(units, unit)
+		}
+		seen[k] = true
+	}
+	c := chain[U]{
+		module: a.module, relative: a.relative, imports: a.imports, text: a.text + "." + text, units: units,
+		problems: slices.Concat(a.problems, b.problems), unmatched: slices.Concat(a.unmatched, b.unmatched),
+	}
+	for _, operand := range []chain[U]{a, b} {
+		if operand.allowEmpty {
+			c.problems = append(c.problems, "AllowEmpty(): written on an operand of "+op+emptyOnlyAtTheEnd)
+		}
+	}
+	if a.module.Fset() != b.module.Fset() {
+		c.problems = append(c.problems, text+": "+a.text+" and "+b.text+
+			" come from two loads, and a set operation combines selections of one load")
+	}
+	return c
+}
+
+// keys returns the set of the units' keys.
+func keys[U any, K comparable](units []U, key func(U) K) map[K]bool {
+	set := make(map[K]bool, len(units))
+	for _, unit := range units {
+		set[key(unit)] = true
+	}
+	return set
+}
+
+// The set operations, by what they keep of a unit that the first or second operand holds.
+func union(inA, inB bool) bool        { return inA || inB }
+func intersection(inA, inB bool) bool { return inA && inB }
+func difference(inA, inB bool) bool   { return inA && !inB }
 
 // violation is a finding with its position resolved and its condition named.
 type violation struct {
@@ -100,7 +167,7 @@ type violation struct {
 }
 
 // check reports through t: every invalid argument; else a rule without a condition; else every
-// pattern of HaveEachImportPath that matched nothing; else an empty selection; else one Errorf per
+// argument of At and Inside that matched nothing; else an empty selection; else one Errorf per
 // violation, by file, line, column and text.
 func (c chain[U]) check(t testing.TB) {
 	t.Helper()

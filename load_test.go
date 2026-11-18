@@ -12,7 +12,7 @@ import (
 )
 
 // The loader tests list what Load loaded by a condition that every file breaks:
-// Files().Must().HaveNameMatching("^$").
+// Files().Must().MatchName("^$").
 
 func Test_brcdnw46_LoadLoadsEveryPackageOfTheModule(t *testing.T) {
 	t.Parallel()
@@ -27,13 +27,13 @@ func Test_brcdnw46_LoadLoadsEveryPackageOfTheModule(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	code.Files().Must().MatchName("^$").Check(rec)
 	wantErrors(t, rec, []string{
-		"ssca: testdata/load/tree/a/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/load/tree/a/a_test.go:1:1: file a_test.go: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/load/tree/a/b/b.go:1:1: file b.go: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/load/tree/a/x_test.go:1:1: file x_test.go: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/load/tree/tree.go:1:1: file tree.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/load/tree/a/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
+		"ssca: testdata/load/tree/a/a_test.go:1:1: file a_test.go: name does not match ^$ [MatchName]",
+		"ssca: testdata/load/tree/a/b/b.go:1:1: file b.go: name does not match ^$ [MatchName]",
+		"ssca: testdata/load/tree/a/x_test.go:1:1: file x_test.go: name does not match ^$ [MatchName]",
+		"ssca: testdata/load/tree/tree.go:1:1: file tree.go: name does not match ^$ [MatchName]",
 	})
 }
 
@@ -45,21 +45,21 @@ func Test_d2dvjtd2_LoadWithoutAnOptionLoadsTheModuleTheTestRunsIn(t *testing.T) 
 		want []string
 	}{
 		{"in the module's root", "testdata/load/tree", []string{
-			"ssca: a/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
-			"ssca: a/a_test.go:1:1: file a_test.go: name does not match ^$ [HaveNameMatching]",
-			"ssca: a/b/b.go:1:1: file b.go: name does not match ^$ [HaveNameMatching]",
-			"ssca: a/x_test.go:1:1: file x_test.go: name does not match ^$ [HaveNameMatching]",
-			"ssca: tree.go:1:1: file tree.go: name does not match ^$ [HaveNameMatching]",
+			"ssca: a/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
+			"ssca: a/a_test.go:1:1: file a_test.go: name does not match ^$ [MatchName]",
+			"ssca: a/b/b.go:1:1: file b.go: name does not match ^$ [MatchName]",
+			"ssca: a/x_test.go:1:1: file x_test.go: name does not match ^$ [MatchName]",
+			"ssca: tree.go:1:1: file tree.go: name does not match ^$ [MatchName]",
 		}},
 		{"below the module's root", "testdata/load/tree/a/b", []string{
-			"ssca: ../../tree.go:1:1: file tree.go: name does not match ^$ [HaveNameMatching]",
-			"ssca: ../a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
-			"ssca: ../a_test.go:1:1: file a_test.go: name does not match ^$ [HaveNameMatching]",
-			"ssca: ../x_test.go:1:1: file x_test.go: name does not match ^$ [HaveNameMatching]",
-			"ssca: b.go:1:1: file b.go: name does not match ^$ [HaveNameMatching]",
+			"ssca: ../../tree.go:1:1: file tree.go: name does not match ^$ [MatchName]",
+			"ssca: ../a.go:1:1: file a.go: name does not match ^$ [MatchName]",
+			"ssca: ../a_test.go:1:1: file a_test.go: name does not match ^$ [MatchName]",
+			"ssca: ../x_test.go:1:1: file x_test.go: name does not match ^$ [MatchName]",
+			"ssca: b.go:1:1: file b.go: name does not match ^$ [MatchName]",
 		}},
 		{"in a nested module", "testdata/load/tree/nested", []string{
-			"ssca: n.go:1:1: file n.go: name does not match ^$ [HaveNameMatching]",
+			"ssca: n.go:1:1: file n.go: name does not match ^$ [MatchName]",
 		}},
 	}
 	for _, tc := range cases {
@@ -74,7 +74,7 @@ func Test_d2dvjtd2_LoadWithoutAnOptionLoadsTheModuleTheTestRunsIn(t *testing.T) 
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}
-			code.Files().Must().HaveNameMatching("^$").Check(rec)
+			code.Files().Must().MatchName("^$").Check(rec)
 			wantErrors(t, rec, tc.want)
 		})
 	}
@@ -159,10 +159,10 @@ func Test_ch2zqg3b_LoadReturnsTheCodeOrTheZeroCodeAndALoadError(t *testing.T) {
 		wantRule []string // what a rule on the Code reports
 	}{
 		{"a module that loads", "testdata/load/prefix", false, []string{
-			"ssca: testdata/load/prefix/a.go:1:1: package str: name does not match ^$ [HaveNameMatching]",
+			"ssca: testdata/load/prefix/a.go:1:1: package str: name does not match ^$ [MatchName]",
 		}},
 		{"a module that does not", "testdata/load/typeerrors", true, []string{
-			`ssca: Packages().Must().HaveNameMatching("^$"): the selection is empty, and a rule that matches nothing proves nothing; AllowEmpty() permits it`,
+			`ssca: Packages().Must().MatchName("^$"): the selection is empty, and a rule that matches nothing proves nothing; AllowEmpty() permits it`,
 		}},
 	}
 	for _, tc := range cases {
@@ -182,7 +182,7 @@ func Test_ch2zqg3b_LoadReturnsTheCodeOrTheZeroCodeAndALoadError(t *testing.T) {
 			if tc.wantErr && len(loadErr.Problems()) == 0 {
 				t.Errorf("Load(Module(%q)): a LoadError without problems", tc.dir)
 			}
-			code.Packages().Must().HaveNameMatching("^$").Check(rec)
+			code.Packages().Must().MatchName("^$").Check(rec)
 			wantErrors(t, rec, tc.wantRule)
 		})
 	}
@@ -241,9 +241,9 @@ func Test_fd33sdjk_LoadSkipsVendorDirectories(t *testing.T) {
 
 	// Assert
 	wantLoadError(t, err, "")
-	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	code.Files().Must().MatchName("^$").Check(rec)
 	wantErrors(t, rec, []string{
-		"ssca: testdata/load/vendored/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/load/vendored/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
 	})
 }
 
@@ -259,9 +259,9 @@ func Test_ah731fk6_LoadHonoursBuildConstraints(t *testing.T) {
 
 	// Assert
 	wantLoadError(t, err, "")
-	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	code.Files().Must().MatchName("^$").Check(rec)
 	wantErrors(t, rec, []string{
-		"ssca: testdata/load/constraints/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/load/constraints/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
 	})
 }
 
@@ -276,9 +276,9 @@ func Test_qyfn5ss1_LoadSkipsCgoFiles(t *testing.T) {
 
 	// Assert
 	wantLoadError(t, err, "")
-	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	code.Files().Must().MatchName("^$").Check(rec)
 	wantErrors(t, rec, []string{
-		"ssca: testdata/load/cgo/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/load/cgo/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
 	})
 }
 
@@ -394,9 +394,9 @@ func Test_eyazerq4_LoadTellsTheModuleFromAPrefixOfItsPath(t *testing.T) {
 
 	// Assert
 	wantLoadError(t, err, "")
-	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	code.Files().Must().MatchName("^$").Check(rec)
 	wantErrors(t, rec, []string{
-		"ssca: testdata/load/prefix/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/load/prefix/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
 	})
 }
 
@@ -436,7 +436,7 @@ func Test_e551m5wt_LoadChecksHelpersOfExternalTestsAgainstTheTestVariant(t *test
 
 	// Assert
 	wantLoadError(t, err, "")
-	code.Files().That().AreTests().Must().HaveNameMatching("^$").Check(rec)
+	code.Files().Test().Must().MatchName("^$").Check(rec)
 	if len(rec.errors) != 2 {
 		t.Errorf("errors %q, want one error for each of a's two test files", rec.errors)
 	}
@@ -572,11 +572,11 @@ func Test_c6g9nw54_LoadSkipsTheDirectoriesGoModIgnores(t *testing.T) {
 
 	// Assert
 	wantLoadError(t, err, "")
-	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	code.Files().Must().MatchName("^$").Check(rec)
 	wantErrors(t, rec, []string{
-		"ssca: testdata/load/ignore/a/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/load/ignore/a/junk/k.go:1:1: file k.go: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/load/ignore/deepx/x.go:1:1: file x.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/load/ignore/a/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
+		"ssca: testdata/load/ignore/a/junk/k.go:1:1: file k.go: name does not match ^$ [MatchName]",
+		"ssca: testdata/load/ignore/deepx/x.go:1:1: file x.go: name does not match ^$ [MatchName]",
 	})
 }
 
@@ -591,9 +591,9 @@ func Test_gjqf6jk5_LoadReadsARequireBlockWithoutASpace(t *testing.T) {
 
 	// Assert
 	wantLoadError(t, err, "")
-	code.Files().Must().HaveNameMatching("^$").Check(rec)
+	code.Files().Must().MatchName("^$").Check(rec)
 	wantErrors(t, rec, []string{
-		"ssca: testdata/load/requireparen/a.go:1:1: file a.go: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/load/requireparen/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
 	})
 }
 

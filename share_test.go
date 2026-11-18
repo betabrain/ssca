@@ -25,32 +25,32 @@ func Test_kn3vx0g0_ACodeSharedByParallelTestsJudgesAsOneOfItsOwn(t *testing.T) {
 		rule checker
 		want []string
 	}{
-		{"packages", code.Packages().Must().HaveNameMatching("^$"), []string{
-			"ssca: testdata/hollow/cases/cases_test.go:1:1: package cases: name does not match ^$ [HaveNameMatching]",
-			"ssca: testdata/hollow/gotos/gotos_test.go:1:1: package gotos: name does not match ^$ [HaveNameMatching]",
-			"ssca: testdata/hollow/recovers/apart/apart.go:2:1: package apart: name does not match ^$ [HaveNameMatching]",
-			"ssca: testdata/hollow/recovers/imports_test.go:1:1: package recovers: name does not match ^$ [HaveNameMatching]",
-			"ssca: testdata/hollow/recovers/stop/stop.go:2:1: package stop: name does not match ^$ [HaveNameMatching]",
-			"ssca: testdata/hollow/skips/skips_test.go:1:1: package skips: name does not match ^$ [HaveNameMatching]",
-			"ssca: testdata/hollow/values/values_test.go:1:1: package values: name does not match ^$ [HaveNameMatching]",
-			"ssca: testdata/hollow/writes/writes_test.go:1:1: package writes: name does not match ^$ [HaveNameMatching]",
+		{"packages", code.Packages().Must().MatchName("^$"), []string{
+			"ssca: testdata/hollow/cases/cases_test.go:1:1: package cases: name does not match ^$ [MatchName]",
+			"ssca: testdata/hollow/gotos/gotos_test.go:1:1: package gotos: name does not match ^$ [MatchName]",
+			"ssca: testdata/hollow/recovers/apart/apart.go:2:1: package apart: name does not match ^$ [MatchName]",
+			"ssca: testdata/hollow/recovers/imports_test.go:1:1: package recovers: name does not match ^$ [MatchName]",
+			"ssca: testdata/hollow/recovers/stop/stop.go:2:1: package stop: name does not match ^$ [MatchName]",
+			"ssca: testdata/hollow/skips/skips_test.go:1:1: package skips: name does not match ^$ [MatchName]",
+			"ssca: testdata/hollow/values/values_test.go:1:1: package values: name does not match ^$ [MatchName]",
+			"ssca: testdata/hollow/writes/writes_test.go:1:1: package writes: name does not match ^$ [MatchName]",
 		}},
-		{"files", code.Files().That().AreNotTests().Must().HaveNameMatching("^$").NotCall("time.Now", "os.Exit"), []string{
-			"ssca: testdata/hollow/recovers/apart/apart.go:2:1: file apart.go: name does not match ^$ [HaveNameMatching]",
-			"ssca: testdata/hollow/recovers/stop/stop.go:2:1: file stop.go: name does not match ^$ [HaveNameMatching]",
+		{"files", code.Files().NonTest().Must().MatchName("^$").NotCall("time.Now", "os.Exit"), []string{
+			"ssca: testdata/hollow/recovers/apart/apart.go:2:1: file apart.go: name does not match ^$ [MatchName]",
+			"ssca: testdata/hollow/recovers/stop/stop.go:2:1: file stop.go: name does not match ^$ [MatchName]",
 		}},
-		{"funcs", code.Funcs().Must().HaveNameMatching("^$"), []string{
-			"ssca: testdata/hollow/recovers/apart/apart.go:5:6: function Apart: name does not match ^$ [HaveNameMatching]",
-			"ssca: testdata/hollow/recovers/stop/stop.go:5:6: function Stop: name does not match ^$ [HaveNameMatching]",
+		{"funcs", code.Funcs().NonTest().Must().MatchName("^$"), []string{
+			"ssca: testdata/hollow/recovers/apart/apart.go:5:6: function Apart: name does not match ^$ [MatchName]",
+			"ssca: testdata/hollow/recovers/stop/stop.go:5:6: function Stop: name does not match ^$ [MatchName]",
 		}},
-		{"types", code.Types().AllowEmpty().Must().HaveDocComment(), nil},
-		{"skips", code.Tests().That().InPackage("hollow/skips").Must().NotSkip(), []string{
+		{"types", code.Types().NonTest().AllowEmpty().Must().HaveDocComment(), nil},
+		{"skips", code.Packages().At("hollow/skips").Tests().Must().NotSkip(), []string{
 			"ssca: testdata/hollow/skips/skips_test.go:10:23: test Test_dddddddd_ThroughAnInterfaceMethod skips in hollow/skips.env.Need [NotSkip]",
 			"ssca: testdata/hollow/skips/skips_test.go:16:32: test Test_cccccccc_TypeParameter skips in hollow/skips.skipVia [NotSkip]",
 			"ssca: testdata/hollow/skips/skips_test.go:20:2: test Test_aaaaaaaa_AnonymousInterface skips [NotSkip]",
 			"ssca: testdata/hollow/skips/skips_test.go:25:2: test Test_bbbbbbbb_NamedInterface skips [NotSkip]",
 		}},
-		{"assertions", code.Tests().That().InPackage("hollow/gotos").Must().HaveAssertion(), []string{
+		{"assertions", code.Packages().At("hollow/gotos").Tests().Must().HaveAssertion(), []string{
 			"ssca: testdata/hollow/gotos/gotos_test.go:9:3: test Test_aaaaaaaa_GotoPastTheAssert: a goto can jump past the Act or the Assert [HaveAssertion]",
 			"ssca: testdata/hollow/gotos/gotos_test.go:27:4: test Test_bbbbbbbb_GotoInASubtest: a goto can jump past the Act or the Assert [HaveAssertion]",
 		}},
@@ -117,30 +117,30 @@ func Test_xaavhhhr_ALoadAfterAFileChangedLoadsAfresh(t *testing.T) {
 		name   string
 		files  map[string]string
 		change func(dir string) error
-		want   []string // the reports of Funcs().Must().HaveNameMatching("^$") after the change
+		want   []string // the reports of Funcs().Must().MatchName("^$") after the change
 	}{
 		{"a file added", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n"}, func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, "b.go"), []byte("package m\n\nfunc B() {}\n"), 0o600)
-		}, []string{"/a.go:3:6: function A: name does not match ^$ [HaveNameMatching]", "/b.go:3:6: function B: name does not match ^$ [HaveNameMatching]"}},
+		}, []string{"/a.go:3:6: function A: name does not match ^$ [MatchName]", "/b.go:3:6: function B: name does not match ^$ [MatchName]"}},
 		{"a file removed", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n", "b.go": "package m\n\nfunc B() {}\n"}, func(dir string) error {
 			return os.Remove(filepath.Join(dir, "b.go"))
-		}, []string{"/a.go:3:6: function A: name does not match ^$ [HaveNameMatching]"}},
+		}, []string{"/a.go:3:6: function A: name does not match ^$ [MatchName]"}},
 		{"a file rewritten with another size", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n"}, func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, "a.go"), []byte("package m\n\nfunc AB() {}\n"), 0o600)
-		}, []string{"/a.go:3:6: function AB: name does not match ^$ [HaveNameMatching]"}},
+		}, []string{"/a.go:3:6: function AB: name does not match ^$ [MatchName]"}},
 		{"a file rewritten with its size, at a later time", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n"}, func(dir string) error {
 			path := filepath.Join(dir, "a.go")
 			if err := os.WriteFile(path, []byte("package m\n\nfunc Z() {}\n"), 0o600); err != nil {
 				return err
 			}
 			return os.Chtimes(path, later, later)
-		}, []string{"/a.go:3:6: function Z: name does not match ^$ [HaveNameMatching]"}},
+		}, []string{"/a.go:3:6: function Z: name does not match ^$ [MatchName]"}},
 		{"a package added in a new directory", map[string]string{"go.mod": goMod, "a.go": "package m\n\nfunc A() {}\n"}, func(dir string) error {
 			if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
 				return err
 			}
 			return os.WriteFile(filepath.Join(dir, "sub", "s.go"), []byte("package sub\n\nfunc S() {}\n"), 0o600)
-		}, []string{"/a.go:3:6: function A: name does not match ^$ [HaveNameMatching]", "/sub/s.go:3:6: function S: name does not match ^$ [HaveNameMatching]"}},
+		}, []string{"/a.go:3:6: function A: name does not match ^$ [MatchName]", "/sub/s.go:3:6: function S: name does not match ^$ [MatchName]"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -158,7 +158,7 @@ func Test_xaavhhhr_ALoadAfterAFileChangedLoadsAfresh(t *testing.T) {
 
 			// Assert
 			wantLoadError(t, err, "")
-			code.Funcs().Must().HaveNameMatching("^$").Check(rec)
+			code.Funcs().Must().MatchName("^$").Check(rec)
 			wantErrorsEndingIn(t, rec, tc.want)
 		})
 	}

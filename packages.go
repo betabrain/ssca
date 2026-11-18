@@ -2,8 +2,6 @@ package ssca
 
 import (
 	"go/token"
-	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -13,47 +11,69 @@ import (
 // Packages is the selection of a rule over packages, before Must().
 type Packages struct{ c chain[model.Package] }
 
-// That reads as the start of the selectors; it changes nothing.
-func (s Packages) That() Packages { return Packages{s.c.step("That()")} }
+// At keeps exactly the packages whose import path is one of the paths: a package below a path is
+// not kept. Each path that matches no package of the selection fails the rule, AllowEmpty or not:
+// the paths name packages the rule requires, so a package that is renamed or removed fails the
+// rule instead of falling out of it. A path is an import path; one ending in /... is an invalid
+// argument, Inside being the form that keeps a package and every package below it.
+func (s Packages) At(paths ...string) Packages { return Packages{withPaths(s.c, "At", paths, false)} }
 
-// HaveImportPath keeps the packages whose import path matches one of the patterns; "p/..."
-// matches p and every path below it.
-func (s Packages) HaveImportPath(patterns ...string) Packages {
-	text := call("HaveImportPath", quoted(patterns)...)
-	parsed, err := parsePatterns(patterns)
-	if err != nil {
-		return Packages{s.c.invalid(text, err.Error())}
-	}
-	return Packages{s.c.narrow(text, func(p model.Package) bool { return matchesAny(parsed, p.Path(), false) })}
+// Inside keeps each package whose import path is one of the paths or lies below one, element by
+// element: Inside("a/b") keeps a/b and a/b/c, not a/bc. Each path that matches no package of the
+// selection, itself or below, fails the rule as At's does.
+func (s Packages) Inside(paths ...string) Packages {
+	return Packages{withPaths(s.c, "Inside", paths, true)}
 }
 
-// HaveEachImportPath keeps the packages whose import path matches one of the patterns, as
-// HaveImportPath does, and fails the rule for each pattern that matches no package of the
-// selection, AllowEmpty or not: the patterns name a set the rule requires, so a package that is
-// renamed or removed fails the rule instead of falling out of it.
-func (s Packages) HaveEachImportPath(patterns ...string) Packages {
-	text := call("HaveEachImportPath", quoted(patterns)...)
-	parsed, err := parsePatterns(patterns)
-	if err != nil {
-		return Packages{s.c.invalid(text, err.Error())}
-	}
-	c := s.c
-	for i, p := range parsed {
-		if !slices.ContainsFunc(c.units, func(pkg model.Package) bool { return p.matches(pkg.Path(), false) }) {
-			c.unmatched = append(slices.Clone(c.unmatched), text+": pattern "+strconv.Quote(patterns[i])+" matches no package")
-		}
-	}
-	return Packages{c.narrow(text, func(p model.Package) bool { return matchesAny(parsed, p.Path(), false) })}
+// NameStartsWith keeps the packages whose name, not path, starts with one of the prefixes.
+func (s Packages) NameStartsWith(prefixes ...string) Packages {
+	return Packages{withName(s.c, "NameStartsWith", prefixes, model.Package.Name, strings.HasPrefix)}
 }
 
-// HaveNameSuffix keeps the packages whose name ends in suffix.
-func (s Packages) HaveNameSuffix(suffix string) Packages {
-	return Packages{s.c.narrow(call("HaveNameSuffix", quoted([]string{suffix})...), func(p model.Package) bool {
-		return strings.HasSuffix(p.Name(), suffix)
-	})}
+// NameEndsWith keeps the packages whose name ends with one of the suffixes.
+func (s Packages) NameEndsWith(suffixes ...string) Packages {
+	return Packages{withName(s.c, "NameEndsWith", suffixes, model.Package.Name, strings.HasSuffix)}
 }
 
-// AllowEmpty lets the rule pass when the selection is empty.
+// NameContains keeps the packages whose name contains one of the strings.
+func (s Packages) NameContains(parts ...string) Packages {
+	return Packages{withName(s.c, "NameContains", parts, model.Package.Name, strings.Contains)}
+}
+
+// NameMatches keeps the packages whose name one of the regular expressions matches.
+func (s Packages) NameMatches(exprs ...string) Packages {
+	return Packages{withNameMatches(s.c, exprs, model.Package.Name)}
+}
+
+// Or holds the packages of either selection, each once.
+func (s Packages) Or(other Packages) Packages {
+	return Packages{combine(s.c, other.c, "Or", packageKey, union)}
+}
+
+// And holds the packages of both selections.
+func (s Packages) And(other Packages) Packages {
+	return Packages{combine(s.c, other.c, "And", packageKey, intersection)}
+}
+
+// Except holds the packages of the selection that other does not hold.
+func (s Packages) Except(other Packages) Packages {
+	return Packages{combine(s.c, other.c, "Except", packageKey, difference)}
+}
+
+// Files steps down to every file of the selected packages, their test files included.
+func (s Packages) Files() Files { return Files{descend(s.c, "Files()", filesOf(s.c.units))} }
+
+// Funcs steps down to every function and method the selected packages' files declare.
+func (s Packages) Funcs() Funcs { return Funcs{descend(s.c, "Funcs()", funcsOf(filesOf(s.c.units)))} }
+
+// Types steps down to every package-level type the selected packages' files declare.
+func (s Packages) Types() Types { return Types{descend(s.c, "Types()", typesOf(filesOf(s.c.units)))} }
+
+// Tests steps down to every test function and fuzz target of the selected packages.
+func (s Packages) Tests() Tests { return Tests{descend(s.c, "Tests()", testsOf(filesOf(s.c.units)))} }
+
+// AllowEmpty lets the rule pass when the selection is empty. It counts on the selection Must()
+// ends: written before a step down or on an operand of a set operation, it is an invalid argument.
 func (s Packages) AllowEmpty() Packages { return Packages{s.c.allow()} }
 
 // Must ends the selection; the conditions follow.
@@ -105,9 +125,9 @@ func (r PackageRule) HaveNoInit() PackageRule {
 	return PackageRule{withNoInit(r.c, model.Package.Files)}
 }
 
-// HaveNameMatching reports each package whose name the regular expression does not match.
-func (r PackageRule) HaveNameMatching(expr string) PackageRule {
-	return PackageRule{withNameMatching(r.c, expr, func(p model.Package) (string, string, token.Pos) {
+// MatchName reports each package whose name the regular expression does not match.
+func (r PackageRule) MatchName(expr string) PackageRule {
+	return PackageRule{withMatchName(r.c, expr, func(p model.Package) (string, string, token.Pos) {
 		return "package " + p.Name(), p.Name(), packagePos(p)
 	})}
 }
@@ -136,3 +156,6 @@ func (r PackageRule) Check(t testing.TB) {
 	t.Helper()
 	r.c.check(t)
 }
+
+// packageKey tells packages apart in a set operation.
+func packageKey(p model.Package) string { return p.Path() }

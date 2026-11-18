@@ -3,32 +3,71 @@ package ssca
 import (
 	"go/ast"
 	"go/token"
+	"strings"
 	"testing"
-
-	"10kpm/ssca/internal/model"
 )
 
 // Funcs is the selection of a rule over functions and methods, before Must().
 type Funcs struct{ c chain[funcUnit] }
 
-// That reads as the start of the selectors; it changes nothing.
-func (s Funcs) That() Funcs { return Funcs{s.c.step("That()")} }
-
-// InPackage keeps the functions of the packages whose import path matches one of the patterns.
-func (s Funcs) InPackage(patterns ...string) Funcs {
-	return Funcs{inPackage(s.c, patterns, func(u funcUnit) model.Package { return u.pkg })}
+// Test keeps the functions and methods of _test.go files.
+func (s Funcs) Test() Funcs {
+	return Funcs{s.c.narrow("Test()", func(u funcUnit) bool { return u.file.IsTest() })}
 }
 
-// AreExported keeps the exported functions, and the methods whose name and receiver type are
+// NonTest keeps the functions and methods of the files that are not _test.go files.
+func (s Funcs) NonTest() Funcs {
+	return Funcs{s.c.narrow("NonTest()", func(u funcUnit) bool { return !u.file.IsTest() })}
+}
+
+// Exported keeps the exported functions, and the methods whose name and receiver type are
 // exported, the type as written or as the type an alias of it names.
-func (s Funcs) AreExported() Funcs {
-	return Funcs{s.c.narrow("AreExported()", func(u funcUnit) bool {
-		base := receiverBase(u.info, u.decl)
-		return u.decl.Name.IsExported() && (base == "" || ast.IsExported(base) || ast.IsExported(writtenReceiver(u.decl)))
-	})}
+func (s Funcs) Exported() Funcs { return Funcs{s.c.narrow("Exported()", isExportedFunc)} }
+
+// Unexported keeps the functions and methods Exported does not keep.
+func (s Funcs) Unexported() Funcs {
+	return Funcs{s.c.narrow("Unexported()", func(u funcUnit) bool { return !isExportedFunc(u) })}
 }
 
-// AllowEmpty lets the rule pass when the selection is empty.
+// NameStartsWith keeps the functions and methods whose own name, a method's without its type,
+// starts with one of the prefixes.
+func (s Funcs) NameStartsWith(prefixes ...string) Funcs {
+	return Funcs{withName(s.c, "NameStartsWith", prefixes, declName, strings.HasPrefix)}
+}
+
+// NameEndsWith keeps the functions and methods whose own name, a method's without its type,
+// ends with one of the suffixes.
+func (s Funcs) NameEndsWith(suffixes ...string) Funcs {
+	return Funcs{withName(s.c, "NameEndsWith", suffixes, declName, strings.HasSuffix)}
+}
+
+// NameContains keeps the functions and methods whose own name, a method's without its type,
+// contains one of the strings.
+func (s Funcs) NameContains(parts ...string) Funcs {
+	return Funcs{withName(s.c, "NameContains", parts, declName, strings.Contains)}
+}
+
+// NameMatches keeps the functions and methods whose own name, a method's without its type, one
+// of the regular expressions matches.
+func (s Funcs) NameMatches(exprs ...string) Funcs {
+	return Funcs{withNameMatches(s.c, exprs, declName)}
+}
+
+// Or holds the functions and methods of either selection, each once.
+func (s Funcs) Or(other Funcs) Funcs { return Funcs{combine(s.c, other.c, "Or", funcKey, union)} }
+
+// And holds the functions and methods of both selections.
+func (s Funcs) And(other Funcs) Funcs {
+	return Funcs{combine(s.c, other.c, "And", funcKey, intersection)}
+}
+
+// Except holds the functions and methods of the selection that other does not hold.
+func (s Funcs) Except(other Funcs) Funcs {
+	return Funcs{combine(s.c, other.c, "Except", funcKey, difference)}
+}
+
+// AllowEmpty lets the rule pass when the selection is empty. It counts on the selection Must()
+// ends: written before a step down or on an operand of a set operation, it is an invalid argument.
 func (s Funcs) AllowEmpty() Funcs { return Funcs{s.c.allow()} }
 
 // Must ends the selection; the conditions follow.
@@ -51,9 +90,9 @@ func (r FuncRule) HaveDocComment() FuncRule {
 	})}
 }
 
-// HaveNameMatching reports each function whose name the regular expression does not match.
-func (r FuncRule) HaveNameMatching(expr string) FuncRule {
-	return FuncRule{withNameMatching(r.c, expr, func(u funcUnit) (string, string, token.Pos) {
+// MatchName reports each function whose name the regular expression does not match.
+func (r FuncRule) MatchName(expr string) FuncRule {
+	return FuncRule{withMatchName(r.c, expr, func(u funcUnit) (string, string, token.Pos) {
 		return funcLabel(u.info, u.decl), u.decl.Name.Name, u.decl.Name.Pos()
 	})}
 }
@@ -63,3 +102,15 @@ func (r FuncRule) Check(t testing.TB) {
 	t.Helper()
 	r.c.check(t)
 }
+
+// isExportedFunc reports whether a function is exported, or a method is, by its name and its
+// receiver's type.
+func isExportedFunc(u funcUnit) bool {
+	base := receiverBase(u.info, u.decl)
+	return u.decl.Name.IsExported() && (base == "" || ast.IsExported(base) || ast.IsExported(writtenReceiver(u.decl)))
+}
+
+// funcKey tells functions apart in a set operation; declName is a function's name for the name
+// selectors.
+func funcKey(u funcUnit) *ast.FuncDecl { return u.decl }
+func declName(u funcUnit) string       { return u.decl.Name.Name }

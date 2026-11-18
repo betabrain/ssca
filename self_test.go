@@ -18,7 +18,7 @@ func Test_z3ydpykt_OnlyTheLoaderTouchesTheFileSystem(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Packages().That().HaveImportPath("10kpm/ssca", "10kpm/ssca/internal/model").
+	rule := code.Packages().At("10kpm/ssca", "10kpm/ssca/internal/model").
 		Must().NotImport("os", "io/fs", "os/exec", "go/build", "net/...")
 
 	// Assert
@@ -115,7 +115,7 @@ func Test_bf8nnsfa_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Files().That().AreTests().Must().NotCall("time.Sleep", "os.Setenv", "os.TempDir", "reflect.DeepEqual")
+	rule := code.Files().Test().Must().NotCall("time.Sleep", "os.Setenv", "os.TempDir", "reflect.DeepEqual")
 
 	// Assert
 	rule.Check(t)
@@ -162,7 +162,7 @@ func Test_c94xvz7f_OwnExportedFuncsAreDocumented(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Funcs().That().AreExported().Must().HaveDocComment()
+	rule := code.Funcs().NonTest().Exported().Must().HaveDocComment()
 
 	// Assert
 	rule.Check(t)
@@ -174,7 +174,7 @@ func Test_cr87mm5c_OwnExportedTypesAreDocumented(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Types().That().AreExported().Must().HaveDocComment()
+	rule := code.Types().NonTest().Exported().Must().HaveDocComment()
 
 	// Assert
 	rule.Check(t)
@@ -250,7 +250,7 @@ func Test_fhw1480x_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *tes
 			code := loaded(t)
 
 			// Act
-			rule := code.Packages().That().HaveImportPath(tc.pkg).Must().OnlyImport(tc.allowed...)
+			rule := code.Packages().At(tc.pkg).Must().OnlyImport(tc.allowed...)
 
 			// Assert
 			rule.Check(t)
@@ -265,7 +265,7 @@ func Test_cpzc07bh_OwnTestFilesImportOnlyTheStandardLibraryAndThePublicPackage(t
 	code := loaded(t)
 
 	// Act
-	rule := code.Files().That().AreTests().Must().OnlyImport("std", "10kpm/ssca").NotImport("reflect", "unsafe")
+	rule := code.Files().Test().Must().OnlyImport("std", "10kpm/ssca").NotImport("reflect", "unsafe")
 
 	// Assert
 	rule.Check(t)
@@ -314,7 +314,7 @@ func Test_f0v7e3cw_OwnTestFilesDeclareNoVars(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Files().That().AreTests().Must().HaveNoVarsExcept()
+	rule := code.Files().Test().Must().HaveNoVarsExcept()
 
 	// Assert
 	rule.Check(t)
@@ -331,7 +331,7 @@ func Test_zcjk9ags_ModelSurfaceIsTheDecidedOne(t *testing.T) {
 	}
 
 	// Act
-	rule := code.Packages().That().HaveImportPath("10kpm/ssca/internal/model").Must().ExportExactly(surface...)
+	rule := code.Packages().At("10kpm/ssca/internal/model").Must().ExportExactly(surface...)
 
 	// Assert
 	rule.Check(t)
@@ -343,7 +343,7 @@ func Test_tr5dhmbk_LoaderSurfaceIsTheDecidedOne(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Packages().That().HaveImportPath("10kpm/ssca/internal/load").Must().ExportExactly("Load")
+	rule := code.Packages().At("10kpm/ssca/internal/load").Must().ExportExactly("Load")
 
 	// Assert
 	rule.Check(t)
@@ -355,7 +355,7 @@ func Test_sq3q64p2_OwnPackageNamesAreOneLowerCaseWord(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Packages().Must().HaveNameMatching("^[a-z]+$")
+	rule := code.Packages().Must().MatchName("^[a-z]+$")
 
 	// Assert
 	rule.Check(t)
@@ -367,7 +367,7 @@ func Test_vhz1ejj2_OwnFileNamesAreLowerCaseWords(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Files().Must().HaveNameMatching(`^[a-z]+(_test)?\.go$`)
+	rule := code.Files().Must().MatchName(`^[a-z]+(_test)?\.go$`)
 
 	// Assert
 	rule.Check(t)
@@ -379,7 +379,7 @@ func Test_da43n3eq_OwnFuncNamesAreMixedCaps(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Funcs().Must().HaveNameMatching("^[A-Za-z][A-Za-z0-9]*$")
+	rule := code.Funcs().NonTest().Must().MatchName("^[A-Za-z][A-Za-z0-9]*$")
 
 	// Assert
 	rule.Check(t)
@@ -391,7 +391,7 @@ func Test_kfwsms5x_OwnTypeNamesAreMixedCaps(t *testing.T) {
 	code := loaded(t)
 
 	// Act
-	rule := code.Types().Must().HaveNameMatching("^[A-Za-z][A-Za-z0-9]*$")
+	rule := code.Types().NonTest().Must().MatchName("^[A-Za-z][A-Za-z0-9]*$")
 
 	// Assert
 	rule.Check(t)
@@ -403,7 +403,7 @@ func Test_vhwarqk2_OwnTestFilesLeaveDirectoryAndTemporaryFilesToTheTest(t *testi
 	code := loaded(t)
 
 	// Act
-	rule := code.Files().That().AreTests().Must().NotCall("os.Chdir", "os.Unsetenv", "os.Clearenv", "os.MkdirTemp")
+	rule := code.Files().Test().Must().NotCall("os.Chdir", "os.Unsetenv", "os.Clearenv", "os.MkdirTemp")
 
 	// Assert
 	rule.Check(t)

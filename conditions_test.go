@@ -256,7 +256,7 @@ func Test_cv0js45a_FuncsHaveDocCommentReportsMissingDocs(t *testing.T) {
 			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
-			code.Funcs().Must().HaveDocComment().Check(rec)
+			code.Funcs().NonTest().Must().HaveDocComment().Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)
@@ -283,7 +283,7 @@ func Test_hxky4zfz_TypesHaveDocCommentReportsMissingDocs(t *testing.T) {
 			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
-			code.Types().Must().HaveDocComment().Check(rec)
+			code.Types().NonTest().Must().HaveDocComment().Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)
@@ -601,13 +601,13 @@ func Test_v6cqpvd5_InvalidAllowancesFailTheRule(t *testing.T) {
 func Test_z31c163g_StaleAllowancesFailTheRule(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(exempt))
-	const packages = `ssca: Packages().That().HaveImportPath("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.cache", "renamed").AllowingVar("10kpm/ssca/x.stdlibs", "not selected").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"): `
+	const packages = `ssca: Packages().At("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.cache", "renamed").AllowingVar("10kpm/ssca/x.stdlibs", "not selected").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"): `
 	cases := []struct {
 		name string
 		rule checker
 		want []string
 	}{
-		{"packages", code.Packages().That().HaveImportPath("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().
+		{"packages", code.Packages().At("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().
 			AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.cache", "renamed").
 			AllowingVar("10kpm/ssca/x.stdlibs", "not selected").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"), []string{
 			packages + `AllowingVar("10kpm/ssca/internal/load.cache", "renamed"): stale: the files judged declare no var cache of package 10kpm/ssca/internal/load [HaveNoVarsExcept]`,
@@ -615,7 +615,7 @@ func Test_z31c163g_StaleAllowancesFailTheRule(t *testing.T) {
 			packages + `AllowingVar("10kpm/ssca/x.stdlibs", "not selected"): stale: the files judged declare no var stdlibs of package 10kpm/ssca/x [HaveNoVarsExcept]`,
 			"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
 		}},
-		{"files", code.Files().That().InPackage("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().
+		{"files", code.Packages().At("10kpm/ssca/internal/load").Files().Must().HaveNoVarsExcept().
 			AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"), []string{
 			"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
 		}},
@@ -728,7 +728,7 @@ func Test_k05c7f74_FilesHaveNoInitReportsInitFunctions(t *testing.T) {
 			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
-			code.Files().That().AreNotTests().Must().HaveNoInit().Check(rec)
+			code.Files().NonTest().Must().HaveNoInit().Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)

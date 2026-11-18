@@ -1,29 +1,70 @@
 package ssca
 
 import (
+	"go/ast"
 	"go/token"
+	"strings"
 	"testing"
-
-	"10kpm/ssca/internal/model"
 )
 
 // Types is the selection of a rule over package-level types, before Must().
 type Types struct{ c chain[typeUnit] }
 
-// That reads as the start of the selectors; it changes nothing.
-func (s Types) That() Types { return Types{s.c.step("That()")} }
-
-// InPackage keeps the types of the packages whose import path matches one of the patterns.
-func (s Types) InPackage(patterns ...string) Types {
-	return Types{inPackage(s.c, patterns, func(u typeUnit) model.Package { return u.pkg })}
+// Test keeps the types of _test.go files.
+func (s Types) Test() Types {
+	return Types{s.c.narrow("Test()", func(u typeUnit) bool { return u.file.IsTest() })}
 }
 
-// AreExported keeps the exported types.
-func (s Types) AreExported() Types {
-	return Types{s.c.narrow("AreExported()", func(u typeUnit) bool { return u.spec.Name.IsExported() })}
+// NonTest keeps the types of the files that are not _test.go files.
+func (s Types) NonTest() Types {
+	return Types{s.c.narrow("NonTest()", func(u typeUnit) bool { return !u.file.IsTest() })}
 }
 
-// AllowEmpty lets the rule pass when the selection is empty.
+// Exported keeps the exported types.
+func (s Types) Exported() Types {
+	return Types{s.c.narrow("Exported()", func(u typeUnit) bool { return u.spec.Name.IsExported() })}
+}
+
+// Unexported keeps the types that are not exported.
+func (s Types) Unexported() Types {
+	return Types{s.c.narrow("Unexported()", func(u typeUnit) bool { return !u.spec.Name.IsExported() })}
+}
+
+// NameStartsWith keeps the types whose name starts with one of the prefixes.
+func (s Types) NameStartsWith(prefixes ...string) Types {
+	return Types{withName(s.c, "NameStartsWith", prefixes, typeName, strings.HasPrefix)}
+}
+
+// NameEndsWith keeps the types whose name ends with one of the suffixes.
+func (s Types) NameEndsWith(suffixes ...string) Types {
+	return Types{withName(s.c, "NameEndsWith", suffixes, typeName, strings.HasSuffix)}
+}
+
+// NameContains keeps the types whose name contains one of the strings.
+func (s Types) NameContains(parts ...string) Types {
+	return Types{withName(s.c, "NameContains", parts, typeName, strings.Contains)}
+}
+
+// NameMatches keeps the types whose name one of the regular expressions matches.
+func (s Types) NameMatches(exprs ...string) Types {
+	return Types{withNameMatches(s.c, exprs, typeName)}
+}
+
+// Or holds the types of either selection, each once.
+func (s Types) Or(other Types) Types { return Types{combine(s.c, other.c, "Or", typeKey, union)} }
+
+// And holds the types of both selections.
+func (s Types) And(other Types) Types {
+	return Types{combine(s.c, other.c, "And", typeKey, intersection)}
+}
+
+// Except holds the types of the selection that other does not hold.
+func (s Types) Except(other Types) Types {
+	return Types{combine(s.c, other.c, "Except", typeKey, difference)}
+}
+
+// AllowEmpty lets the rule pass when the selection is empty. It counts on the selection Must()
+// ends: written before a step down or on an operand of a set operation, it is an invalid argument.
 func (s Types) AllowEmpty() Types { return Types{s.c.allow()} }
 
 // Must ends the selection; the conditions follow.
@@ -51,9 +92,9 @@ func (r TypeRule) HaveDocComment() TypeRule {
 	})}
 }
 
-// HaveNameMatching reports each type whose name the regular expression does not match.
-func (r TypeRule) HaveNameMatching(expr string) TypeRule {
-	return TypeRule{withNameMatching(r.c, expr, func(u typeUnit) (string, string, token.Pos) {
+// MatchName reports each type whose name the regular expression does not match.
+func (r TypeRule) MatchName(expr string) TypeRule {
+	return TypeRule{withMatchName(r.c, expr, func(u typeUnit) (string, string, token.Pos) {
 		return "type " + u.spec.Name.Name, u.spec.Name.Name, u.spec.Name.Pos()
 	})}
 }
@@ -63,3 +104,7 @@ func (r TypeRule) Check(t testing.TB) {
 	t.Helper()
 	r.c.check(t)
 }
+
+// typeKey tells types apart in a set operation; typeName is a type's name for the name selectors.
+func typeKey(u typeUnit) *ast.TypeSpec { return u.spec }
+func typeName(u typeUnit) string       { return u.spec.Name.Name }

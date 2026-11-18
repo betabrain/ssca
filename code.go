@@ -89,71 +89,27 @@ func (c Code) Packages() Packages {
 
 // Files starts a rule on every loaded file, test files included.
 func (c Code) Files() Files {
-	var units []fileUnit
-	for _, pkg := range c.module.Packages() {
-		for _, file := range pkg.Files() {
-			units = append(units, fileUnit{pkg: pkg, file: file})
-		}
-	}
-	return Files{start(c, "Files()", units)}
+	return Files{start(c, "Files()", filesOf(c.module.Packages()))}
 }
 
-// Funcs starts a rule on every function and method declared in a non-test file.
+// Funcs starts a rule on every function and method of every loaded file, test files included: a
+// TestXxx is a function of its file as well as a test. NonTest() keeps those of the non-test files.
 func (c Code) Funcs() Funcs {
-	var units []funcUnit
-	for _, pkg := range c.module.Packages() {
-		for _, file := range nonTestFiles(pkg) {
-			for _, decl := range file.Syntax().Decls {
-				if fn, ok := decl.(*ast.FuncDecl); ok {
-					units = append(units, funcUnit{pkg: pkg, decl: fn, info: file.Info()})
-				}
-			}
-		}
-	}
-	return Funcs{start(c, "Funcs()", units)}
+	return Funcs{start(c, "Funcs()", funcsOf(filesOf(c.module.Packages())))}
 }
 
-// Types starts a rule on every package-level type declared in a non-test file.
+// Types starts a rule on every package-level type of every loaded file, test files included.
 func (c Code) Types() Types {
-	var units []typeUnit
-	for _, pkg := range c.module.Packages() {
-		for _, file := range nonTestFiles(pkg) {
-			for _, decl := range file.Syntax().Decls {
-				gen, ok := decl.(*ast.GenDecl)
-				if !ok || gen.Tok != token.TYPE {
-					continue
-				}
-				for _, spec := range gen.Specs {
-					if ts, ok := spec.(*ast.TypeSpec); ok {
-						units = append(units, typeUnit{pkg: pkg, gen: gen, spec: ts})
-					}
-				}
-			}
-		}
-	}
-	return Types{start(c, "Types()", units)}
+	return Types{start(c, "Types()", typesOf(filesOf(c.module.Packages())))}
 }
 
 // Tests starts a rule on every test function and fuzz target: TestXxx(*testing.T) and
 // FuzzXxx(*testing.F) in a test file.
 func (c Code) Tests() Tests {
-	var units []testUnit
-	for _, pkg := range c.module.Packages() {
-		for _, file := range pkg.Files() {
-			if !file.IsTest() {
-				continue
-			}
-			for _, decl := range file.Syntax().Decls {
-				if fn, ok := decl.(*ast.FuncDecl); ok && isTest(file, fn) {
-					units = append(units, testUnit{pkg: pkg, file: file, decl: fn})
-				}
-			}
-		}
-	}
-	return Tests{start(c, "Tests()", units)}
+	return Tests{start(c, "Tests()", testsOf(filesOf(c.module.Packages())))}
 }
 
-// The units rules are about.
+// The units rules are about, and what a step down finds inside them.
 
 type fileUnit struct {
 	pkg  model.Package
@@ -162,12 +118,14 @@ type fileUnit struct {
 
 type funcUnit struct {
 	pkg  model.Package
+	file model.File
 	decl *ast.FuncDecl
 	info *types.Info // of the function's file
 }
 
 type typeUnit struct {
 	pkg  model.Package
+	file model.File
 	gen  *ast.GenDecl
 	spec *ast.TypeSpec
 }
@@ -176,6 +134,65 @@ type testUnit struct {
 	pkg  model.Package
 	file model.File
 	decl *ast.FuncDecl
+}
+
+// filesOf returns every file of the packages, test files included.
+func filesOf(pkgs []model.Package) []fileUnit {
+	var units []fileUnit
+	for _, pkg := range pkgs {
+		for _, file := range pkg.Files() {
+			units = append(units, fileUnit{pkg: pkg, file: file})
+		}
+	}
+	return units
+}
+
+// funcsOf returns every function and method the files declare.
+func funcsOf(files []fileUnit) []funcUnit {
+	var units []funcUnit
+	for _, u := range files {
+		for _, decl := range u.file.Syntax().Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok {
+				units = append(units, funcUnit{pkg: u.pkg, file: u.file, decl: fn, info: u.file.Info()})
+			}
+		}
+	}
+	return units
+}
+
+// typesOf returns every package-level type the files declare.
+func typesOf(files []fileUnit) []typeUnit {
+	var units []typeUnit
+	for _, u := range files {
+		for _, decl := range u.file.Syntax().Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				if ts, ok := spec.(*ast.TypeSpec); ok {
+					units = append(units, typeUnit{pkg: u.pkg, file: u.file, gen: gen, spec: ts})
+				}
+			}
+		}
+	}
+	return units
+}
+
+// testsOf returns every test function and fuzz target of the files.
+func testsOf(files []fileUnit) []testUnit {
+	var units []testUnit
+	for _, u := range files {
+		if !u.file.IsTest() {
+			continue
+		}
+		for _, decl := range u.file.Syntax().Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && isTest(u.file, fn) {
+				units = append(units, testUnit{pkg: u.pkg, file: u.file, decl: fn})
+			}
+		}
+	}
+	return units
 }
 
 func nonTestFiles(pkg model.Package) []model.File {

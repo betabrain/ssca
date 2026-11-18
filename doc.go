@@ -6,17 +6,21 @@
 //	if err != nil {
 //		t.Fatal(err)
 //	}
-//	code.Packages().That().HaveNameSuffix("core").Must().NotImport("os", "net/...").Check(t)
-//	code.Files().That().AreTests().Must().NotCall("time.Sleep", "os.Setenv").HaveNoInit().Check(t)
-//	code.Tests().Must().HaveAAAMarkers().Check(t)
+//	core := code.Packages().Inside("10kpm/rtm/trace")
+//	core.Files().NonTest().Must().NotImport("os", "net/...").Check(t)
+//	code.Files().Test().Must().NotCall("time.Sleep", "os.Setenv").HaveNoInit().Check(t)
+//	code.Packages().Except(core).Tests().Must().HaveAAAMarkers().Check(t)
 //
 // Load loads the module the test runs in, or with Module(dir) the module whose root is dir, every
 // package of it with its test files; it takes no test and returns the Code, or a LoadError listing
-// every problem. A chain starts on the loaded Code (Packages, Files, Funcs, Types, Tests), narrows
-// the units with selectors after an optional That(), switches to conditions with Must() and
-// reports with Check(t): one t.Errorf per violation, naming its file:line:col. A rule whose
-// selection is empty fails unless the selection says AllowEmpty(), because a rule that matches
-// nothing proves nothing.
+// every problem. A chain starts on the loaded Code (Packages, Files, Funcs, Types, Tests) and
+// steps down only, Packages to Files to Funcs, Types or Tests, any step skippable, each step holding
+// every unit inside the selection, test files' included. Selectors keep part of a selection: At and
+// Inside by package path, failing the rule for a path that matches nothing; Test and NonTest,
+// Exported and Unexported; and the name selectors. Or, And and Except combine two selections of one
+// kind and one load. Must() switches to conditions, and Check(t) reports: one t.Errorf per
+// violation, naming its file:line:col. A rule whose selection is empty fails unless the selection
+// Must() ends says AllowEmpty(), because a rule that matches nothing proves nothing.
 //
 // Loading uses only the standard library: go/build picks the files (cgo disabled), go/parser
 // parses them and go/types type-checks them, the standard library from GOROOT's source. The
