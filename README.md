@@ -15,7 +15,7 @@ to its own code.
 
 A test loads a whole module, selects the units to judge, states conditions and checks them:
 
-![Load, choose, select, combine and step down, state the conditions, check](chain.svg)
+![Load with options and defaults, choose, select, step down and combine, state the conditions, check; or declare areas and surfaces and check the references into them](chain.svg)
 
 ```go
 func Test_fg1ny721_CorePackagesArePure(t *testing.T) {
