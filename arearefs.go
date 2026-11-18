@@ -1,0 +1,190 @@
+package ssca
+
+import (
+	"fmt"
+	"go/ast"
+	"go/types"
+	"strconv"
+	"strings"
+
+	"10kpm/ssca/internal/model"
+)
+
+// The reference check of an area rule: every reference in the module that crosses into an area,
+// judged against the surfaces of each area it enters.
+
+// judgeReferences reports each reference of each configuration that enters an area through no
+// surface of it open to the referrer.
+func (m *areaModel) judgeReferences(groups []group[model.Package]) []finding {
+	var found []finding
+	for _, g := range groups {
+		for _, pkg := range g.module.Packages() {
+			for _, file := range pkg.Files() {
+				found = append(found, m.fileReferences(pkg.Path(), file)...)
+			}
+		}
+	}
+	return found
+}
+
+// fileReferences judges the references of one file of the package from.
+func (m *areaModel) fileReferences(from string, file model.File) []finding {
+	var found []finding
+	for _, spec := range file.Syntax().Imports {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil || spec.Name == nil || spec.Name.Name != "_" {
+			continue
+		}
+		for _, entered := range m.entered(from, path) {
+			if detail := m.blankImport(entered, from, path); detail != "" {
+				found = append(found, finding{spec.Pos(), detail})
+			}
+		}
+	}
+	info := file.Info()
+	owners := map[*types.Var]string{}
+	ast.Inspect(file.Syntax(), func(node ast.Node) bool {
+		id, ok := node.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		key, to := referenced(info.Uses[id], owners)
+		if key == "" {
+			return true
+		}
+		for _, entered := range m.entered(from, to) {
+			if detail := m.reference(entered, from, key); detail != "" {
+				found = append(found, finding{id.Pos(), detail})
+			}
+		}
+		return true
+	})
+	return found
+}
+
+// referenced names what a use refers to as a surface holds it, with the import path of the
+// package that declares it; "" for a use of nothing a surface can hold: a local, a label, a
+// package name, a builtin, a field of an unnamed struct, a declaration of no package.
+func referenced(obj types.Object, owners map[*types.Var]string) (key, pkg string) {
+	if obj == nil || obj.Pkg() == nil {
+		return "", ""
+	}
+	switch o := obj.(type) {
+	case *types.Func:
+		key = usedName(o)
+	case *types.Var:
+		if !o.IsField() {
+			key = packageLevelName(o)
+			break
+		}
+		owner, known := owners[o]
+		if !known {
+			owner = fieldName(o)
+			owners[o] = owner
+		}
+		key = owner
+	case *types.Const, *types.TypeName:
+		key = packageLevelName(obj)
+	}
+	return key, obj.Pkg().Path()
+}
+
+// entered returns the areas a reference from the package from into the package to enters,
+// outermost first: those that hold to and not from.
+func (m *areaModel) entered(from, to string) []*area {
+	if from == to {
+		return nil
+	}
+	var out []*area
+	for _, a := range m.chains[to] {
+		if !m.packages[a][from] {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// open reports whether a surface is open to the package from: it is public, or granted to an
+// area that holds from, itself or through an area nested in it.
+func (m *areaModel) open(s *surface, from string) bool {
+	if s.public > 0 {
+		return true
+	}
+	for _, g := range s.grants {
+		if g != nil && m.packages[g][from] {
+			return true
+		}
+	}
+	return false
+}
+
+// reference is what is wrong with a reference from the package from to the declaration key, which
+// lies in area a: "" when a surface of a open to from holds it.
+func (m *areaModel) reference(a *area, from, key string) string {
+	var holding []*surface
+	for _, s := range a.surfaces {
+		if _, ok := m.held[s][key]; ok {
+			if m.open(s, from) {
+				return ""
+			}
+			holding = append(holding, s)
+		}
+	}
+	who := m.referrer(from)
+	if len(holding) == 0 {
+		return fmt.Sprintf("%s uses %s, which no surface of area %s holds", who, key, a.name)
+	}
+	return fmt.Sprintf("%s uses %s, which area %s offers %s", who, key, a.name, offers(holding))
+}
+
+// blankImport is what is wrong with a blank import by the package from of the package path, which
+// lies in area a: "" when a surface of a open to from holds the package by a Packages selection.
+func (m *areaModel) blankImport(a *area, from, path string) string {
+	var holding []*surface
+	for _, s := range a.surfaces {
+		if m.heldPkgs[s][path] {
+			if m.open(s, from) {
+				return ""
+			}
+			holding = append(holding, s)
+		}
+	}
+	who := m.referrer(from)
+	if len(holding) == 0 {
+		return fmt.Sprintf("%s imports %q for its side effects, and no surface of area %s holds the package", who, path, a.name)
+	}
+	return fmt.Sprintf("%s imports %q for its side effects, which area %s offers %s", who, path, a.name, offers(holding))
+}
+
+// referrer names the innermost area that holds the package from, or the module's own.
+func (m *areaModel) referrer(from string) string {
+	chain := m.chains[from]
+	if len(chain) == 0 {
+		return "the module's own area"
+	}
+	return "area " + chain[len(chain)-1].name
+}
+
+// offers names the surfaces that hold a declaration and the areas they are granted to: "in
+// surface config for cmd and ops", several joined by "; ".
+func offers(holding []*surface) string {
+	parts := make([]string, len(holding))
+	for i, s := range holding {
+		var grants []string
+		for _, g := range s.grants {
+			if g != nil {
+				grants = append(grants, g.name)
+			}
+		}
+		parts[i] = "in surface " + s.name + " for " + listed(grants)
+	}
+	return strings.Join(parts, "; ")
+}
+
+// listed joins names as a sentence lists them: "a", "a and b", "a, b and c".
+func listed(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+}

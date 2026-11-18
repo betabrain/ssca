@@ -31,7 +31,11 @@
 // what they are. Must() switches to conditions: on imports, who imports a package as well
 // (NotBeImportedBy, OnlyBeImportedBy); on uses, of functions (NotCall) and of any declaration
 // (NotReference); where functions and types lie (BeInside); what types implement (Implement,
-// NotImplement); names; the exported surface. Check(t) reports: one t.Errorf per
+// NotImplement); names; the exported surface. Areas state an architecture beside the chains:
+// Code.Area(name, pkgs) declares a named selection of packages, the areas nesting as a tree read
+// from their packages; Area.Surface(name, selections...) a named part of an area, granted with For
+// or Public; and code.Areas(areas...).Check(t) refuses every reference that crosses into an area off
+// the surfaces granted to the referrer, at every area it enters. Check(t) reports: one t.Errorf per
 // violation, naming its file:line:col. A rule whose selection is empty fails unless the selection
 // Must() ends says AllowEmpty(), because a rule that matches nothing proves nothing.
 //

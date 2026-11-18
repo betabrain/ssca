@@ -1,9 +1,12 @@
 package ssca
 
 import (
+	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"slices"
+	"strings"
 	"testing"
 
 	"10kpm/ssca/internal/model"
@@ -304,4 +307,355 @@ type Areas struct {
 // reference that crosses into an area off the surfaces open to it, at the reference.
 func (r Areas) Check(t testing.TB) {
 	t.Helper()
+	c := start(r.code, r.text, func(pkgs []model.Package) []model.Package { return pkgs })
+	m := r.model(c.load)
+	c.problems = append(c.problems, m.problems...)
+	c.unmatched = append(c.unmatched, m.unmatched...)
+	if len(m.problems) == 0 {
+		c = c.add("Check()", condition[model.Package]{name: "Areas", judge: m.judgeReferences})
+	}
+	c.text = r.text
+	c.check(t)
+}
+
+// areaModel is a rule's areas, read: what is wrong with them, and, when nothing is, the tree
+// they form and what each surface holds.
+type areaModel struct {
+	problems  []string
+	unmatched []string
+	areas     []*area
+	packages  map[*area]map[string]bool      // the packages each area holds, in any configuration
+	chains    map[string][]*area             // the areas that hold a package, outermost first
+	held      map[*surface]map[string]string // the declarations each surface holds, by key, with their package
+	heldPkgs  map[*surface]map[string]bool
+}
+
+// model reads the areas of the rule, which judges the load load.
+func (r Areas) model(load loadID) areaModel {
+	m := areaModel{
+		areas: r.areas, packages: map[*area]map[string]bool{}, chains: map[string][]*area{},
+		held: map[*surface]map[string]string{}, heldPkgs: map[*surface]map[string]bool{},
+	}
+	if len(r.areas) == 0 {
+		m.problems = append(m.problems, "no area, and a rule over no area proves nothing")
+		return m
+	}
+	inRule := map[*area]bool{}
+	names := map[string]bool{}
+	for i, a := range r.areas {
+		if a == nil {
+			m.problems = append(m.problems, fmt.Sprintf("area %d is the zero Area, which Code.Area did not declare", i+1))
+			continue
+		}
+		inRule[a] = true
+		m.readArea(a, load, names)
+	}
+	if len(m.problems) > 0 {
+		return m
+	}
+	m.readTree()
+	for _, a := range r.areas {
+		names := map[string]bool{}
+		for _, s := range a.surfaces {
+			m.readSurface(s, load, inRule, names)
+		}
+	}
+	if len(m.problems) == 0 {
+		m.readNested()
+	}
+	return m
+}
+
+// readArea reads one area: its name and its packages.
+func (m *areaModel) readArea(a *area, load loadID, names map[string]bool) {
+	label := "area " + a.name
+	switch {
+	case a.name == "":
+		m.problems = append(m.problems, "an area of "+a.pkgs.text+" has no name, and an area is named")
+		label = "the area of " + a.pkgs.text
+	case names[a.name]:
+		m.problems = append(m.problems, fmt.Sprintf("two areas are named %s, and an area's name is unique", a.name))
+	}
+	names[a.name] = true
+	m.problems = append(m.problems, prefixed(label+": ", a.pkgs.problems)...)
+	m.unmatched = append(m.unmatched, prefixed(label+": ", a.pkgs.unmatched)...)
+	switch {
+	case a.pkgs.load != load:
+		m.problems = append(m.problems, label+": "+a.pkgs.text+" comes from another load than the rule's")
+	case a.pkgs.allowEmpty:
+		m.problems = append(m.problems, label+": AllowEmpty(): written on the packages of an area, which must hold one")
+	case len(a.pkgs.unmatched) == 0 && len(a.pkgs.units()) == 0:
+		m.problems = append(m.problems, label+": "+a.pkgs.text+" holds no package, and an area of no package proves nothing")
+	}
+	set := map[string]bool{}
+	for _, pkg := range a.pkgs.units() {
+		set[pkg.Path()] = true
+	}
+	m.packages[a] = set
+}
+
+// readTree refuses two areas of the same packages and two that overlap without nesting, and
+// records for each package the areas that hold it, outermost first.
+func (m *areaModel) readTree() {
+	for i, a := range m.areas {
+		for _, b := range m.areas[i+1:] {
+			m.problems = append(m.problems, overlap(a, b, m.packages[a], m.packages[b])...)
+		}
+	}
+	for _, a := range m.areas {
+		for pkg := range m.packages[a] {
+			m.chains[pkg] = append(m.chains[pkg], a)
+		}
+	}
+	for pkg, chain := range m.chains {
+		slices.SortFunc(chain, func(a, b *area) int { return len(m.packages[b]) - len(m.packages[a]) })
+		m.chains[pkg] = chain
+	}
+}
+
+// overlap is what is wrong with two areas of packages pa and pb: the same packages, or some in
+// common while neither holds the other's.
+func overlap(a, b *area, pa, pb map[string]bool) []string {
+	var shared []string
+	for pkg := range pa {
+		if pb[pkg] {
+			shared = append(shared, pkg)
+		}
+	}
+	if len(shared) == 0 {
+		return nil
+	}
+	slices.Sort(shared)
+	switch {
+	case len(shared) == len(pa) && len(shared) == len(pb):
+		return []string{fmt.Sprintf("areas %s and %s hold the same packages, and neither nests in the other", a.name, b.name)}
+	case len(shared) == len(pa) || len(shared) == len(pb):
+		return nil
+	default:
+		return []string{fmt.Sprintf("areas %s and %s overlap: both hold %s, and neither holds every package of the other",
+			a.name, b.name, strings.Join(shared, ", "))}
+	}
+}
+
+// readSurface reads one surface: its name, its grants and what its selections hold; names holds
+// the names of the surfaces of its area read before it.
+func (m *areaModel) readSurface(s *surface, load loadID, inRule map[*area]bool, names map[string]bool) {
+	a := s.area
+	label := fmt.Sprintf("surface %s of area %s", s.name, a.name)
+	switch {
+	case s.name == "":
+		m.problems = append(m.problems, "a surface of area "+a.name+" has no name, and a surface is named")
+		label = "a surface of area " + a.name
+	case names[s.name]:
+		m.problems = append(m.problems, fmt.Sprintf("area %s has two surfaces named %s, and a surface's name is unique in its area", a.name, s.name))
+	}
+	names[s.name] = true
+	m.problems = append(m.problems, prefixed(label+": ", grantProblems(s, inRule))...)
+	if len(s.selections) == 0 {
+		m.problems = append(m.problems, label+": no selection, and a surface of nothing offers nothing")
+	}
+	held, heldPkgs := map[string]string{}, map[string]bool{}
+	for _, sel := range s.selections {
+		if sel == nil {
+			m.problems = append(m.problems, label+": a nil Selection")
+			continue
+		}
+		problems, unmatched := m.readPart(a, sel.surfacePart(), load, held, heldPkgs)
+		m.problems = append(m.problems, prefixed(label+": ", problems)...)
+		m.unmatched = append(m.unmatched, prefixed(label+": ", unmatched)...)
+	}
+	m.held[s], m.heldPkgs[s] = held, heldPkgs
+}
+
+// grantProblems is what is wrong with a surface's grants: none, both kinds, For with no area, an
+// area that is the zero Area or no area of the rule, and Public written twice.
+func grantProblems(s *surface, inRule map[*area]bool) []string {
+	var problems []string
+	switch {
+	case s.forCalls == 0 && s.public == 0:
+		problems = append(problems, "neither For(...) nor Public(), and every surface states who may use it")
+	case s.forCalls > 0 && s.public > 0:
+		problems = append(problems, "both For(...) and Public(), and a surface is granted to some areas or to every one")
+	case s.public > 1:
+		problems = append(problems, "Public() written twice")
+	}
+	if s.emptyFor > 0 {
+		problems = append(problems, "For() names no area")
+	}
+	for _, g := range s.grants {
+		switch {
+		case g == nil:
+			problems = append(problems, "For(...) names the zero Area, which Code.Area did not declare")
+		case !inRule[g]:
+			problems = append(problems, "For(...) names area "+g.name+", which is no area of the rule")
+		}
+	}
+	return problems
+}
+
+// readPart reads one selection of a surface of area a into the declarations held, and the
+// packages a Packages selection holds into heldPkgs; it returns what is wrong with it and what of
+// it matched nothing.
+func (m *areaModel) readPart(a *area, part surfacePart, load loadID, held map[string]string, heldPkgs map[string]bool) (problems, unmatched []string) {
+	if !part.ofLoad {
+		return m.readNames(a, part, held), nil
+	}
+	problems = prefixed(part.text+": ", part.problems)
+	unmatched = part.unmatched
+	count := 0
+	for _, g := range part.groups {
+		count += len(g)
+	}
+	for _, g := range part.packages {
+		count += len(g)
+	}
+	if part.load != load {
+		return append(problems, part.text+" comes from another load than the rule's"), unmatched
+	}
+	switch {
+	case part.allowEmpty:
+		problems = append(problems, part.text+": AllowEmpty(): written on a selection of a surface, which must hold something")
+	case len(part.unmatched) == 0 && count == 0:
+		problems = append(problems, part.text+" holds nothing, and a surface of nothing offers nothing")
+	}
+	outside := map[string]bool{}
+	for _, g := range part.groups {
+		for _, d := range g {
+			if !m.packages[a][d.pkg] && !outside[d.key] {
+				outside[d.key] = true
+				problems = append(problems, fmt.Sprintf("%s holds %s, which lies outside the area", part.text, d.key))
+			}
+			held[d.key] = d.pkg
+		}
+	}
+	for _, g := range part.packages {
+		for _, pkg := range g {
+			heldPkgs[pkg] = true
+		}
+	}
+	return problems, unmatched
+}
+
+// readNames resolves the names of SurfaceNames against the area's packages, in every
+// configuration, into the declarations the surface holds, and returns what is wrong with them.
+func (m *areaModel) readNames(a *area, part surfacePart, held map[string]string) []string {
+	if len(part.names) == 0 {
+		return []string{part.text + ": no name"}
+	}
+	var problems []string
+	for _, name := range part.names {
+		path, ident, found := cutLastDot(name)
+		switch {
+		case !found || !validPath(path) || !token.IsIdentifier(ident):
+			problems = append(problems, fmt.Sprintf("%s: invalid name %q: a var or const is named by its package's path and its name", part.text, name))
+		case !m.packages[a][path]:
+			problems = append(problems, fmt.Sprintf("%s: %s lies outside the area", part.text, name))
+		default:
+			if problem := m.resolveName(a, path, ident); problem != "" {
+				problems = append(problems, fmt.Sprintf("%s: %s %s", part.text, name, problem))
+			}
+			held[name] = path
+		}
+	}
+	return problems
+}
+
+// resolveName is what is wrong with a var or const of SurfaceNames, the name ident of package
+// path: none of the area's packages declares it, or it is no var or const; "" when it is one.
+func (m *areaModel) resolveName(a *area, path, ident string) string {
+	for _, g := range a.pkgs.groups {
+		for _, pkg := range g.units {
+			if pkg.Path() != path {
+				continue
+			}
+			for _, file := range nonTestFiles(pkg) {
+				obj := file.Info().Defs[findIdent(file.Syntax(), ident)]
+				switch obj.(type) {
+				case *types.Var, *types.Const:
+					return ""
+				case *types.Func:
+					return "is a function, which Funcs selects"
+				case *types.TypeName:
+					return "is a type, which Types selects"
+				}
+			}
+		}
+	}
+	return "is declared by no package of the area as a var or const"
+}
+
+// findIdent returns the identifier a file declares at package level under name; nil when it
+// declares none.
+func findIdent(file *ast.File, name string) *ast.Ident {
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if d.Recv == nil && d.Name.Name == name {
+				return d.Name
+			}
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				switch s := spec.(type) {
+				case *ast.ValueSpec:
+					for _, id := range s.Names {
+						if id.Name == name {
+							return id
+						}
+					}
+				case *ast.TypeSpec:
+					if s.Name.Name == name {
+						return s.Name
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// readNested refuses a surface of an area that holds a declaration of an area nested in it, which
+// no surface of that nested area, and of each area between, holds: a reference entering both
+// needs a surface of each.
+func (m *areaModel) readNested() {
+	for _, a := range m.areas {
+		for _, s := range a.surfaces {
+			for _, key := range sortedKeys(m.held[s]) {
+				for _, inner := range m.innerAreas(a, m.held[s][key]) {
+					if !slices.ContainsFunc(inner.surfaces, func(o *surface) bool { _, ok := m.held[o][key]; return ok }) {
+						m.problems = append(m.problems, fmt.Sprintf(
+							"surface %s of area %s holds %s, which no surface of area %s, nested in it, holds", s.name, a.name, key, inner.name))
+					}
+				}
+			}
+		}
+	}
+}
+
+// innerAreas are the areas nested in a that hold the package pkg, outermost first.
+func (m *areaModel) innerAreas(a *area, pkg string) []*area {
+	chain := m.chains[pkg]
+	i := slices.Index(chain, a)
+	if i < 0 {
+		return nil
+	}
+	return chain[i+1:]
+}
+
+// sortedKeys returns the keys of a map, sorted.
+func sortedKeys[V any](set map[string]V) []string {
+	keys := make([]string, 0, len(set))
+	for k := range set {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// prefixed returns each text with prefix before it.
+func prefixed(prefix string, texts []string) []string {
+	out := make([]string, len(texts))
+	for i, text := range texts {
+		out[i] = prefix + text
+	}
+	return out
 }
