@@ -52,8 +52,8 @@ type surface struct {
 	grants        []*area
 	public        int // how often Public() was written
 	forCalls      int // how often For(...) was written
-	emptyFor      int // how often For() was written with no area
 	implementedBy []*area
+	emptyFor      int // how often For() was written with no area
 }
 
 // surfacePart is a selection of a surface, read: its text as written, and, for a selection of a
@@ -321,11 +321,17 @@ type Areas struct {
 func (r Areas) Check(t testing.TB) {
 	t.Helper()
 	c := start(r.code, r.text, func(pkgs []model.Package) []model.Package { return pkgs })
-	m := r.model(c.load)
+	all := map[string]bool{}
+	for _, pkg := range c.units() {
+		all[pkg.Path()] = true
+	}
+	m := r.model(c.load, all)
 	c.problems = append(c.problems, m.problems...)
 	c.unmatched = append(c.unmatched, m.unmatched...)
 	if len(m.problems) == 0 {
 		c = c.add("Check()", condition[model.Package]{name: "Areas", judge: m.judgeReferences})
+		c = c.add("Check()", condition[model.Package]{name: "Areas", judge: m.judgeClosed})
+		c = c.add("Check()", condition[model.Package]{name: "ImplementedBy", judge: m.judgeImplemented})
 	}
 	c.text = r.text
 	c.check(t)
@@ -341,13 +347,15 @@ type areaModel struct {
 	chains    map[string][]*area             // the areas that hold a package, outermost first
 	held      map[*surface]map[string]string // the declarations each surface holds, by key, with their package
 	heldPkgs  map[*surface]map[string]bool
+	decls     map[*surface][][]surfaceDecl // the declarations each surface holds, by configuration
 }
 
-// model reads the areas of the rule, which judges the load load.
-func (r Areas) model(load loadID) areaModel {
+// model reads the areas of the rule, which judges the load load, whose packages all holds.
+func (r Areas) model(load loadID, all map[string]bool) areaModel {
 	m := areaModel{
 		areas: r.areas, packages: map[*area]map[string]bool{}, chains: map[string][]*area{},
 		held: map[*surface]map[string]string{}, heldPkgs: map[*surface]map[string]bool{},
+		decls: map[*surface][][]surfaceDecl{},
 	}
 	if len(r.areas) == 0 {
 		m.problems = append(m.problems, "no area, and a rule over no area proves nothing")
@@ -371,6 +379,13 @@ func (r Areas) model(load loadID) areaModel {
 		names := map[string]bool{}
 		for _, s := range a.surfaces {
 			m.readSurface(s, load, inRule, names)
+		}
+	}
+	for _, a := range r.areas {
+		for _, s := range a.surfaces {
+			label := fmt.Sprintf("surface %s of area %s: ", s.name, a.name)
+			m.problems = append(m.problems, prefixed(label, m.implementedProblems(s, inRule))...)
+			m.problems = append(m.problems, prefixed(label, m.internalProblems(s, all))...)
 		}
 	}
 	if len(m.problems) == 0 {
@@ -468,12 +483,13 @@ func (m *areaModel) readSurface(s *surface, load loadID, inRule map[*area]bool, 
 		m.problems = append(m.problems, label+": no selection, and a surface of nothing offers nothing")
 	}
 	held, heldPkgs := map[string]string{}, map[string]bool{}
+	m.decls[s] = make([][]surfaceDecl, len(a.pkgs.groups))
 	for _, sel := range s.selections {
 		if sel == nil {
 			m.problems = append(m.problems, label+": a nil Selection")
 			continue
 		}
-		problems, unmatched := m.readPart(a, sel.surfacePart(), load, held, heldPkgs)
+		problems, unmatched := m.readPart(a, sel.surfacePart(), load, held, heldPkgs, m.decls[s])
 		m.problems = append(m.problems, prefixed(label+": ", problems)...)
 		m.unmatched = append(m.unmatched, prefixed(label+": ", unmatched)...)
 	}
@@ -509,9 +525,11 @@ func grantProblems(s *surface, inRule map[*area]bool) []string {
 // readPart reads one selection of a surface of area a into the declarations held, and the
 // packages a Packages selection holds into heldPkgs; it returns what is wrong with it and what of
 // it matched nothing.
-func (m *areaModel) readPart(a *area, part surfacePart, load loadID, held map[string]string, heldPkgs map[string]bool) (problems, unmatched []string) {
+func (m *areaModel) readPart(a *area, part surfacePart, load loadID, held map[string]string, heldPkgs map[string]bool,
+	decls [][]surfaceDecl,
+) (problems, unmatched []string) {
 	if !part.ofLoad {
-		return m.readNames(a, part, held), nil
+		return m.readNames(a, part, held, decls), nil
 	}
 	problems = prefixed(part.text+": ", part.problems)
 	unmatched = part.unmatched
@@ -532,7 +550,10 @@ func (m *areaModel) readPart(a *area, part surfacePart, load loadID, held map[st
 		problems = append(problems, part.text+" holds nothing, and a surface of nothing offers nothing")
 	}
 	outside := map[string]bool{}
-	for _, g := range part.groups {
+	for i, g := range part.groups {
+		if i < len(decls) {
+			decls[i] = append(decls[i], g...)
+		}
 		for _, d := range g {
 			if !m.packages[a][d.pkg] && !outside[d.key] {
 				outside[d.key] = true
@@ -551,7 +572,7 @@ func (m *areaModel) readPart(a *area, part surfacePart, load loadID, held map[st
 
 // readNames resolves the names of SurfaceNames against the area's packages, in every
 // configuration, into the declarations the surface holds, and returns what is wrong with them.
-func (m *areaModel) readNames(a *area, part surfacePart, held map[string]string) []string {
+func (m *areaModel) readNames(a *area, part surfacePart, held map[string]string, decls [][]surfaceDecl) []string {
 	if len(part.names) == 0 {
 		return []string{part.text + ": no name"}
 	}
@@ -564,7 +585,7 @@ func (m *areaModel) readNames(a *area, part surfacePart, held map[string]string)
 		case !m.packages[a][path]:
 			problems = append(problems, fmt.Sprintf("%s: %s lies outside the area", part.text, name))
 		default:
-			if problem := m.resolveName(a, path, ident); problem != "" {
+			if problem := m.resolveName(a, path, ident, name, decls); problem != "" {
 				problems = append(problems, fmt.Sprintf("%s: %s %s", part.text, name, problem))
 			}
 			held[name] = path
@@ -574,9 +595,11 @@ func (m *areaModel) readNames(a *area, part surfacePart, held map[string]string)
 }
 
 // resolveName is what is wrong with a var or const of SurfaceNames, the name ident of package
-// path: none of the area's packages declares it, or it is no var or const; "" when it is one.
-func (m *areaModel) resolveName(a *area, path, ident string) string {
-	for _, g := range a.pkgs.groups {
+// path, named key: none of the area's packages declares it, or it is no var or const; "" when it
+// is one, recorded in decls for each configuration that declares it.
+func (m *areaModel) resolveName(a *area, path, ident, key string, decls [][]surfaceDecl) string {
+	problem := "is declared by no package of the area as a var or const"
+	for i, g := range a.pkgs.groups {
 		for _, pkg := range g.units {
 			if pkg.Path() != path {
 				continue
@@ -585,7 +608,8 @@ func (m *areaModel) resolveName(a *area, path, ident string) string {
 				obj := file.Info().Defs[findIdent(file.Syntax(), ident)]
 				switch obj.(type) {
 				case *types.Var, *types.Const:
-					return ""
+					decls[i] = append(decls[i], surfaceDecl{key: key, pkg: path, obj: obj})
+					problem = ""
 				case *types.Func:
 					return "is a function, which Funcs selects"
 				case *types.TypeName:
@@ -594,7 +618,7 @@ func (m *areaModel) resolveName(a *area, path, ident string) string {
 			}
 		}
 	}
-	return "is declared by no package of the area as a var or const"
+	return problem
 }
 
 // findIdent returns the identifier a file declares at package level under name; nil when it

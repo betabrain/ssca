@@ -292,6 +292,15 @@ code.Areas(domain, persistence, http, cmd).Check(t)
   into its parent is within the parent. A package in no area lies in the module's own area, which
   no grant names: it reaches an area through `Public()` surfaces, or through an area declared for
   it.
+- **Closed surfaces.** Every type a surface's declarations reach, through a signature, a
+  receiver, a constraint, a var's or field's type or what a type is defined as, lies outside the
+  area, in the surface, or in a surface open to every user of it: `func New() *impl` on a surface
+  without `impl` is refused at `New`.
+- **Driven ports.** `repository.ImplementedBy(persistence)` requires each interface of the surface
+  to have a type of `persistence`'s non-test files implementing it, by value or through its
+  pointer (`[ImplementedBy]`); the surface must hold interfaces alone.
+- **`internal/`.** A surface whose package lies under an `internal` directory one of its users
+  cannot import is refused, a contradiction of Go's own rule.
 - **Invalid arguments.** Areas and surfaces are handles, `For` and `Public` recording on the
   surface. Two areas of the same packages, two that overlap without nesting, an area or surface
   without a name or of nothing, a surface with neither `For` nor `Public` or with both, a grant to
