@@ -1,4 +1,4 @@
-// Package tool lies in no area: the module's own area.
+// Package tool is an area of its own, beside core.
 package tool
 
 import "nested/config"

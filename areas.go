@@ -23,10 +23,10 @@ import (
 // is no area: a rule, a grant or a surface given one fails as an invalid argument.
 type Area struct{ a *area }
 
-// Surface is a named part of an area, declared with Area.Surface: the declarations its selections
+// AreaSurface is a named part of an area, built with Surface: the declarations its selections
 // hold, and the areas that may use them. It is a handle: For and Public record on the surface its
 // area holds and return it. Its zero value is no surface, and For and Public on it record nothing.
-type Surface struct{ s *surface }
+type AreaSurface struct{ s *surface }
 
 // Selection is what a surface holds: a selection of packages (every exported declaration of
 // their non-test files, the exported fields and methods of their exported types included), of
@@ -44,16 +44,18 @@ type area struct {
 	surfaces []*surface
 }
 
-// surface is what a Surface handle points to.
+// surface is what an AreaSurface handle points to.
 type surface struct {
-	area          *area
-	name          string
-	selections    []Selection
-	grants        []*area
-	public        int // how often Public() was written
-	forCalls      int // how often For(...) was written
-	implementedBy []*area
-	emptyFor      int // how often For() was written with no area
+	area             *area
+	name             string
+	selections       []Selection
+	grantNames       []string
+	grants           []*area
+	public           int // how often Public() was written
+	forCalls         int // how often For(...) was written
+	implementedNames []string
+	implementedBy    []*area
+	emptyFor         int // how often For() was written with no area
 }
 
 // surfacePart is a selection of a surface, read: its text as written, and, for a selection of a
@@ -79,44 +81,46 @@ type surfaceDecl struct {
 	obj types.Object
 }
 
-// Area declares an area: the packages pkgs holds, under name. A name must be given, and unique
-// among the areas of a rule; pkgs must be a selection of this Code that holds a package, without
-// AllowEmpty, an argument of its At or Inside that matches nothing failing the rule.
-func (c Code) Area(name string, pkgs Packages) Area {
-	return Area{&area{name: name, pkgs: pkgs.c}}
-}
-
-// Surface declares a surface of the area under name, unique among the area's surfaces, holding
-// what the selections hold; each must be a selection of the area's load that holds something,
-// without AllowEmpty, and hold declarations of the area's packages alone, and one must be given.
-// A surface must state who may use it, with For or Public, but never both.
-func (a Area) Surface(name string, selections ...Selection) Surface {
-	s := &surface{area: a.a, name: name, selections: slices.Clone(selections)}
-	if a.a != nil {
-		a.a.surfaces = append(a.a.surfaces, s)
+// Area declares an area: the packages pkgs holds, under name, with its surfaces. A name must be
+// given, and unique among the areas of a rule; pkgs must be a selection of this Code that holds a
+// package, without AllowEmpty, an argument of its At or Inside that matches nothing failing the
+// rule.
+func (c Code) Area(name string, pkgs Packages, surfaces ...AreaSurface) Area {
+	a := &area{name: name, pkgs: pkgs.c}
+	for _, s := range surfaces {
+		if s.s != nil {
+			s.s.area = a
+			a.surfaces = append(a.surfaces, s.s)
+		}
 	}
-	return Surface{s}
+	return Area{a}
 }
 
-// For grants the surface to the areas, and with them to every area nested in them: a reference
-// from a package of one of them may use what the surface holds. Each must be an area of the rule;
-// For with no area is an invalid argument.
-func (s Surface) For(areas ...Area) Surface {
+// Surface declares a surface under name, unique among its area's surfaces, holding what the
+// selections hold; each must be a selection of the area's load that holds something, without
+// AllowEmpty, and hold declarations of the area's packages alone, and one must be given. A
+// surface must state who may use it, with For or Public, but never both.
+func Surface(name string, selections ...Selection) AreaSurface {
+	return AreaSurface{&surface{name: name, selections: slices.Clone(selections)}}
+}
+
+// For grants the surface to the areas named, and with them to every area nested in them: a
+// reference from a package of one of them may use what the surface holds. For with no name is an
+// invalid argument.
+func (s AreaSurface) For(names ...string) AreaSurface {
 	if s.s == nil {
 		return s
 	}
 	s.s.forCalls++
-	for _, a := range areas {
-		s.s.grants = append(s.s.grants, a.a)
-	}
-	if len(areas) == 0 {
+	s.s.grantNames = append(s.s.grantNames, names...)
+	if len(names) == 0 {
 		s.s.emptyFor++
 	}
 	return s
 }
 
 // Public grants the surface to every package of the module, the module's own area included.
-func (s Surface) Public() Surface {
+func (s AreaSurface) Public() AreaSurface {
 	if s.s != nil {
 		s.s.public++
 	}
@@ -128,9 +132,9 @@ func (s Surface) Public() Surface {
 // type of the area's non-test files that is no interface. The area must be an area of the rule,
 // and the surface must hold interfaces alone, their methods aside; a surface holding anything
 // else is an invalid argument for it. Written again, it requires each area it names.
-func (s Surface) ImplementedBy(area Area) Surface {
+func (s AreaSurface) ImplementedBy(name string) AreaSurface {
 	if s.s != nil {
-		s.s.implementedBy = append(s.s.implementedBy, area.a)
+		s.s.implementedNames = append(s.s.implementedNames, name)
 	}
 	return s
 }
@@ -384,6 +388,15 @@ func (r Areas) model(load loadID, all map[string]bool) areaModel {
 		return m
 	}
 	m.readTree()
+	byName := map[string]*area{}
+	for _, a := range r.areas {
+		byName[a.name] = a
+	}
+	for _, a := range r.areas {
+		for _, s := range a.surfaces {
+			s.grants, s.implementedBy = resolved(s.grantNames, byName), resolved(s.implementedNames, byName)
+		}
+	}
 	for _, a := range r.areas {
 		names := map[string]bool{}
 		for _, s := range a.surfaces {
@@ -402,6 +415,17 @@ func (r Areas) model(load loadID, all map[string]bool) areaModel {
 		m.readNested()
 	}
 	return m
+}
+
+// resolved returns the areas of byName that names name, those it holds no area of left out.
+func resolved(names []string, byName map[string]*area) []*area {
+	var out []*area
+	for _, name := range names {
+		if a, ok := byName[name]; ok {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // readArea reads one area: its name and its packages.
