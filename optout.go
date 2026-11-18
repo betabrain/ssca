@@ -48,6 +48,12 @@ const (
 	// comment standing for the specs without one. Its scope is the declaration, by name, path.Name,
 	// a method as path.Type.Name.
 	DocComment
+	// Ignored takes off the fixed refusal of a file no declared configuration builds ([Unbuilt])
+	// for a file whose build constraint is //go:build ignore, the expression ignore alone, as a
+	// generator script that go run runs has it: the file is in no build, so no rule reads it. Its
+	// scope is the file, by its clean, slash-separated path relative to the module's root
+	// ("tool/gen.go"). A file that another constraint leaves out stays refused, with no opt-out.
+	Ignored
 )
 
 // String names the default as Go source does, Default(n) for a value that is none of them.
@@ -71,6 +77,8 @@ func (d Default) String() string {
 		return "Init"
 	case DocComment:
 		return "DocComment"
+	case Ignored:
+		return "Ignored"
 	default:
 		return fmt.Sprintf("Default(%d)", int(d))
 	}

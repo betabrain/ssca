@@ -117,7 +117,7 @@ func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	code := own(t)
 	surface := []string{
 		"Load", "Option", "Module", "Build", "OptOut", "LoadError", "LoadError.Error", "LoadError.Problems",
-		"Default", "Default.String", "Plugin", "Templates", "Skip", "Fallthrough", "NakedReturn", "Goto", "PackageVar", "Init", "DocComment",
+		"Default", "Default.String", "Plugin", "Templates", "Skip", "Fallthrough", "NakedReturn", "Goto", "PackageVar", "Init", "DocComment", "Ignored",
 		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
 		"Packages", "Packages.At", "Packages.Inside", "Packages.NameStartsWith", "Packages.NameEndsWith", "Packages.NameContains", "Packages.NameMatches", "Packages.Or", "Packages.And", "Packages.Except",
 		"Packages.Files", "Packages.Funcs", "Packages.Types", "Packages.Tests", "Packages.AllowEmpty", "Packages.Must",
