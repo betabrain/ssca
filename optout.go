@@ -1,6 +1,13 @@
 package ssca
 
-import "fmt"
+import (
+	"fmt"
+	"go/token"
+	"strconv"
+	"strings"
+
+	"10kpm/ssca/internal/load"
+)
 
 // Default is a default of Load that a Load can opt out of for a scope, with OptOut (backlog
 // p2gq65hw). A fixed default, such as the test shape, has no constant, so no opt-out of it
@@ -9,35 +16,70 @@ type Default int
 
 // The defaults a Load can opt out of, each named in its refusals by its constant's name.
 const (
-	// Plugin refuses an import of plugin.
+	// Plugin refuses an import of plugin, which loads code no rule reads. Its scope is a package,
+	// by its import path.
 	Plugin Default = iota + 1
-	// Templates refuses an import of text/template or html/template.
+	// Templates refuses an import of text/template or html/template, whose templates reach
+	// methods by name. Its scope is a package, by its import path.
 	Templates
-	// Skip refuses a skip a test reaches.
+	// Skip refuses a test that reaches Skip, Skipf or SkipNow, in its body or in the code it is
+	// followed into, and every other skip written in the code its binary holds. Its scope is the
+	// function, method or package-level var the skip lies in, by name.
 	Skip
-	// Fallthrough refuses a fallthrough statement.
+	// Fallthrough refuses a fallthrough statement. Its scope is the function, method or
+	// package-level var it lies in, by name.
 	Fallthrough
-	// NakedReturn refuses a return without results in a function with named results.
+	// NakedReturn refuses a return without results in a function with named results. Its scope is
+	// the function, method or package-level var it lies in, by name.
 	NakedReturn
-	// Goto refuses a goto outside a test.
+	// Goto refuses a goto outside a test, where the test shape refuses it. Its scope is the
+	// function, method or package-level var it lies in, by name.
 	Goto
-	// PackageVar refuses a package-level var beyond GO-09's kinds.
+	// PackageVar refuses a package-level var of a non-test file but a sentinel error, a compiled
+	// regexp and an embed target, and every package-level var of a test file, as GO-09 has them;
+	// the blank identifier is never refused. Its scope is the var, by name.
 	PackageVar
-	// Init refuses a func init.
+	// Init refuses a func init, test files included, as GO-10 has it. Its scope is the init
+	// functions of a package, path.init.
 	Init
 )
 
 // String names the default as Go source does, Default(n) for a value that is none of them.
 func (d Default) String() string {
-	names := []string{"", "Plugin", "Templates", "Skip", "Fallthrough", "NakedReturn", "Goto", "PackageVar", "Init"}
-	if d < Plugin || d > Init {
+	switch d {
+	case Plugin:
+		return "Plugin"
+	case Templates:
+		return "Templates"
+	case Skip:
+		return "Skip"
+	case Fallthrough:
+		return "Fallthrough"
+	case NakedReturn:
+		return "NakedReturn"
+	case Goto:
+		return "Goto"
+	case PackageVar:
+		return "PackageVar"
+	case Init:
+		return "Init"
+	default:
 		return fmt.Sprintf("Default(%d)", int(d))
 	}
-	return names[d]
 }
 
-// OptOut takes the default rule off for one scope, with the reason why. Not implemented yet: Load
-// ignores it.
+// OptOut takes the default rule off for one scope, with the reason why, a decision or a backlog
+// entry: the refusals of rule in scope are left out of the Load, and every other refusal of rule
+// stands. The scope is the rule's own unit: a package by its import path for Plugin and Templates
+// ("10kpm/x/ext"); a function or package-level var by its package's import path and its name joined
+// by a dot for Skip, Fallthrough, NakedReturn and Goto ("10kpm/x/store.requireGit"), a method with
+// its receiver's type between them ("10kpm/x/lex.Lexer.next"); a var so named for PackageVar
+// ("10kpm/x/load.cache"); and a package's init functions, path.init, for Init. An external test
+// package is named by its path, the directory's with _test. A Default that names none of the
+// constants, an empty or blank reason, a scope malformed for its rule's unit, and two OptOuts of
+// one rule and scope fail the Load, reading nothing; an OptOut whose scope names no package of the
+// module, and one that leaves out no refusal, stale, fail it too, so that no exception outlives
+// what it excuses.
 func OptOut(rule Default, scope, reason string) Option {
 	return optOutOption{rule: rule, scope: scope, reason: reason}
 }
@@ -50,3 +92,62 @@ type optOutOption struct {
 }
 
 func (optOutOption) option() {}
+
+// renderOptOut renders an OptOut as written.
+func renderOptOut(o optOutOption) string {
+	return "OptOut(" + o.rule.String() + ", " + strconv.Quote(o.scope) + ", " + strconv.Quote(o.reason) + ")"
+}
+
+// excuse returns the opt-out as the loader reads it, or why it is invalid.
+func (o optOutOption) excuse() (load.OptOut, string) {
+	text := renderOptOut(o)
+	var paths []string
+	var problem string
+	switch o.rule {
+	case Plugin, Templates:
+		paths = []string{o.scope}
+		if !isPath(o.scope) {
+			problem = "a package, named by its import path"
+		}
+	case Skip, Fallthrough, NakedReturn, Goto:
+		paths = funcPaths(o.scope)
+		if !validFuncName(o.scope) {
+			problem = "a function or var, named by its package's import path and its name joined by a dot, path.name, a method as path.Type.name"
+		}
+	case PackageVar:
+		v, ok := parseVarName(o.scope)
+		paths = []string{v.path}
+		if !ok {
+			problem = "a var, named by its package's import path and its name joined by a dot, path.name"
+		}
+	case Init:
+		v, ok := parseVarName(o.scope)
+		paths = []string{v.path}
+		if !ok || v.name != "init" {
+			problem = "the init functions of a package, named path.init"
+		}
+	default:
+		return load.OptOut{}, "no default a Load can opt out of: name one of the Default constants"
+	}
+	switch {
+	case problem != "":
+		return load.OptOut{}, fmt.Sprintf("invalid scope %q: %s opts out for %s", o.scope, o.rule, problem)
+	case strings.TrimSpace(o.reason) == "":
+		return load.OptOut{}, "an empty reason"
+	}
+	return load.OptOut{Rule: o.rule.String(), Scope: o.scope, Paths: paths, Text: text}, ""
+}
+
+// funcPaths returns the import paths a function's name may name its package by: before its last
+// dot, and before the dot before that, where a method's receiver type stands between them.
+func funcPaths(name string) []string {
+	path, _, found := cutLastDot(name)
+	if !found {
+		return nil
+	}
+	paths := []string{path}
+	if outer, typeName, ok := cutLastDot(path); ok && token.IsIdentifier(typeName) {
+		paths = append(paths, outer)
+	}
+	return paths
+}

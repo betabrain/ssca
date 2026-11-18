@@ -204,99 +204,8 @@ func cutLastDot(name string) (before, after string, found bool) {
 	return name[:i], name[i+1:], true
 }
 
-// withVars adds HaveNoVarsExcept.
-func withVars[U any](c chain[U], kinds []VarKind, files func(U) []model.File) chain[U] {
-	args := make([]string, len(kinds))
-	for i, kind := range kinds {
-		args[i] = kind.String()
-	}
-	text := call("HaveNoVarsExcept", args...)
-	allowed := map[VarKind]bool{}
-	for _, kind := range kinds {
-		if !kind.valid() {
-			c = c.invalid(text, "unknown var kind "+kind.String())
-			c.afterVars = true
-			return c
-		}
-		allowed[kind] = true
-	}
-	c = c.add(text, varsCondition(allowed, nil, files))
-	c.afterVars = true
-	return c
-}
-
-// varAllowance is one AllowingVar: the var it allows, and the call as written.
-type varAllowance struct {
-	v    qualifiedVar
-	text string
-}
-
 // qualifiedVar is a package-level var by its package's import path and its name.
 type qualifiedVar struct{ path, name string }
-
-// varsCondition is HaveNoVarsExcept with the kinds it allows and the allowances written after it.
-// It reports each var that neither allows, and each allowance whose var no judged file of any
-// configuration declares.
-func varsCondition[U any](allowed map[VarKind]bool, allowances []varAllowance, files func(U) []model.File) condition[U] {
-	return condition[U]{
-		name: "HaveNoVarsExcept",
-		judge: func(groups []group[U]) []finding {
-			var units []U
-			for _, g := range groups {
-				units = append(units, g.units...)
-			}
-			byName := map[qualifiedVar]bool{}
-			for _, a := range allowances {
-				byName[a.v] = true
-			}
-			seen := map[qualifiedVar]bool{}
-			var found []finding
-			for _, unit := range units {
-				for _, file := range files(unit) {
-					more, named := vars(file, allowed, byName)
-					found = append(found, more...)
-					for _, v := range named {
-						seen[v] = true
-					}
-				}
-			}
-			for _, a := range allowances {
-				if !seen[a.v] {
-					found = append(found, finding{token.NoPos, a.text + ": stale: the files judged declare no var " + a.v.name + " of package " + a.v.path})
-				}
-			}
-			return found
-		},
-		allow: func(a varAllowance) condition[U] {
-			return varsCondition(allowed, append(slices.Clone(allowances), a), files)
-		},
-	}
-}
-
-// withAllowance adds AllowingVar to the HaveNoVarsExcept right before it.
-func withAllowance[U any](c chain[U], name, reason string) chain[U] {
-	text := call("AllowingVar", quoted([]string{name, reason})...)
-	if !c.afterVars {
-		return c.invalid(text, "follows no HaveNoVarsExcept; an allowance qualifies the one right before it")
-	}
-	v, ok := parseVarName(name)
-	switch {
-	case !ok:
-		c = c.invalid(text, fmt.Sprintf("invalid name %q: a var is named by its package's import path and its name joined by a dot, path.name", name))
-	case strings.TrimSpace(reason) == "":
-		c = c.invalid(text, "an empty reason")
-	default:
-		c.text += "." + text
-		// With no problem so far, the step before was a valid HaveNoVarsExcept, the last condition;
-		// with one, Check judges nothing.
-		if last := len(c.conditions) - 1; len(c.problems) == 0 && last >= 0 && c.conditions[last].allow != nil {
-			c.conditions = slices.Clone(c.conditions)
-			c.conditions[last] = c.conditions[last].allow(varAllowance{v: v, text: text})
-		}
-	}
-	c.afterVars = true
-	return c
-}
 
 // parseVarName reads a var named as path.name: an import path, none of whose elements is empty,
 // "." or "..", and a Go identifier other than the blank one.
@@ -325,84 +234,6 @@ func validPath(path string) bool {
 // notPathRune reports whether r may not appear in an element of an import path.
 func notPathRune(r rune) bool {
 	return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-._~+", r)
-}
-
-// vars finds every package-level var of a file that is not blank, not of an allowed kind and not
-// allowed by name; it returns them with each var allowed by name that the file declares.
-func vars(file model.File, allowed map[VarKind]bool, byName map[qualifiedVar]bool) ([]finding, []qualifiedVar) {
-	var found []finding
-	var named []qualifiedVar
-	embeds := embedTargets(file.Syntax())
-	for _, decl := range file.Syntax().Decls {
-		gen, ok := decl.(*ast.GenDecl)
-		if !ok || gen.Tok != token.VAR {
-			continue
-		}
-		for _, spec := range gen.Specs {
-			value, ok := spec.(*ast.ValueSpec)
-			if !ok {
-				continue
-			}
-			for i, name := range value.Names {
-				if name.Name == "_" {
-					continue
-				}
-				if v, ok := declaredVar(file.Info(), name); ok && byName[v] {
-					named = append(named, v)
-					continue
-				}
-				kind, known := varKind(file.Info(), value, i, embeds[value])
-				if !known || !allowed[kind] {
-					found = append(found, finding{name.Pos(), "var " + name.Name + ": not of an allowed kind"})
-				}
-			}
-		}
-	}
-	return found, named
-}
-
-// declaredVar names the package-level var that name declares, by its package's path and its name.
-func declaredVar(info *types.Info, name *ast.Ident) (qualifiedVar, bool) {
-	if info == nil {
-		return qualifiedVar{}, false
-	}
-	obj := info.Defs[name]
-	if obj == nil || obj.Pkg() == nil {
-		return qualifiedVar{}, false
-	}
-	return qualifiedVar{path: obj.Pkg().Path(), name: obj.Name()}, true
-}
-
-// varKind tells the kind of the i-th var of a spec, if it is one; embedded tells that a //go:embed
-// directive precedes the spec.
-func varKind(info *types.Info, spec *ast.ValueSpec, i int, embedded bool) (VarKind, bool) {
-	if embedded {
-		return Embedded, true
-	}
-	if len(spec.Values) != len(spec.Names) {
-		return 0, false
-	}
-	init, ok := ast.Unparen(spec.Values[i]).(*ast.CallExpr)
-	if !ok {
-		return 0, false
-	}
-	var callee *ast.Ident
-	switch fun := ast.Unparen(init.Fun).(type) {
-	case *ast.SelectorExpr:
-		callee = fun.Sel
-	case *ast.Ident:
-		callee = fun
-	default:
-		return 0, false
-	}
-	switch usedName(info.Uses[callee]) {
-	case "errors.New", "fmt.Errorf":
-		return SentinelError, true
-	case "regexp.MustCompile":
-		return CompiledRegexp, true
-	default:
-		return 0, false
-	}
 }
 
 // embedTargets returns the var specs of a file that a //go:embed directive precedes as go build
@@ -443,30 +274,6 @@ func embedBetween(file *ast.File, from, to token.Pos) bool {
 		}
 	}
 	return false
-}
-
-// withNoInit adds HaveNoInit.
-func withNoInit[U any](c chain[U], files func(U) []model.File) chain[U] {
-	return c.with("HaveNoInit()", "HaveNoInit", func(units []U) []finding {
-		var found []finding
-		for _, unit := range units {
-			for _, file := range files(unit) {
-				found = append(found, inits(file)...)
-			}
-		}
-		return found
-	})
-}
-
-// inits finds every init function of a file: a top-level func named init without a receiver.
-func inits(file model.File) []finding {
-	var found []finding
-	for _, decl := range file.Syntax().Decls {
-		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "init" {
-			found = append(found, finding{fn.Name.Pos(), "declares func init"})
-		}
-	}
-	return found
 }
 
 // withMatchName adds MatchName; named returns a unit's label, name and position.

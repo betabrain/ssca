@@ -5,82 +5,36 @@ import (
 	"go/token"
 	"go/types"
 	"slices"
-	"strings"
 
 	"10kpm/ssca/internal/model"
 )
 
-// NotSkip and its allowances: a skip in a test, or in a function of its module that the test
-// calls or takes as a value, directly or not, or in the value a package-level var of the module it
-// uses is declared with; and every other skip written in the code the tests' binaries hold.
+// The skip default (backlog p2gq65hw): a skip in a test, or in a function of its module that the
+// test calls or takes as a value, directly or not, or in the value a package-level var of the
+// module it uses is declared with; and every other skip written in the code the tests' binaries
+// hold.
 
-// skipAllowance is one AllowingSkip: the function it allows by name, and the call as written.
-type skipAllowance struct {
-	name string
-	text string
-}
-
-// withNotSkip adds NotSkip.
-func withNotSkip(c chain[testUnit]) chain[testUnit] {
-	c = c.add("NotSkip()", skipCondition(nil))
-	c.afterSkip = true
-	return c
-}
-
-// skipCondition is NotSkip with the allowances written after it, over the tests of each build
-// configuration's module. It reports each skip a test reaches in a function no allowance names, and
-// each allowance whose function no test of any configuration reaches with a skip.
-func skipCondition(allowances []skipAllowance) condition[testUnit] {
-	return condition[testUnit]{
-		name: "NotSkip",
-		judge: func(groups []group[testUnit]) []finding {
-			allowed := map[string]bool{}
-			for _, a := range allowances {
-				allowed[a.name] = true
-			}
-			seen := map[string]bool{}
-			var found []finding
-			for _, g := range groups {
-				found = append(found, skipFindings(g.module, g.units, allowed, seen)...)
-			}
-			for _, a := range allowances {
-				if !seen[a.name] {
-					found = append(found, finding{token.NoPos, a.text + ": stale: no test judged skips in " + a.name})
-				}
-			}
-			return found
-		},
-		allowSkip: func(a skipAllowance) condition[testUnit] {
-			return skipCondition(append(slices.Clone(allowances), a))
-		},
-	}
-}
-
-// skipFindings reports, over the tests of one configuration's module, each skip a test reaches in
-// a function allowed does not name, and every other skip written in the code their binaries hold;
-// it records in seen each allowed function a test reaches with a skip.
-func skipFindings(module model.Module, units []testUnit, allowed, seen map[string]bool) []finding {
+// skipRefusals refuses, over the tests of one configuration's module, each skip a test reaches,
+// at the skip and naming the test, once for every test that reaches it, and every other skip
+// written in the code their binaries hold, each scoped to the function or var it lies in.
+func skipRefusals(module model.Module, units []testUnit) []scoped {
 	reached := map[token.Pos]bool{}
 	bodies := bodiesOf(module)
-	var found []finding
+	var found []scoped
 	for _, u := range units {
 		test, _ := u.file.Info().Defs[u.decl.Name].(*types.Func)
 		for _, s := range skipsOf(u, bodies) {
 			reached[s.pos] = true
-			if allowed[s.in] {
-				seen[s.in] = true
-				continue
-			}
 			detail := u.label() + " skips"
 			if s.in != funcName(test) {
 				detail += " in " + s.in
 			}
-			found = append(found, finding{s.pos, detail})
+			found = append(found, scoped{s.pos, detail, s.in})
 		}
 	}
 	for _, s := range skipsWritten(binaryFiles(module, units)) {
-		if !reached[s.pos] && !allowed[s.in] {
-			found = append(found, finding{s.pos, "a skip in " + s.in + " that no judged test is followed into: a call that is not followed, such as one the standard library makes through an interface, can reach it"})
+		if !reached[s.pos] {
+			found = append(found, scoped{s.pos, "a skip in " + s.in + " that no test is followed into: a call that is not followed, such as one the standard library makes through an interface, can reach it", s.in})
 		}
 	}
 	return found
@@ -143,7 +97,7 @@ func (b bodies) addVars(gen *ast.GenDecl, info *types.Info) {
 }
 
 // skip is one use of Skip, Skipf or SkipNow, a call or a method value: where it is, and the
-// function it is in, named as an allowance names it.
+// function it is in, named as an opt-out of Skip names it.
 type skip struct {
 	pos token.Pos
 	in  string
@@ -236,7 +190,7 @@ func skipsWritten(files []model.File) []skip {
 	return out
 }
 
-// funcName names a function as AllowingSkip does: its package's path and its name, a method's with
+// funcName names a function as an opt-out of Skip does: its package's path and its name, a method's with
 // its receiver's type between them.
 func funcName(fn *types.Func) string {
 	if fn == nil || fn.Pkg() == nil {
@@ -253,28 +207,6 @@ func funcName(fn *types.Func) string {
 		}
 	}
 	return name + fn.Name()
-}
-
-// withSkipAllowance adds AllowingSkip to the NotSkip right before it.
-func withSkipAllowance(c chain[testUnit], name, reason string) chain[testUnit] {
-	text := call("AllowingSkip", quoted([]string{name, reason})...)
-	if !c.afterSkip {
-		return c.invalid(text, "follows no NotSkip; an allowance qualifies the one right before it")
-	}
-	switch {
-	case !validFuncName(name):
-		c = c.invalid(text, "invalid name \""+name+"\": a function is named by its package's import path and its name joined by a dot, path.name, a method as path.Type.name")
-	case strings.TrimSpace(reason) == "":
-		c = c.invalid(text, "an empty reason")
-	default:
-		c.text += "." + text
-		if last := len(c.conditions) - 1; len(c.problems) == 0 && last >= 0 && c.conditions[last].allowSkip != nil {
-			c.conditions = slices.Clone(c.conditions)
-			c.conditions[last] = c.conditions[last].allowSkip(skipAllowance{name: name, text: text})
-		}
-	}
-	c.afterSkip = true
-	return c
 }
 
 // validFuncName reports whether name is an import path followed by a dot and an identifier, with

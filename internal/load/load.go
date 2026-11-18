@@ -56,16 +56,41 @@ import (
 // none, and each problem judge returns, file:line:col: detail [Rule] with the file named by its
 // absolute path, is a refusal beside those of refusals.go, listed once whatever configurations
 // found it: so the caller's defaults are judged once with the module they judge and kept with it,
-// and every Load of a process passes the same judge. A package of a module that go.mod
-// requires is opaque (requires.go). A module is loaded once per process and configuration while
-// its files are unchanged, and a load that failed fails again (cache.go).
-func Load(dir string, configs []Config, judge func(model.Module) []string) ([]model.Module, types.Importer, func(string) string, error) {
-	return stdlibs.load(dir, configs, judge)
+// and every Load of a process passes the same judge. A refusal of a default that names its rule and
+// scope is left out where one of optOuts names the same rule and scope; each of optOuts whose
+// paths name no package the walk lists is a problem, and once every configuration's module
+// type-checked and was judged, so is each other one that left out no refusal: so the opt-outs of
+// each Load filter the refusals kept with the module, and a module is not loaded again for them.
+// A package of a module that go.mod requires is opaque (requires.go). A module is loaded once per
+// process and configuration while its files are unchanged, and a load that failed fails again
+// (cache.go).
+func Load(dir string, configs []Config, judge func(model.Module) []Refusal, optOuts []OptOut) ([]model.Module, types.Importer, func(string) string, error) {
+	return stdlibs.load(dir, configs, judge, optOuts)
+}
+
+// Refusal is one refusal a judge finds in a module: Text, file:line:col: detail [Rule], the file
+// named by its absolute path; and, for a default a Load can opt out of, Rule, its name, and Scope,
+// what an opt-out names to leave it out. Both are empty for a fixed default.
+type Refusal struct {
+	Text  string
+	Rule  string
+	Scope string
+}
+
+// OptOut is one opt-out of a Load as the loader reads it: the Rule and Scope of the refusals it
+// leaves out, Paths, the import paths its scope may name a package of the module by, one of which,
+// or that path without a _test suffix, the walk must list, and Text, the opt-out as written, which
+// its problems quote.
+type OptOut struct {
+	Rule  string
+	Scope string
+	Paths []string
+	Text  string
 }
 
 // load loads dir for configs as Load does, against the shelf's standard libraries and through the
 // modules and file sets they keep.
-func (s *shelf) load(dir string, configs []Config, judge func(model.Module) []string) ([]model.Module, types.Importer, func(string) string, error) {
+func (s *shelf) load(dir string, configs []Config, judge func(model.Module) []Refusal, optOuts []OptOut) ([]model.Module, types.Importer, func(string) string, error) {
 	if len(configs) == 0 {
 		configs = []Config{{}}
 	}
@@ -73,7 +98,7 @@ func (s *shelf) load(dir string, configs []Config, judge func(model.Module) []st
 	for i, config := range configs {
 		stds[i] = s.of(config.context())
 	}
-	return loadThrough(dir, configs, stds, s.files, (*stdlib).loaded, judge)
+	return loadThrough(dir, configs, stds, s.files, (*stdlib).loaded, judge, optOuts)
 }
 
 // hostContext is the build configuration of the host, with cgo disabled.
@@ -97,7 +122,7 @@ func loadWith(dir string, std *stdlib) (model.Module, types.Importer, func(strin
 
 // loadOne loads dir for the configuration of std alone.
 func loadOne(dir string, std *stdlib, files *fileSets, cache cacheFunc) (model.Module, types.Importer, func(string) string, error) {
-	modules, imports, rel, err := loadThrough(dir, []Config{{}}, []*stdlib{std}, files, cache, nil)
+	modules, imports, rel, err := loadThrough(dir, []Config{{}}, []*stdlib{std}, files, cache, nil, nil)
 	if err != nil {
 		return model.Module{}, nil, rel, err
 	}
@@ -110,9 +135,9 @@ type cacheFunc func(std *stdlib, key moduleKey, load func() result) result
 // loadThrough finds and walks the module of dir and loads it for each of configs, against the
 // standard library of each, stds, through cache, the configurations' loads at once, each parsing
 // into the file set files keeps for the module's key, each module that type-checks judged by judge
-// as Load says. The errors of a load name files by their absolute paths until they are returned,
-// so that one load serves every working directory.
-func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, cache cacheFunc, judge func(model.Module) []string) ([]model.Module, types.Importer, func(string) string, error) {
+// and its refusals left out by optOuts as Load says. The errors of a load name files by their
+// absolute paths until they are returned, so that one load serves every working directory.
+func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, cache cacheFunc, judge func(model.Module) []Refusal, optOuts []OptOut) ([]model.Module, types.Importer, func(string) string, error) {
 	wd, err := os.Getwd()
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("working directory: %w", err)
@@ -146,7 +171,7 @@ func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, 
 		})
 	}
 	wg.Wait()
-	modules, imports, err := gather(configs, results)
+	modules, imports, err := gather(configs, results, optOuts, walker.packagePaths(dirs))
 	if err != nil {
 		return nil, nil, rel, sorted(relative(err, root, rel))
 	}
@@ -154,8 +179,10 @@ func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, 
 }
 
 // gather returns the modules and an importer of the results, one for each of configs, or every
-// problem they found and every file none of them builds.
-func gather(configs []Config, results []result) ([]model.Module, types.Importer, error) {
+// problem they found, every file none of them builds, every refusal that none of optOuts leaves
+// out, and every opt-out that names no package of paths or, the results all judged, leaves out
+// nothing.
+func gather(configs []Config, results []result, optOuts []OptOut, paths map[string]bool) ([]model.Module, types.Importer, error) {
 	var problems []string
 	found := map[string][]string{} // the configurations that found each problem, by its text
 	modules := make([]model.Module, 0, len(results))
@@ -181,19 +208,51 @@ func gather(configs []Config, results []result) ([]model.Module, types.Importer,
 	for _, path := range unbuiltByAll(results) {
 		problems = append(problems, filepath.ToSlash(path)+":1:1: no declared build configuration builds it [Unbuilt]")
 	}
+	type scope struct{ rule, scope string }
+	excused := map[scope]bool{}
+	for _, o := range optOuts {
+		excused[scope{o.Rule, o.Scope}] = false
+	}
 	refused := map[string]bool{}
+	judged := true
 	for _, r := range results {
+		judged = judged && r.err == nil
 		for _, refusal := range r.refused {
-			if !refused[refusal] {
-				refused[refusal] = true
-				problems = append(problems, refusal)
+			key := scope{refusal.Rule, refusal.Scope}
+			if _, out := excused[key]; out && refusal.Rule != "" {
+				excused[key] = true
+				continue
 			}
+			if !refused[refusal.Text] {
+				refused[refusal.Text] = true
+				problems = append(problems, refusal.Text)
+			}
+		}
+	}
+	for _, o := range optOuts {
+		switch {
+		case !namesPackage(o, paths):
+			problems = append(problems, o.Text+": its scope names no package of the module")
+		case judged && !excused[scope{o.Rule, o.Scope}]:
+			problems = append(problems, o.Text+": stale: Load refuses nothing of "+o.Rule+" in "+o.Scope)
 		}
 	}
 	if len(problems) == 0 {
 		return modules, imports, nil
 	}
 	return nil, nil, joinTexts(problems)
+}
+
+// namesPackage reports whether one of the paths o's scope may name a package by, or that path
+// without a _test suffix, which names an external test package by its directory's, is one of
+// paths.
+func namesPackage(o OptOut, paths map[string]bool) bool {
+	for _, path := range o.Paths {
+		if paths[path] || paths[strings.TrimSuffix(path, "_test")] {
+			return true
+		}
+	}
+	return false
 }
 
 // joinTexts joins problems, each an error of its own.
@@ -380,14 +439,17 @@ func newLoader(root string, std *stdlib, fset *token.FileSet) *loader {
 
 // loadDirs loads the module from the directories its walk found and, when it type-checks, adds the
 // refusals judge, unless nil, finds in it to those of the fixed defaults.
-func (l *loader) loadDirs(dirs []string, judge func(model.Module) []string) result {
+func (l *loader) loadDirs(dirs []string, judge func(model.Module) []Refusal) result {
 	module, err := l.load(dirs)
-	if err != nil {
-		return result{err: err, unbuilt: l.unbuilt, refused: l.refused}
+	refused := make([]Refusal, 0, len(l.refused))
+	for _, text := range l.refused {
+		refused = append(refused, Refusal{Text: text})
 	}
-	refused := l.refused
+	if err != nil {
+		return result{err: err, unbuilt: l.unbuilt, refused: refused}
+	}
 	if judge != nil {
-		refused = slices.Concat(refused, judge(module))
+		refused = append(refused, judge(module)...)
 	}
 	return result{module: module, imports: &importer{l: l}, unbuilt: l.unbuilt, refused: refused}
 }
@@ -565,6 +627,15 @@ func (l *loader) importPath(directory string) string {
 		return l.path
 	}
 	return l.path + "/" + filepath.ToSlash(rel)
+}
+
+// packagePaths returns the import paths of dirs, directories of the module.
+func (l *loader) packagePaths(dirs []string) map[string]bool {
+	paths := make(map[string]bool, len(dirs))
+	for _, directory := range dirs {
+		paths[l.importPath(directory)] = true
+	}
+	return paths
 }
 
 // inModule reports whether an import path names a package of the module.

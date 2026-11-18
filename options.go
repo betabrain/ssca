@@ -9,8 +9,9 @@ import (
 	"10kpm/ssca/internal/load"
 )
 
-// Option is an option of Load: Module names the module, Build declares a build configuration. A
-// Load without one loads the module the test runs in for the host's build configuration.
+// Option is an option of Load: Module names the module, Build declares a build configuration,
+// OptOut takes a default off for a scope. A Load without one loads the module the test runs in for
+// the host's build configuration, every default on.
 //
 //sumtype:decl
 type Option interface{ option() }
@@ -46,16 +47,19 @@ type buildOption struct {
 func (buildOption) option() {}
 
 // declaration is what a Load's options declare: the directory they name the module by, "" for the
-// module the test runs in, and the build configurations, none for the host's alone, ordered by
-// their target and tags, so that the configurations declared in any order are one Load's.
+// module the test runs in; the build configurations, none for the host's alone, ordered by their
+// target and tags, so that the configurations declared in any order are one Load's; and the
+// opt-outs, in the order written.
 type declaration struct {
 	dir     string
 	configs []load.Config
 	builds  string // the configurations, ordered, as one key
+	optOuts []load.OptOut
 }
 
 // declare returns what the options declare, or their problems: a nil Option, an empty Module
-// directory, more than one Module, an invalid Build, and two Builds of one configuration.
+// directory, more than one Module, an invalid Build, two Builds of one configuration, an invalid
+// OptOut, and two OptOuts of one rule and scope.
 func declare(options []Option) (declaration, []string) {
 	var problems, modules []string
 	var d declaration
@@ -65,6 +69,7 @@ func declare(options []Option) (declaration, []string) {
 	}
 	var builds []build
 	byKey := map[string]string{}
+	byScope := map[[2]string]string{}
 	for _, option := range options {
 		switch o := option.(type) {
 		case nil:
@@ -88,6 +93,19 @@ func declare(options []Option) (declaration, []string) {
 			}
 			byKey[key] = render(o)
 			builds = append(builds, build{key: key, config: config})
+		case optOutOption:
+			optOut, problem := o.excuse()
+			if problem != "" {
+				problems = append(problems, render(o)+": "+problem)
+				continue
+			}
+			key := [2]string{optOut.Rule, optOut.Scope}
+			if first, twice := byScope[key]; twice {
+				problems = append(problems, first+" and "+render(o)+" opt out of one default for one scope")
+				continue
+			}
+			byScope[key] = render(o)
+			d.optOuts = append(d.optOuts, optOut)
 		}
 	}
 	if len(modules) > 1 {
@@ -119,6 +137,8 @@ func render(option Option) string {
 		return "Module(" + strconv.Quote(o.dir) + ")"
 	case buildOption:
 		return call("Build", quoted(append([]string{o.target}, o.tags...))...)
+	case optOutOption:
+		return renderOptOut(o)
 	case nil:
 		return "nil"
 	default:

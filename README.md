@@ -119,6 +119,51 @@ judge.
   (`t.Run(name, func(t *testing.T) { body(t) })`); a helper that only names it, or calls it on
   another value, runs none.
 
+The defaults a `Load` can opt out of refuse what good practice rules out (backlog `p2gq65hw`),
+in non-test and test files alike, each refusal naming its `Default` constant as its rule and the
+scope an opt-out of it names:
+
+| Refuses | Where | Rule | Scope |
+|---|---|---|---|
+| an import of `plugin` | the import | `[Plugin]` | the package, `10kpm/x/ext` |
+| an import of `text/template` or `html/template` | the import | `[Templates]` | the package |
+| a test that reaches `Skip`, `Skipf` or `SkipNow`, in its body or in the code it is followed into; every other skip written in the code a test's binary holds | the skip | `[Skip]` | the function, method or var it lies in, `10kpm/x/store.requireGit` |
+| a `fallthrough` | the statement | `[Fallthrough]` | the function, method or var it lies in, `10kpm/x/lex.Lexer.next` |
+| a `return` without results in a function or literal with named results | the return | `[NakedReturn]` | the function, method or var it lies in |
+| a `goto` outside a test, whose own the test shape refuses | the statement | `[Goto]` | the function, method or var it lies in |
+| a package-level var of a non-test file but a sentinel error, a compiled regexp and an embed target, and every one of a test file (GO-09); never the blank identifier | the var | `[PackageVar]` | the var, `10kpm/x/load.cache` |
+| a `func init`, test files included (GO-10) | its name | `[Init]` | the package's init functions, `10kpm/x/ext.init` |
+
+`ssca.OptOut(rule, scope, reason)` takes one of them off for one scope, with the decision or the
+backlog entry that allows it, and every other refusal of the rule stands:
+
+```go
+code, err := ssca.Load(ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.stdlibs", "decision nehegqjq"))
+```
+
+An external test package is named by its path, the directory's with `_test`. An opt-out that
+leaves out no refusal fails the `Load` as stale, and so does one whose scope names no package of
+the module, so that no exception outlives what it excuses; a module that does not type-check is
+judged by no default, and no opt-out of it is stale. A `Default` that names none of the
+constants, an empty reason, a scope malformed for its rule, and two opt-outs of one rule and scope
+fail the `Load` before it reads anything. A fixed default has no constant, so an opt-out of one
+does not compile. Opt-outs are no part of what the module is cached by: it is judged once per
+process and configuration, and each `Load` leaves out what its own opt-outs name.
+
+- **What a skip is reached through.** `[Skip]` follows a test into the functions of every
+  package of its module that the load holds, through calls and through functions taken as values,
+  and into the value a package-level var of the module is declared with
+  (`var RequireTool = requireTool` in an `export_test.go`). A skip method of any interface is a
+  skip, and a call through an interface value, whatever the interface (one the module declares or
+  one of another package, such as `io.Closer`), is followed into every method of that name the
+  module declares. It does not follow a function stored in a field, a parameter or a var by code
+  the test does not reach, or assigned to a var after its declaration, a method the standard
+  library calls through an interface (`fmt.Sprint(s)` calling `s.String`), or anything into a
+  required module. So it does not rest on what it follows: every skip written in the code a
+  test's binary holds that no test is followed into is refused once as well, by the declaration
+  it lies in, and an opt-out names it by that name. A skip in a required module stays out of its
+  reach.
+
 A selection starts on the `Code` and steps down, never up: `Packages()`, then `Files()`, then
 `Funcs()`, `Types()` or `Tests()`, any step skippable, each holding every unit inside the
 selection, test files' included (`core.Funcs().NonTest()` for product code alone). Selectors keep
@@ -144,11 +189,11 @@ What it offers today:
 
 | Units | Steps down to | Selected by | Conditions |
 |---|---|---|---|
-| `Packages()` | `Files()`, `Funcs()`, `Types()`, `Tests()` | `At`, `Inside` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `MatchName`, `ExportExactly` |
-| `Files()` | `Funcs()`, `Types()`, `Tests()` | `Test`, `NonTest` | `NotImport`, `OnlyImport`, `NotCall`, `HaveNoVarsExcept` (with `AllowingVar`), `HaveNoInit`, `MatchName` |
+| `Packages()` | `Files()`, `Funcs()`, `Types()`, `Tests()` | `At`, `Inside` | `NotImport`, `OnlyImport`, `NotCall`, `MatchName`, `ExportExactly` |
+| `Files()` | `Funcs()`, `Types()`, `Tests()` | `Test`, `NonTest` | `NotImport`, `OnlyImport`, `NotCall`, `MatchName` |
 | `Funcs()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `HaveDocComment`, `MatchName` |
 | `Types()` | — | `Test`, `NonTest`, `Exported`, `Unexported` | `HaveDocComment`, `MatchName` |
-| `Tests()` | — | — | `NotSkip` (with `AllowingSkip`), `MatchName` |
+| `Tests()` | — | — | `MatchName` |
 
 Every selection also has the name selectors `NameStartsWith`, `NameEndsWith`, `NameContains` and
 `NameMatches`, which read a unit's identifier (a package's name, a file's base name, a method's own
@@ -196,9 +241,9 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   type-checked once per test process and build configuration, and each module once per
   configuration while its files are unchanged, and both are shared by every `Load` (decision
   `nehegqjq`): the one package-level var of ssca besides
-  sentinel errors and regexps, by the owner's choice. `HaveNoVarsExcept` reports it like any
-  other var; the rules over ssca's vars allow it where they are written, with
-  `AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")`.
+  sentinel errors and regexps, by the owner's choice. The `[PackageVar]` default refuses it like
+  any other var; every `Load` of ssca opts out of it where it is written, with
+  `OptOut(PackageVar, "10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")`.
 - **A change is told by size, mode and modification time.** Every `Load` walks the module and
   reads those of each file; a rewrite that keeps all three, within the file system's granularity,
   gets the earlier load. So does a change to a package in a directory the walk skips (`_x`,
@@ -215,16 +260,3 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   constraint with the same name and signature, which a reflect value can stand behind. A reflect
   value passed on through a method of another name, or into a required module, which stays
   opaque, is not followed.
-- **What a skip is reached through.** `NotSkip` follows a test into the functions of every
-  package of its module that the load holds, through calls and through functions taken as values,
-  and into the value a package-level var of the module is declared with
-  (`var RequireTool = requireTool` in an `export_test.go`). A skip method of any interface is a
-  skip, and a call through an interface value, whatever the interface (one the module declares or
-  one of another package, such as `io.Closer`), is followed into every method of that name the
-  module declares. It does not follow a function stored in a field, a parameter or a var by code
-  the test does not reach, or assigned to a var after its declaration, a method the standard
-  library calls through an interface (`fmt.Sprint(s)` calling `s.String`), or anything into a
-  required module. So it does not rest on what it follows: every skip written in the code a
-  test's binary holds that no judged test is followed into is reported once as well, by the
-  declaration it lies in, and `AllowingSkip` allows it by that name. A skip in a required module
-  stays out of its reach.

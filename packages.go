@@ -109,28 +109,6 @@ func (r PackageRule) NotCall(names ...string) PackageRule {
 	return PackageRule{withNotCall(r.c, names, nonTestFiles)}
 }
 
-// HaveNoVarsExcept reports each package-level var of a non-test file that is not of one of the
-// kinds, but the blank identifier and a var an AllowingVar written right after it allows by name.
-func (r PackageRule) HaveNoVarsExcept(kinds ...VarKind) PackageRule {
-	return PackageRule{withVars(r.c, kinds, nonTestFiles)}
-}
-
-// AllowingVar allows one package-level var for the HaveNoVarsExcept right before it, which then
-// does not report it: name is the var's package's import path and its name joined by a dot
-// ("10kpm/ssca/internal/load.stdlibs"), and reason says why it may exist. An empty reason, a
-// malformed name, or an AllowingVar that does not follow HaveNoVarsExcept or another AllowingVar is
-// an invalid argument; an allowance whose var the judged files do not declare fails the rule, so
-// that no stale exemption stays.
-func (r PackageRule) AllowingVar(name, reason string) PackageRule {
-	return PackageRule{withAllowance(r.c, name, reason)}
-}
-
-// HaveNoInit reports each func init declared at the top level of a file of the package, its test
-// files included: an init runs in the test binary as well, and no test needs one.
-func (r PackageRule) HaveNoInit() PackageRule {
-	return PackageRule{withNoInit(r.c, model.Package.Files)}
-}
-
 // MatchName reports each package whose name the regular expression does not match.
 func (r PackageRule) MatchName(expr string) PackageRule {
 	return PackageRule{withMatchName(r.c, expr, func(p model.Package) (string, string, token.Pos) {

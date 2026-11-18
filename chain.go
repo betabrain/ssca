@@ -28,8 +28,6 @@ type chain[U any] struct {
 	conditions []condition[U]
 	problems   []string // invalid arguments; Check reports them and evaluates nothing
 	unmatched  []string // the arguments of At and Inside that matched nothing; Check reports them and evaluates nothing
-	afterVars  bool     // the last step was HaveNoVarsExcept or AllowingVar, which an AllowingVar may follow
-	afterSkip  bool     // the last step was NotSkip or AllowingSkip, which an AllowingSkip may follow
 }
 
 // loadID tells loads apart: the file set every configuration of a load parses into, which two
@@ -47,18 +45,14 @@ type group[U any] struct {
 }
 
 // condition is one condition of a rule: its name, for the report, and its judgement of the
-// selection, group by group. allow, set on HaveNoVarsExcept alone, returns the condition with one
-// more var allowed; allowSkip, set on NotSkip alone, the condition with one more function allowed
-// to skip.
+// selection, group by group.
 type condition[U any] struct {
-	name      string
-	judge     func(groups []group[U]) []finding
-	allow     func(a varAllowance) condition[U]
-	allowSkip func(a skipAllowance) condition[U]
+	name  string
+	judge func(groups []group[U]) []finding
 }
 
-// finding is one place where the code breaks a condition. A finding of no place, a stale
-// allowance, has no valid pos and is reported with the chain as written.
+// finding is one place where the code breaks a condition. A finding of no place, which no valid
+// pos tells, is reported with the chain as written.
 type finding struct {
 	pos    token.Pos
 	detail string
@@ -88,7 +82,6 @@ func (c chain[U]) units() []U {
 // step records a step that changes nothing but the text, such as Must().
 func (c chain[U]) step(text string) chain[U] {
 	c.text += "." + text
-	c.afterVars, c.afterSkip = false, false
 	return c
 }
 
@@ -136,7 +129,6 @@ func (c chain[U]) withEach(text, name string, judge func(module model.Module, un
 func (c chain[U]) add(text string, cond condition[U]) chain[U] {
 	c.text += "." + text
 	c.conditions = append(slices.Clone(c.conditions), cond)
-	c.afterVars, c.afterSkip = false, false
 	return c
 }
 
@@ -147,7 +139,6 @@ func (c chain[U]) invalid(text string, problems ...string) chain[U] {
 	for _, problem := range problems {
 		c.problems = append(c.problems, text+": "+problem)
 	}
-	c.afterVars, c.afterSkip = false, false
 	return c
 }
 

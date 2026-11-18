@@ -65,7 +65,31 @@ type Code struct {
 // stands, and no write of a testing value ([Assertion]). A body whose markers are out of shape is
 // refused also as having no Act and no Assert phase to judge. The reading is syntactic: a guard
 // that never lets the failing call run passes. A refusal is listed once, however many
-// configurations read its file, and names none of them. A
+// configurations read its file, and names none of them. Load refuses as well, by defaults an
+// OptOut takes off for a scope (backlog p2gq65hw), each refusal naming its Default as its rule and
+// the scope that an opt-out of it names: an import of plugin ([Plugin]) or of text/template or
+// html/template ([Templates]), at the import, scoped to its package; a skip ([Skip]), a call or
+// method value of Skip, Skipf or SkipNow of package testing or of any interface, that a test makes
+// in its body or in a function or method of any package of the module that it calls or takes as a
+// value, directly or not, a call of an interface's method followed into every method of that name
+// the module declares, or in the value a package-level var of the module it uses is declared with,
+// at the skip, naming the test and, outside it, the function, once for each test that reaches it;
+// and every other skip written in the code the tests' binaries hold, every file of their packages
+// and the non-test files of the module's packages they import, naming the declaration it lies in,
+// since a call that is not followed, such as the standard library's call of a String method, can
+// reach it; each scoped to the function, method or var it lies in, path.name or path.Type.name. A
+// function stored in a field, a parameter or a var by code the test does not reach, or assigned to
+// a var after its declaration, is not followed. A fallthrough ([Fallthrough]), a return without
+// results in a function or function literal with named results ([NakedReturn]) and a goto outside
+// a test, whose own the test shape refuses ([Goto]), are refused at the statement, scoped to the
+// declaration they lie in; a package-level var but the blank identifier, of a non-test file unless
+// a sentinel error, made by errors.New or fmt.Errorf, a compiled regexp, made by
+// regexp.MustCompile, or a //go:embed target, and every one of a test file ([PackageVar]), at its
+// name, scoped to the var; and a func init of any file ([Init]), at its name, scoped to its
+// package's init functions, path.init. A Load leaves out each refusal of the rule an OptOut names in
+// its scope; an OptOut whose scope names no package of the module fails it, and, once every
+// configuration's module type-checked and was judged, so does one that left out no refusal, as
+// stale. A
 // package of a module that go.mod requires is opaque: Load reads none of its files, and what the
 // module takes from it carries no type, so no condition can name it; nor do the members a type of
 // the module gains from an opaque type it embeds, nor the names a file takes from one it
@@ -73,14 +97,15 @@ type Code struct {
 // relative to the directory the test runs in; the problems are sorted by them, and with several
 // configurations each problem of parsing or type-checking names the configurations that found it.
 // A module is loaded once per test process and configuration while its files are unchanged, by
-// size, mode and modification time, and shared by every Load of it, a failed load included.
+// size, mode and modification time, and shared by every Load of it, a failed load included,
+// whatever opt-outs each Load names.
 func Load(options ...Option) (Code, error) {
 	call := "Load(" + strings.Join(rendered(options), ", ") + ")"
 	d, problems := declare(options)
 	if len(problems) > 0 {
 		return Code{}, LoadError{call: call, problems: problems}
 	}
-	modules, imports, rel, err := load.Load(d.dir, d.configs, shapeRefusals)
+	modules, imports, rel, err := load.Load(d.dir, d.configs, defaultRefusals, d.optOuts)
 	if err != nil {
 		return Code{}, LoadError{call: call, problems: problemsOf(err)}
 	}
