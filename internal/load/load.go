@@ -841,13 +841,19 @@ func internalParent(path string) (parent string, internal bool) {
 	}
 }
 
+// readSource reads the source file at path, one of the module's files that its walk found: the one
+// place the loader reads a source file, for parsing and for the refusals of its defaults alike.
+func readSource(path string) ([]byte, error) {
+	return os.ReadFile(path) //nolint:gosec // reading the files the test names is the loader's job
+}
+
 // parseFiles parses the named files of a directory, each under the name display gives its path,
 // and records every syntax error.
 func (l *loader) parseFiles(directory string, names []string, mode parser.Mode, display func(string) string) []*ast.File {
 	files := make([]*ast.File, 0, len(names))
 	for _, name := range names {
 		path := filepath.Join(directory, name)
-		src, err := os.ReadFile(path) //nolint:gosec // reading the files the test names is the loader's job
+		src, err := readSource(path)
 		if err != nil {
 			l.errs = append(l.errs, fmt.Errorf("read %s: %w", l.name(path), err))
 			continue

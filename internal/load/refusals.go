@@ -89,7 +89,7 @@ func otherSources() []string {
 // own; a nil file for one it cannot read or that does not parse, which is go/build's to report.
 func (l *loader) header(path string) (*token.FileSet, *ast.File) {
 	fset := token.NewFileSet()
-	src, err := os.ReadFile(path) //nolint:gosec // reading the files the test names is the loader's job
+	src, err := readSource(path)
 	if err != nil {
 		return fset, nil
 	}
