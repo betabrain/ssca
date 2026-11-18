@@ -1,6 +1,7 @@
 package ssca_test
 
 import (
+	"slices"
 	"testing"
 
 	"10kpm/ssca"
@@ -204,149 +205,116 @@ func Test_rz1fpv4e_LoadJudgesCasesRunThroughHelpers(t *testing.T) {
 	})
 }
 
-func Test_ev4mprty_NotSkipReportsSkipsOfTestsAndTheirHelpers(t *testing.T) {
+func Test_ev4mprty_LoadRefusesSkipsOfTestsAndTheirHelpers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/skip/bad", []string{
-			"ssca: testdata/conditions/skip/bad/skip_test.go:7:2: test Test_aaaaaaaa_Direct skips [NotSkip]",
-			"ssca: testdata/conditions/skip/bad/skip_test.go:20:2: test Test_bbbbbbbb_Formatted skips [NotSkip]",
-			"ssca: testdata/conditions/skip/bad/skip_test.go:60:3: test Test_eeeeeeee_InCase skips [NotSkip]",
-			"ssca: testdata/conditions/skip/bad/skip_test.go:89:33: test Test_cccccccc_ThroughHelpers skips in skip.requireIt [NotSkip]",
-			"ssca: testdata/conditions/skip/bad/skip_test.go:89:33: test Test_dddddddd_SameHelper skips in skip.requireIt [NotSkip]",
-			"ssca: testdata/conditions/skip/bad/skip_test.go:94:27: test Test_ffffffff_Method skips in skip.fixture.need [NotSkip]",
+			"testdata/conditions/skip/bad/skip_test.go:7:2: test Test_aaaaaaaa_Direct skips [Skip]",
+			"testdata/conditions/skip/bad/skip_test.go:20:2: test Test_bbbbbbbb_Formatted skips [Skip]",
+			"testdata/conditions/skip/bad/skip_test.go:60:3: test Test_eeeeeeee_InCase skips [Skip]",
+			"testdata/conditions/skip/bad/skip_test.go:89:33: test Test_cccccccc_ThroughHelpers skips in skip.requireIt [Skip]",
+			"testdata/conditions/skip/bad/skip_test.go:89:33: test Test_dddddddd_SameHelper skips in skip.requireIt [Skip]",
+			"testdata/conditions/skip/bad/skip_test.go:94:27: test Test_ffffffff_Method skips in skip.fixture.need [Skip]",
 		}},
 		{"good", "./testdata/conditions/skip/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			// Arrange
-			rec := record(t)
-			code := loaded(t, ssca.Module(tc.module))
+			// Arrange: nothing, the fixture module as it is.
 
 			// Act
-			code.Tests().Must().NotSkip().Check(rec)
+			_, err := ssca.Load(ssca.Module(tc.module))
 
 			// Assert
-			wantErrors(t, rec, tc.want)
+			wantProblems(t, err, tc.want)
 		})
 	}
 }
 
-func Test_ksb5kgxa_AllowingSkipAllowsOneFunctionsSkips(t *testing.T) {
+func Test_ksb5kgxa_OptOutOfSkipExcusesOneFunctionsSkips(t *testing.T) {
 	t.Parallel()
 	const bad = "./testdata/conditions/skip/bad"
-	const chain = `ssca: Tests().Must().NotSkip()`
 	cases := []struct {
-		name   string
-		module string
-		rule   func(ssca.Code) ssca.TestRule
-		want   []string
+		name    string
+		optOuts []ssca.Option
+		want    []string
 	}{
-		{"allowed helper and method", bad, func(c ssca.Code) ssca.TestRule {
-			return c.Tests().Must().NotSkip().AllowingSkip("skip.requireIt", "the tool").AllowingSkip("skip.fixture.need", "the method")
+		{"a helper and a method", []ssca.Option{
+			ssca.OptOut(ssca.Skip, "skip.requireIt", "the tool"), ssca.OptOut(ssca.Skip, "skip.fixture.need", "the method"),
 		}, []string{
-			"ssca: testdata/conditions/skip/bad/skip_test.go:7:2: test Test_aaaaaaaa_Direct skips [NotSkip]",
-			"ssca: testdata/conditions/skip/bad/skip_test.go:20:2: test Test_bbbbbbbb_Formatted skips [NotSkip]",
-			"ssca: testdata/conditions/skip/bad/skip_test.go:60:3: test Test_eeeeeeee_InCase skips [NotSkip]",
+			"testdata/conditions/skip/bad/skip_test.go:7:2: test Test_aaaaaaaa_Direct skips [Skip]",
+			"testdata/conditions/skip/bad/skip_test.go:20:2: test Test_bbbbbbbb_Formatted skips [Skip]",
+			"testdata/conditions/skip/bad/skip_test.go:60:3: test Test_eeeeeeee_InCase skips [Skip]",
 		}},
-		{"allowed test", bad, func(c ssca.Code) ssca.TestRule {
-			return c.Packages().At("skip").Tests().Must().NotSkip().AllowingSkip("skip.Test_aaaaaaaa_Direct", "a test of its own").
-				AllowingSkip("skip.Test_bbbbbbbb_Formatted", "formatted").AllowingSkip("skip.Test_eeeeeeee_InCase", "a case").
-				AllowingSkip("skip.requireIt", "the tool").AllowingSkip("skip.fixture.need", "the method")
+		{"the tests too", []ssca.Option{
+			ssca.OptOut(ssca.Skip, "skip.Test_aaaaaaaa_Direct", "a test of its own"), ssca.OptOut(ssca.Skip, "skip.Test_bbbbbbbb_Formatted", "formatted"),
+			ssca.OptOut(ssca.Skip, "skip.Test_eeeeeeee_InCase", "a case"), ssca.OptOut(ssca.Skip, "skip.requireIt", "the tool"),
+			ssca.OptOut(ssca.Skip, "skip.fixture.need", "the method"),
 		}, nil},
-		{"stale on ssca's own tests", ".", func(c ssca.Code) ssca.TestRule {
-			return c.Tests().Must().NotSkip().AllowingSkip("10kpm/ssca_test.requireTool", "no such skip")
-		}, []string{
-			chain + `.AllowingSkip("10kpm/ssca_test.requireTool", "no such skip"): AllowingSkip("10kpm/ssca_test.requireTool", "no such skip"): stale: no test judged skips in 10kpm/ssca_test.requireTool [NotSkip]`,
-		}},
-		{"empty reason", bad, func(c ssca.Code) ssca.TestRule {
-			return c.Tests().Must().NotSkip().AllowingSkip("skip.requireIt", " ")
-		}, []string{
-			chain + `.AllowingSkip("skip.requireIt", " "): AllowingSkip("skip.requireIt", " "): an empty reason`,
-		}},
-		{"malformed name", bad, func(c ssca.Code) ssca.TestRule {
-			return c.Tests().Must().NotSkip().AllowingSkip("requireIt", "no package")
-		}, []string{
-			chain + `.AllowingSkip("requireIt", "no package"): AllowingSkip("requireIt", "no package"): invalid name "requireIt": a function is named by its package's import path and its name joined by a dot, path.name, a method as path.Type.name`,
-		}},
-		{"misplaced", bad, func(c ssca.Code) ssca.TestRule {
-			return c.Tests().Must().MatchName("^Test").AllowingSkip("skip.requireIt", "after a name")
-		}, []string{
-			`ssca: Tests().Must().MatchName("^Test").AllowingSkip("skip.requireIt", "after a name"): AllowingSkip("skip.requireIt", "after a name"): follows no NotSkip; an allowance qualifies the one right before it`,
-		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
-			rec := record(t)
-			code := loaded(t, ssca.Module(tc.module))
+			options := append([]ssca.Option{ssca.Module(bad)}, tc.optOuts...)
 
 			// Act
-			tc.rule(code).Check(rec)
+			_, err := ssca.Load(options...)
 
 			// Assert
-			wantErrors(t, rec, tc.want)
+			wantProblems(t, err, tc.want)
 		})
 	}
 }
 
-func Test_h6dqw8rn_NotSkipSeesSkipsThroughFunctionValues(t *testing.T) {
+func Test_h6dqw8rn_LoadSeesSkipsThroughFunctionValues(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/skips/values takes Skip and SkipNow as method values, kept in a variable,
 	// passed to a call or returned by a helper, and takes the helper requireTool as a value.
-	rec := record(t)
-	code := loaded(t, ssca.Module("./testdata/skips/values"))
 
 	// Act
-	code.Tests().Must().NotSkip().Check(rec)
+	_, err := ssca.Load(ssca.Module("./testdata/skips/values"))
 
 	// Assert
-	wantErrors(t, rec, []string{
-		"ssca: testdata/skips/values/values_test.go:7:10: test Test_aaaaaaaa_MethodValue skips [NotSkip]",
-		"ssca: testdata/skips/values/values_test.go:20:7: test Test_bbbbbbbb_SkipNowValue skips [NotSkip]",
-		"ssca: testdata/skips/values/values_test.go:35:7: test Test_cccccccc_PassedValue skips [NotSkip]",
-		"ssca: testdata/skips/values/values_test.go:83:2: test Test_dddddddd_HelperValue skips in values.requireTool [NotSkip]",
-		"ssca: testdata/skips/values/values_test.go:87:9: test Test_eeeeeeee_ReturnedValue skips in values.later [NotSkip]",
+	wantProblems(t, err, []string{
+		"testdata/skips/values/values_test.go:7:10: test Test_aaaaaaaa_MethodValue skips [Skip]",
+		"testdata/skips/values/values_test.go:20:7: test Test_bbbbbbbb_SkipNowValue skips [Skip]",
+		"testdata/skips/values/values_test.go:35:7: test Test_cccccccc_PassedValue skips [Skip]",
+		"testdata/skips/values/values_test.go:83:2: test Test_dddddddd_HelperValue skips in values.requireTool [Skip]",
+		"testdata/skips/values/values_test.go:87:9: test Test_eeeeeeee_ReturnedValue skips in values.later [Skip]",
 	})
 }
 
-func Test_nk5a95zc_NotSkipFollowsHelpersIntoTheModulesOtherPackages(t *testing.T) {
+func Test_nk5a95zc_LoadFollowsHelpersIntoTheModulesOtherPackages(t *testing.T) {
 	t.Parallel()
 	// testdata/skips/across: a's tests call testenv.Need and the method testenv.Env.Require, both of
 	// across/internal/testenv, directly and through fixture.Setup; each skips.
-	reported := []string{
-		"ssca: testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_aaaaaaaa_Direct skips in across/internal/testenv.Need [NotSkip]",
-		"ssca: testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_cccccccc_Through skips in across/internal/testenv.Need [NotSkip]",
-		"ssca: testdata/skips/across/internal/testenv/testenv.go:16:2: test Test_bbbbbbbb_Method skips in across/internal/testenv.Env.Require [NotSkip]",
-	}
 	cases := []struct {
-		name string
-		rule func(ssca.Code) ssca.TestRule
-		want []string
+		name    string
+		optOuts []ssca.Option
+		want    []string
 	}{
-		{"every package selected", func(c ssca.Code) ssca.TestRule { return c.Tests().Must().NotSkip() }, reported},
-		{"the helpers' packages unselected", func(c ssca.Code) ssca.TestRule {
-			return c.Packages().At("across/a").Tests().Must().NotSkip()
-		}, reported},
-		{"the helpers allowed", func(c ssca.Code) ssca.TestRule {
-			return c.Packages().At("across/a").Tests().Must().NotSkip().AllowingSkip("across/internal/testenv.Need", "no tool").
-				AllowingSkip("across/internal/testenv.Env.Require", "no tool")
+		{"refused", nil, []string{
+			"testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_aaaaaaaa_Direct skips in across/internal/testenv.Need [Skip]",
+			"testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_cccccccc_Through skips in across/internal/testenv.Need [Skip]",
+			"testdata/skips/across/internal/testenv/testenv.go:16:2: test Test_bbbbbbbb_Method skips in across/internal/testenv.Env.Require [Skip]",
+		}},
+		{"the helpers opted out", []ssca.Option{
+			ssca.OptOut(ssca.Skip, "across/internal/testenv.Need", "no tool"), ssca.OptOut(ssca.Skip, "across/internal/testenv.Env.Require", "no tool"),
 		}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
-			rec := record(t)
-			code := loaded(t, ssca.Module("./testdata/skips/across"))
+			options := append([]ssca.Option{ssca.Module("./testdata/skips/across")}, tc.optOuts...)
 
 			// Act
-			tc.rule(code).Check(rec)
+			_, err := ssca.Load(options...)
 
 			// Assert
-			wantErrors(t, rec, tc.want)
+			wantProblems(t, err, tc.want)
 		})
 	}
 }
@@ -454,11 +422,10 @@ func Test_phpjs9dt_LoadRefusesReturnsBeforeTheAssert(t *testing.T) {
 	}
 }
 
-func Test_j0hvcm6h_NotSkipFollowsPackageLevelVarsIntoTheirValues(t *testing.T) {
+func Test_j0hvcm6h_LoadFollowsPackageLevelVarsIntoTheirValues(t *testing.T) {
 	t.Parallel()
 	// Arrange: p's export_test.go hands its external tests requireTool through the var RequireTool,
-	// and a literal that skips through the var SkipLiteral.
-	rec := record(t)
+	// and a literal that skips through the var SkipLiteral; both vars are opted out of PackageVar.
 	dir := writeModule(t, map[string]string{
 		"go.mod": "module exportvar\n\ngo 1.27\n",
 		"p/p.go": "package p\n\n// F returns one.\nfunc F() int { return 1 }\n",
@@ -469,80 +436,81 @@ func Test_j0hvcm6h_NotSkipFollowsPackageLevelVarsIntoTheirValues(t *testing.T) {
 			"func TestTool(t *testing.T) {\n" + shaped("\tp.RequireTool(t)\n") + "}\n\n" +
 			"func TestLiteral(t *testing.T) {\n" + shaped("\tp.SkipLiteral(t)\n") + "}\n",
 	})
-	code := loaded(t, ssca.Module(dir))
+	options := []ssca.Option{
+		ssca.Module(dir), ssca.OptOut(ssca.PackageVar, "exportvar/p.RequireTool", "exported to the tests"),
+		ssca.OptOut(ssca.PackageVar, "exportvar/p.SkipLiteral", "exported to the tests"),
+	}
 
 	// Act
-	code.Tests().Must().NotSkip().Check(rec)
+	_, err := ssca.Load(options...)
 
 	// Assert
-	wantErrorsEndingIn(t, rec, []string{
-		"/p/export_test.go:5:34: test TestTool skips in exportvar/p.requireTool [NotSkip]",
-		"/p/export_test.go:11:40: test TestLiteral skips in exportvar/p.SkipLiteral [NotSkip]",
+	wantProblemsEndingIn(t, err, []string{
+		"/p/export_test.go:5:34: test TestTool skips in exportvar/p.requireTool [Skip]",
+		"/p/export_test.go:11:40: test TestLiteral skips in exportvar/p.SkipLiteral [Skip]",
 	})
 }
 
-func Test_a4md9kgp_NotSkipReportsEverySkipNoTestIsFollowedTo(t *testing.T) {
+func Test_a4md9kgp_LoadRefusesEverySkipNoTestIsFollowedTo(t *testing.T) {
 	t.Parallel()
 	// testdata/skips/unreached: fmt calls the String method that skips; a skip in a plain function
-	// and one in a method named as testing.TB's Helper are reached by no call NotSkip follows, an
+	// and one in a method named as testing.TB's Helper are reached by no call Load follows, an
 	// interface's other than testing's going to methods alone; the helper whose result the test
-	// closes, and the call that declares two vars, are followed.
-	const file = "ssca: testdata/skips/unreached/unreached_test.go:"
-	const unfollowed = " that no judged test is followed into: a call that is not followed, such as one the standard library makes through an interface, can reach it [NotSkip]"
-	const chain = `ssca: Tests().Must().NotSkip().AllowingSkip("unreached.Need", "plain").AllowingSkip("unreached.need", "a tool")`
+	// closes, and the call that declares two vars, are followed. The two vars are opted out of
+	// PackageVar.
+	const file = "testdata/skips/unreached/unreached_test.go:"
+	const unfollowed = " that no test is followed into: a call that is not followed, such as one the standard library makes through an interface, can reach it [Skip]"
+	vars := []ssca.Option{
+		ssca.Module("./testdata/skips/unreached"), ssca.OptOut(ssca.PackageVar, "unreached.first", "the fixture"),
+		ssca.OptOut(ssca.PackageVar, "unreached.second", "the fixture"),
+	}
 	cases := []struct {
-		name string
-		rule func(ssca.Code) ssca.TestRule
-		want []string
+		name    string
+		options []ssca.Option
+		want    []string
 	}{
-		{"not allowed", func(c ssca.Code) ssca.TestRule { return c.Tests().Must().NotSkip() }, []string{
+		{"refused", vars, []string{
 			file + "11:34: a skip in unreached.named.String" + unfollowed,
-			file + "14:34: test Test_bbbbbbbb_ThroughAReceiver skips in unreached.need [NotSkip]",
-			file + "23:68: test Test_cccccccc_ThroughAVarOfTwo skips in unreached.pair [NotSkip]",
+			file + "14:34: test Test_bbbbbbbb_ThroughAReceiver skips in unreached.need [Skip]",
+			file + "23:68: test Test_cccccccc_ThroughAVarOfTwo skips in unreached.pair [Skip]",
 			file + "26:27: a skip in unreached.Need" + unfollowed,
 			file + "37:28: a skip in unreached.helper.Helper" + unfollowed,
 		}},
-		{"allowed", func(c ssca.Code) ssca.TestRule {
-			return c.Tests().Must().NotSkip().AllowingSkip("unreached.Need", "plain").AllowingSkip("unreached.need", "a tool")
-		}, []string{
-			chain + `: AllowingSkip("unreached.Need", "plain"): stale: no test judged skips in unreached.Need [NotSkip]`,
+		{"opted out by the declaration it lies in", append(slices.Clone(vars), ssca.OptOut(ssca.Skip, "unreached.Need", "plain"),
+			ssca.OptOut(ssca.Skip, "unreached.need", "a tool")), []string{
 			file + "11:34: a skip in unreached.named.String" + unfollowed,
-			file + "23:68: test Test_cccccccc_ThroughAVarOfTwo skips in unreached.pair [NotSkip]",
+			file + "23:68: test Test_cccccccc_ThroughAVarOfTwo skips in unreached.pair [Skip]",
 			file + "37:28: a skip in unreached.helper.Helper" + unfollowed,
 		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			// Arrange
-			rec := record(t)
-			code := loaded(t, ssca.Module("./testdata/skips/unreached"))
+			// Arrange: nothing, the fixture module as it is.
 
 			// Act
-			tc.rule(code).Check(rec)
+			_, err := ssca.Load(tc.options...)
 
 			// Assert
-			wantErrors(t, rec, tc.want)
+			wantProblems(t, err, tc.want)
 		})
 	}
 }
 
-func Test_wb4jq37h_NotSkipNamesNoFunctionForAnExternalTestsOwnSkip(t *testing.T) {
+func Test_wb4jq37h_LoadNamesNoFunctionForAnExternalTestsOwnSkip(t *testing.T) {
 	t.Parallel()
 	// Arrange: an external test skips in its own body.
-	rec := record(t)
 	dir := writeModule(t, map[string]string{
 		"go.mod":      "module xskip\n\ngo 1.27\n",
 		"p/p.go":      "package p\n",
 		"p/p_test.go": "package p_test\n\nimport \"testing\"\n\nfunc TestDirect(t *testing.T) {\n" + shaped("\tt.Skip(\"x\")\n") + "}\n",
 	})
-	code := loaded(t, ssca.Module(dir))
 
 	// Act
-	code.Tests().Must().NotSkip().Check(rec)
+	_, err := ssca.Load(ssca.Module(dir))
 
 	// Assert
-	wantErrorsEndingIn(t, rec, []string{"/p/p_test.go:7:2: test TestDirect skips [NotSkip]"})
+	wantProblemsEndingIn(t, err, []string{"/p/p_test.go:7:2: test TestDirect skips [Skip]"})
 }
 
 func Test_j53yfwrm_LoadFindsLiteralsInWhatTheActAssignsTo(t *testing.T) {

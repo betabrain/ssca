@@ -194,36 +194,39 @@ func Test_c42k7j2k_ExportExactlyReadsTheUnionOfTheConfigurations(t *testing.T) {
 	wantErrorsEndingIn(t, rec, []string{"/a.go:1:1: package m: does not export Z, which is listed [ExportExactly]"})
 }
 
-func Test_zr8qh2b7_AnAllowanceOfOneConfigurationsVarIsNotStale(t *testing.T) {
+func Test_zr8qh2b7_AnOptOutOfOneConfigurationsVarIsNotStale(t *testing.T) {
 	t.Parallel()
-	// Arrange: the var cache, which x_linux.go alone declares.
+	// Arrange: the var cache, which x_linux.go alone declares, opted out of PackageVar.
 	dir := writeModule(t, map[string]string{
 		"go.mod": goMod, "a.go": "package m\n", "x_linux.go": "package m\n\nvar cache = 1\n", "x_darwin.go": "package m\n",
 	})
-	code := loaded(t, ssca.Module(dir), ssca.Build("linux/amd64"), ssca.Build("darwin/arm64"))
-	rec := record(t)
+	options := []ssca.Option{
+		ssca.Module(dir), ssca.Build("linux/amd64"), ssca.Build("darwin/arm64"), ssca.OptOut(ssca.PackageVar, "m.cache", "linux keeps a cache"),
+	}
 
 	// Act
-	code.Files().Must().HaveNoVarsExcept().AllowingVar("m.cache", "linux keeps a cache").Check(rec)
+	_, err := ssca.Load(options...)
 
 	// Assert
-	wantErrors(t, rec, nil)
+	wantProblems(t, err, nil)
 }
 
-func Test_f4h4vnqp_AnAllowanceOfOneConfigurationsSkipIsNotStale(t *testing.T) {
+func Test_f4h4vnqp_AnOptOutOfOneConfigurationsSkipIsNotStale(t *testing.T) {
 	t.Parallel()
-	// Arrange: the helper skip, which a test of x_linux_test.go alone calls.
+	// Arrange: the helper skip and the test that calls it, both of x_linux_test.go, which darwin
+	// leaves out; skip is opted out of Skip.
 	dir := writeModule(t, map[string]string{
 		"go.mod": goMod, "a.go": "package m\n",
-		"a_test.go":       "package m\n\nimport \"testing\"\n\nfunc skip(t *testing.T) { t.Skip() }\n",
-		"x_linux_test.go": "package m\n\nimport \"testing\"\n\nfunc TestL(t *testing.T) {\n" + shaped("\tskip(t)\n") + "}\n",
+		"x_linux_test.go": "package m\n\nimport \"testing\"\n\nfunc skip(t *testing.T) { t.Skip() }\n\nfunc TestL(t *testing.T) {\n" +
+			shaped("\tskip(t)\n") + "}\n",
 	})
-	code := loaded(t, ssca.Module(dir), ssca.Build("linux/amd64"), ssca.Build("darwin/arm64"))
-	rec := record(t)
+	options := []ssca.Option{
+		ssca.Module(dir), ssca.Build("linux/amd64"), ssca.Build("darwin/arm64"), ssca.OptOut(ssca.Skip, "m.skip", "linux skips"),
+	}
 
 	// Act
-	code.Tests().Must().NotSkip().AllowingSkip("m.skip", "linux skips").Check(rec)
+	_, err := ssca.Load(options...)
 
 	// Assert
-	wantErrors(t, rec, nil)
+	wantProblems(t, err, nil)
 }

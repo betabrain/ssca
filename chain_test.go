@@ -58,7 +58,7 @@ func Test_g9svs9j8_InvalidArgumentsFailTheRule(t *testing.T) {
 	t.Parallel()
 	// NotImport("testing") alone would report the fixture's test files.
 	code := loaded(t, ssca.Module(selectFixture))
-	const several = `ssca: Files().Must().NotImport("testing").MatchName("(").NotImport("a/.../b").HaveNoVarsExcept(VarKind(0)).OnlyImport().NotCall().NotCall(" "): `
+	const several = `ssca: Files().Must().NotImport("testing").MatchName("(").NotImport("a/.../b").OnlyImport().NotCall().NotCall(" "): `
 	const one = `ssca: Files().Must().NotImport("testing").MatchName("("): `
 	const selectors = `ssca: Packages().At("").At("/abs").Inside("trail/").At("...").NameEndsWith().Must().NotImport("testing"): `
 	cases := []struct {
@@ -66,10 +66,9 @@ func Test_g9svs9j8_InvalidArgumentsFailTheRule(t *testing.T) {
 		rule checker
 		want []string
 	}{
-		{"several", code.Files().Must().NotImport("testing").MatchName("(").NotImport("a/.../b").HaveNoVarsExcept(ssca.VarKind(0)).OnlyImport().NotCall().NotCall(" "), []string{
+		{"several", code.Files().Must().NotImport("testing").MatchName("(").NotImport("a/.../b").OnlyImport().NotCall().NotCall(" "), []string{
 			several + "MatchName(\"(\"): invalid regexp: error parsing regexp: missing closing ): `(`",
 			several + `NotImport("a/.../b"): invalid import path pattern "a/.../b"`,
-			several + "HaveNoVarsExcept(VarKind(0)): unknown var kind VarKind(0)",
 			several + "OnlyImport(): no pattern",
 			several + "NotCall(): no name",
 			several + `NotCall(" "): an empty name`,
@@ -156,7 +155,7 @@ func Test_nxds8wsb_SelectionsAreValues(t *testing.T) {
 	files := selection.Files().Test()
 	_ = files.Or(selection.Files().NonTest())
 	_ = selection.Except(selection)
-	conditions := selection.Must().HaveNoInit().HaveNoInit().HaveNoInit()
+	conditions := selection.Must().NotImport("plugin").NotImport("plugin").NotImport("plugin")
 	problems := selection.Must().MatchName("(").MatchName("[").MatchName("*")
 	names := []string{
 		"ssca: testdata/select/appcore/appcore.go:1:1: package appcore: name does not match ^$ [MatchName]",
@@ -186,7 +185,7 @@ func Test_nxds8wsb_SelectionsAreValues(t *testing.T) {
 		}},
 	}
 	_ = selection.Must().MatchName("^$").MatchName("(")
-	_ = conditions.HaveNoInit()
+	_ = conditions.NotImport("plugin")
 	_ = problems.MatchName("?")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -372,14 +371,14 @@ func Test_ghw4g7y3_FailuresNameTheChainAsWritten(t *testing.T) {
 	}{
 		{"packages", code.Packages().At("select/core").Inside("select").NameStartsWith("c").NameEndsWith("e").NameContains("or").
 			NameMatches("^c").Or(code.Packages().At("select/web")).And(code.Packages()).Except(code.Packages().NameStartsWith("z")).
-			AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(ssca.SentinelError, ssca.Embedded).
-			HaveNoInit().ExportExactly("Run").MatchName("("), []string{
-			`ssca: Packages().At("select/core").Inside("select").NameStartsWith("c").NameEndsWith("e").NameContains("or").NameMatches("^c").Or(Packages().At("select/web")).And(Packages()).Except(Packages().NameStartsWith("z")).AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(SentinelError, Embedded).HaveNoInit().ExportExactly("Run").MatchName("("): MatchName("("): ` + regexpError,
+			AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").
+			ExportExactly("Run").MatchName("("), []string{
+			`ssca: Packages().At("select/core").Inside("select").NameStartsWith("c").NameEndsWith("e").NameContains("or").NameMatches("^c").Or(Packages().At("select/web")).And(Packages()).Except(Packages().NameStartsWith("z")).AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").ExportExactly("Run").MatchName("("): MatchName("("): ` + regexpError,
 		}},
 		{"files", code.Packages().Files().Test().NonTest().NameStartsWith("c").NameEndsWith(".go").NameContains("o").NameMatches("o").
 			Or(code.Files()).And(code.Files().NonTest()).Except(code.Files().Test()).AllowEmpty().Must().
-			NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(ssca.CompiledRegexp).HaveNoInit().MatchName("("), []string{
-			`ssca: Packages().Files().Test().NonTest().NameStartsWith("c").NameEndsWith(".go").NameContains("o").NameMatches("o").Or(Files()).And(Files().NonTest()).Except(Files().Test()).AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(CompiledRegexp).HaveNoInit().MatchName("("): MatchName("("): ` + regexpError,
+			NotImport("os").OnlyImport("std").NotCall("panic").MatchName("("), []string{
+			`ssca: Packages().Files().Test().NonTest().NameStartsWith("c").NameEndsWith(".go").NameContains("o").NameMatches("o").Or(Files()).And(Files().NonTest()).Except(Files().Test()).AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").MatchName("("): MatchName("("): ` + regexpError,
 		}},
 		{"funcs", code.Packages().Files().Funcs().Test().NonTest().Exported().Unexported().NameStartsWith("R").NameEndsWith("n").
 			NameContains("u").NameMatches("^R").Or(code.Funcs()).And(code.Funcs().Exported()).Except(code.Funcs().Test()).
@@ -393,8 +392,8 @@ func Test_ghw4g7y3_FailuresNameTheChainAsWritten(t *testing.T) {
 		}},
 		{"tests", code.Packages().At("select/core").Files().Tests().NameStartsWith("T").NameEndsWith("e").NameContains("C").
 			NameMatches("^T").Or(code.Tests()).And(code.Packages().Tests()).Except(code.Tests().NameStartsWith("Fuzz")).AllowEmpty().
-			Must().NotSkip().AllowingSkip("select/core.helperInTest", "no skip").MatchName("("), []string{
-			`ssca: Packages().At("select/core").Files().Tests().NameStartsWith("T").NameEndsWith("e").NameContains("C").NameMatches("^T").Or(Tests()).And(Packages().Tests()).Except(Tests().NameStartsWith("Fuzz")).AllowEmpty().Must().NotSkip().AllowingSkip("select/core.helperInTest", "no skip").MatchName("("): MatchName("("): ` + regexpError,
+			Must().MatchName("("), []string{
+			`ssca: Packages().At("select/core").Files().Tests().NameStartsWith("T").NameEndsWith("e").NameContains("C").NameMatches("^T").Or(Tests()).And(Packages().Tests()).Except(Tests().NameStartsWith("Fuzz")).AllowEmpty().Must().MatchName("("): MatchName("("): ` + regexpError,
 		}},
 	}
 	for _, tc := range cases {

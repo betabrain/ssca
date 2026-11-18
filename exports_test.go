@@ -8,8 +8,12 @@ import (
 
 func Test_ya9qxgzn_ExportExactlyPinsTopLevelNames(t *testing.T) {
 	t.Parallel()
-	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/exports/bad", []string{
+	cases := []struct {
+		name    string
+		options []ssca.Option
+		want    []string
+	}{
+		{"bad", []ssca.Option{ssca.Module("./testdata/conditions/exports/bad"), ssca.OptOut(ssca.PackageVar, "exports/api.Count", "the fixture's var")}, []string{
 			"ssca: testdata/conditions/exports/bad/api/api.go:2:1: package api: does not export ErrClosed, which is listed [ExportExactly]",
 			"ssca: testdata/conditions/exports/bad/api/api.go:2:1: package api: does not export High, which is listed [ExportExactly]",
 			"ssca: testdata/conditions/exports/bad/api/api.go:12:2: package api: exports Extra, which is not listed [ExportExactly]",
@@ -17,14 +21,14 @@ func Test_ya9qxgzn_ExportExactlyPinsTopLevelNames(t *testing.T) {
 			"ssca: testdata/conditions/exports/bad/api/api.go:22:6: package api: exports Close, which is not listed [ExportExactly]",
 			"ssca: testdata/conditions/exports/bad/api/api.go:28:6: package api: exports Unlisted, which is not listed [ExportExactly]",
 		}},
-		{"good", "./testdata/conditions/exports/good", nil},
+		{"good", []ssca.Option{ssca.Module("./testdata/conditions/exports/good")}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := loaded(t, ssca.Module(tc.module))
+			code := loaded(t, tc.options...)
 
 			// Act
 			code.Packages().Must().ExportExactly("Version", "Low", "High", "ErrClosed", "Open", "Store").Check(rec)
@@ -139,9 +143,11 @@ func Test_zt04he09_ExportExactlyPinsMembersOfReachedUnexportedTypes(t *testing.T
 	// exported Var holds *kept in a map of slices; Held reaches arg as a type argument, Lanes lane
 	// through a channel of arrays, Getter got through an interface, the alias Exposed aliased, and
 	// Wrap wrapper, which gains mixin's method; nothing exported reaches unseen. Keyed reaches key as
-	// its map's key, and Outer hidden through the method it gains from the unexported inner.
+	// its map's key, and Outer hidden through the method it gains from the unexported inner. The
+	// vars are opted out of PackageVar.
 	rec := record(t)
-	code := loaded(t, ssca.Module("./testdata/reached"))
+	code := loaded(t, ssca.Module("./testdata/reached"), ssca.OptOut(ssca.PackageVar, "reached.Var", "the fixture's var"),
+		ssca.OptOut(ssca.PackageVar, "reached.Held", "the fixture's var"), ssca.OptOut(ssca.PackageVar, "reached.Lanes", "the fixture's var"))
 
 	// Act
 	code.Packages().Must().ExportExactly("New", "Var", "impl.Do", "part.Value", "Holder", "Holder.Item", "Held",
@@ -282,7 +288,8 @@ func Test_dapg7smb_ExportExactlyPinsTheFieldsOfAnExportedVarsStruct(t *testing.T
 		"a.go": "package config\n\ntype impl struct{ Level int }\n\n// Config is the configuration.\nvar Config struct {\n" +
 			"\tPort int\n\thost string\n\timpl\n}\n\n// Ptr points to one.\nvar Ptr = &struct{ Name string }{}\n",
 	})
-	code := loaded(t, ssca.Module(dir))
+	code := loaded(t, ssca.Module(dir), ssca.OptOut(ssca.PackageVar, "config.Config", "the fixture's var"),
+		ssca.OptOut(ssca.PackageVar, "config.Ptr", "the fixture's var"))
 
 	// Act
 	code.Packages().Must().ExportExactly("Config", "Ptr").Check(rec)

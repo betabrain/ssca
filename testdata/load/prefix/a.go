@@ -2,5 +2,5 @@ package str
 
 import "strings"
 
-// Upper is strings.ToUpper.
-var Upper = strings.ToUpper
+// Upper returns s in upper case.
+func Upper(s string) string { return strings.ToUpper(s) }

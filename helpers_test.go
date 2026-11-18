@@ -75,6 +75,18 @@ func loaded(t testing.TB, options ...ssca.Option) ssca.Code {
 	return code
 }
 
+// cacheOptOut is ssca's one opt-out of its own defaults: internal/load's stdlibs, the standard
+// library and the modules loaded against it, the one package-level var decision nehegqjq allows.
+func cacheOptOut() ssca.Option {
+	return ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")
+}
+
+// own loads ssca itself, with its one opt-out, and fails the test on an error.
+func own(t testing.TB) ssca.Code {
+	t.Helper()
+	return loaded(t, cacheOptOut())
+}
+
 // wantLoadError fails the test unless err is a LoadError whose text contains want; with want "",
 // unless err is nil.
 func wantLoadError(t *testing.T, err error, want string) {

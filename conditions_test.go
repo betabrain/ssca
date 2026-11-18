@@ -398,88 +398,57 @@ func Test_hk7yj2va_FilesNotCallReportsUses(t *testing.T) {
 	}
 }
 
-func Test_z8ddgqtt_PackagesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
+func Test_z8ddgqtt_LoadRefusesPackageLevelVarsButTheAllowedKinds(t *testing.T) {
 	t.Parallel()
+	const other = ", a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]"
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/vars/bad", []string{
-			"ssca: testdata/conditions/vars/bad/core/core.go:16:5: var word: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/core.go:23:5: var counter: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/core.go:26:2: var cache: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/core.go:27:2: var enabled: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/core.go:27:11: var verbose: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/more.go:9:5: var posix: not of an allowed kind [HaveNoVarsExcept]",
+			"testdata/conditions/vars/bad/core/core.go:23:5: declares var vars/core.counter" + other,
+			"testdata/conditions/vars/bad/core/core.go:26:2: declares var vars/core.cache" + other,
+			"testdata/conditions/vars/bad/core/core.go:27:2: declares var vars/core.enabled" + other,
+			"testdata/conditions/vars/bad/core/core.go:27:11: declares var vars/core.verbose" + other,
+			"testdata/conditions/vars/bad/core/core_test.go:5:5: declares var vars/core.fixture, a package-level var of a test file [PackageVar]",
+			"testdata/conditions/vars/bad/core/more.go:6:5: declares var vars/core.documented" + other,
+			"testdata/conditions/vars/bad/core/more.go:9:5: declares var vars/core.posix" + other,
 		}},
 		{"good", "./testdata/conditions/vars/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			// Arrange
-			rec := record(t)
-			code := loaded(t, ssca.Module(tc.module))
+			// Arrange: sentinel errors, a regexp of regexp.MustCompile, an embed target and the blank
+			// identifier are allowed; a regexp of regexp.MustCompilePOSIX is no compiled regexp of GO-09.
 
 			// Act
-			code.Packages().Must().HaveNoVarsExcept(ssca.SentinelError, ssca.Embedded).Check(rec)
+			_, err := ssca.Load(ssca.Module(tc.module))
 
 			// Assert
-			wantErrors(t, rec, tc.want)
+			wantProblems(t, err, tc.want)
 		})
 	}
 }
 
-func Test_wjqfw16f_FilesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
+func Test_dfhq33z0_LoadRefusesEveryPackageLevelVarOfATestFile(t *testing.T) {
 	t.Parallel()
-	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/vars/bad", []string{
-			"ssca: testdata/conditions/vars/bad/core/core.go:23:5: var counter: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/core.go:26:2: var cache: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/core.go:27:2: var enabled: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/core.go:27:11: var verbose: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/core_test.go:5:5: var fixture: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
-			"ssca: testdata/conditions/vars/bad/core/more.go:9:5: var posix: not of an allowed kind [HaveNoVarsExcept]",
-		}},
-		{"good", "./testdata/conditions/vars/good", nil},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			// Arrange: a regexp made by regexp.MustCompilePOSIX is no compiled regexp of GO-09.
-			rec := record(t)
-			code := loaded(t, ssca.Module(tc.module))
-
-			// Act
-			code.Files().Must().HaveNoVarsExcept(ssca.SentinelError, ssca.CompiledRegexp, ssca.Embedded).Check(rec)
-
-			// Assert
-			wantErrors(t, rec, tc.want)
-		})
-	}
-}
-
-func Test_dfhq33z0_HaveNoVarsExceptNoKindReportsEveryVar(t *testing.T) {
-	t.Parallel()
-	// Arrange: with no kind allowed, sentinel errors, regexps and embed targets count too.
-	rec := record(t)
-	code := loaded(t, ssca.Module("./testdata/conditions/vars/bad"))
+	// Arrange: a test file declares a sentinel error, a compiled regexp and the blank identifier, an
+	// external test file a plain var, beside a non-test file's sentinel error.
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module testvars\n\ngo 1.27\n",
+		"p/p.go": "package p\n\nimport \"errors\"\n\n// ErrGone is a sentinel error.\nvar ErrGone = errors.New(\"gone\")\n",
+		"p/p_test.go": "package p\n\nimport (\n\t\"errors\"\n\t\"regexp\"\n\t\"testing\"\n)\n\n" +
+			"var errLocal = errors.New(\"local\")\n\nvar word = regexp.MustCompile(`^a$`)\n\nvar _ = word\n\n" +
+			"func TestP(t *testing.T) {\n" + shaped("\t_ = errLocal\n") + "}\n",
+		"p/x_test.go": "package p_test\n\nimport \"testing\"\n\nvar count = 1\n\nfunc TestX(t *testing.T) {\n" + shaped("\t_ = count\n") + "}\n",
+	})
 
 	// Act
-	code.Files().Must().HaveNoVarsExcept().Check(rec)
+	_, err := ssca.Load(ssca.Module(dir))
 
 	// Assert
-	wantErrors(t, rec, []string{
-		"ssca: testdata/conditions/vars/bad/core/core.go:11:5: var ErrGone: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:14:5: var ErrWrapped: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:16:5: var word: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:19:5: var source: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:23:5: var counter: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:26:2: var cache: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:27:2: var enabled: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:27:11: var verbose: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core_test.go:5:5: var fixture: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/more.go:9:5: var posix: not of an allowed kind [HaveNoVarsExcept]",
+	wantProblemsEndingIn(t, err, []string{
+		"/p/p_test.go:9:5: declares var testvars/p.errLocal, a package-level var of a test file [PackageVar]",
+		"/p/p_test.go:11:5: declares var testvars/p.word, a package-level var of a test file [PackageVar]",
+		"/p/x_test.go:5:5: declares var testvars/p_test.count, a package-level var of a test file [PackageVar]",
 	})
 }
 
@@ -488,184 +457,147 @@ func Test_dfhq33z0_HaveNoVarsExceptNoKindReportsEveryVar(t *testing.T) {
 // stdlibs of its own.
 const exempt = "./testdata/exempt"
 
-func Test_qwf0rfrw_HaveNoVarsExceptExemptsNoVarByName(t *testing.T) {
+func Test_qwf0rfrw_LoadExemptsNoPackageLevelVarByName(t *testing.T) {
 	t.Parallel()
-	// Arrange
-	rec := record(t)
-	code := loaded(t, ssca.Module(exempt))
+	// Arrange: nothing, the fixture module as it is.
 
 	// Act
-	code.Packages().Must().HaveNoVarsExcept().Check(rec)
+	_, err := ssca.Load(ssca.Module(exempt))
 
 	// Assert
-	wantErrors(t, rec, []string{
-		"ssca: testdata/exempt/internal/load/load.go:4:5: var stdlibs: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/exempt/x/x.go:4:5: var stdlibs: not of an allowed kind [HaveNoVarsExcept]",
+	wantProblems(t, err, []string{
+		"testdata/exempt/internal/load/load.go:4:5: declares var 10kpm/ssca/internal/load.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+		"testdata/exempt/internal/load/load.go:6:5: declares var 10kpm/ssca/internal/load.other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+		"testdata/exempt/internal/load/load_test.go:3:5: declares var 10kpm/ssca/internal/load.fixture, a package-level var of a test file [PackageVar]",
+		"testdata/exempt/x/x.go:4:5: declares var 10kpm/ssca/x.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
 	})
 }
 
-func Test_ynfyernh_PackagesAllowingVarAllowsTheNamedVar(t *testing.T) {
+func Test_ynfyernh_OptOutOfPackageVarExcusesTheNamedVar(t *testing.T) {
 	t.Parallel()
-	// Arrange
-	rec := record(t)
-	code := loaded(t, ssca.Module(exempt))
+	// Arrange: the opt-out names internal/load's stdlibs alone.
+	cache := ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")
 
 	// Act
-	code.Packages().Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq").Check(rec)
+	_, err := ssca.Load(ssca.Module(exempt), cache)
 
 	// Assert
-	wantErrors(t, rec, []string{
-		"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/exempt/x/x.go:4:5: var stdlibs: not of an allowed kind [HaveNoVarsExcept]",
+	wantProblems(t, err, []string{
+		"testdata/exempt/internal/load/load.go:6:5: declares var 10kpm/ssca/internal/load.other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+		"testdata/exempt/internal/load/load_test.go:3:5: declares var 10kpm/ssca/internal/load.fixture, a package-level var of a test file [PackageVar]",
+		"testdata/exempt/x/x.go:4:5: declares var 10kpm/ssca/x.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
 	})
 }
 
-func Test_rwaxf8yd_FilesAllowingVarAllowsEachNamedVar(t *testing.T) {
+func Test_v6cqpvd5_InvalidOptOutsFailTheLoad(t *testing.T) {
 	t.Parallel()
-	// Arrange
-	rec := record(t)
-	code := loaded(t, ssca.Module(exempt))
-
-	// Act
-	code.Files().Must().HaveNoVarsExcept().
-		AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/x.stdlibs", "its namesake").
-		Check(rec)
-
-	// Assert
-	wantErrors(t, rec, []string{
-		"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/exempt/internal/load/load_test.go:3:5: var fixture: not of an allowed kind [HaveNoVarsExcept]",
-	})
-}
-
-func Test_v6cqpvd5_InvalidAllowancesFailTheRule(t *testing.T) {
-	t.Parallel()
-	code := loaded(t, ssca.Module(exempt))
-	const cache = "10kpm/ssca/internal/load.stdlibs"
-	const reasons = `ssca: Packages().Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "").AllowingVar("10kpm/ssca/internal/load.stdlibs", " \t"): `
-	const names = `ssca: Files().Must().HaveNoVarsExcept().AllowingVar("stdlibs", "r").AllowingVar(".stdlibs", "r").AllowingVar("10kpm/ssca/internal/load", "r").AllowingVar("10kpm/ssca/internal/load.1a", "r").AllowingVar("10kpm/ssca/internal/load._", "r").AllowingVar("10kpm//load.stdlibs", "r").AllowingVar("/abs.stdlibs", "r").AllowingVar("trail/.stdlibs", "r").AllowingVar("a b.stdlibs", "r"): `
-	const malformed = `: a var is named by its package's import path and its name joined by a dot, path.name`
-	const misplaced = `: follows no HaveNoVarsExcept; an allowance qualifies the one right before it`
 	cases := []struct {
-		name string
-		rule checker
-		want []string
+		name    string
+		options []ssca.Option
+		want    []string
 	}{
-		{"reasons", code.Packages().Must().HaveNoVarsExcept().AllowingVar(cache, "").AllowingVar(cache, " \t"), []string{
-			reasons + `AllowingVar("10kpm/ssca/internal/load.stdlibs", ""): an empty reason`,
-			reasons + `AllowingVar("10kpm/ssca/internal/load.stdlibs", " \t"): an empty reason`,
+		{"defaults", []ssca.Option{ssca.OptOut(0, "m.f", "r"), ssca.OptOut(ssca.Init+1, "m.f", "r")}, []string{
+			`OptOut(Default(0), "m.f", "r"): no default a Load can opt out of: name one of the Default constants`,
+			`OptOut(Default(9), "m.f", "r"): no default a Load can opt out of: name one of the Default constants`,
 		}},
-		{"names", code.Files().Must().HaveNoVarsExcept().AllowingVar("stdlibs", "r").AllowingVar(".stdlibs", "r").
-			AllowingVar("10kpm/ssca/internal/load", "r").AllowingVar("10kpm/ssca/internal/load.1a", "r").
-			AllowingVar("10kpm/ssca/internal/load._", "r").AllowingVar("10kpm//load.stdlibs", "r").
-			AllowingVar("/abs.stdlibs", "r").AllowingVar("trail/.stdlibs", "r").AllowingVar("a b.stdlibs", "r"), []string{
-			names + `AllowingVar("stdlibs", "r"): invalid name "stdlibs"` + malformed,
-			names + `AllowingVar(".stdlibs", "r"): invalid name ".stdlibs"` + malformed,
-			names + `AllowingVar("10kpm/ssca/internal/load", "r"): invalid name "10kpm/ssca/internal/load"` + malformed,
-			names + `AllowingVar("10kpm/ssca/internal/load.1a", "r"): invalid name "10kpm/ssca/internal/load.1a"` + malformed,
-			names + `AllowingVar("10kpm/ssca/internal/load._", "r"): invalid name "10kpm/ssca/internal/load._"` + malformed,
-			names + `AllowingVar("10kpm//load.stdlibs", "r"): invalid name "10kpm//load.stdlibs"` + malformed,
-			names + `AllowingVar("/abs.stdlibs", "r"): invalid name "/abs.stdlibs"` + malformed,
-			names + `AllowingVar("trail/.stdlibs", "r"): invalid name "trail/.stdlibs"` + malformed,
-			names + `AllowingVar("a b.stdlibs", "r"): invalid name "a b.stdlibs"` + malformed,
+		{"reasons", []ssca.Option{ssca.OptOut(ssca.PackageVar, "m.v", ""), ssca.OptOut(ssca.Skip, "m.f", " \t")}, []string{
+			`OptOut(PackageVar, "m.v", ""): an empty reason`,
+			`OptOut(Skip, "m.f", " \t"): an empty reason`,
 		}},
-		{"first after Must", code.Packages().Must().AllowingVar(cache, "r").HaveNoVarsExcept(), []string{
-			`ssca: Packages().Must().AllowingVar("10kpm/ssca/internal/load.stdlibs", "r").HaveNoVarsExcept(): ` +
-				`AllowingVar("10kpm/ssca/internal/load.stdlibs", "r")` + misplaced,
+		{"packages", []ssca.Option{ssca.OptOut(ssca.Plugin, "", "r"), ssca.OptOut(ssca.Templates, "a//b", "r"), ssca.OptOut(ssca.Plugin, "m/...", "r")}, []string{
+			`OptOut(Plugin, "", "r"): invalid scope "": Plugin opts out for a package, named by its import path`,
+			`OptOut(Templates, "a//b", "r"): invalid scope "a//b": Templates opts out for a package, named by its import path`,
+			`OptOut(Plugin, "m/...", "r"): invalid scope "m/...": Plugin opts out for a package, named by its import path`,
 		}},
-		{"after another condition", code.Files().Must().HaveNoVarsExcept().NotImport("os").AllowingVar(cache, "r"), []string{
-			`ssca: Files().Must().HaveNoVarsExcept().NotImport("os").AllowingVar("10kpm/ssca/internal/load.stdlibs", "r"): ` +
-				`AllowingVar("10kpm/ssca/internal/load.stdlibs", "r")` + misplaced,
+		{"functions", []ssca.Option{
+			ssca.OptOut(ssca.Skip, "10kpm/gitsqlite", "r"), ssca.OptOut(ssca.Fallthrough, "m.1a", "r"),
+			ssca.OptOut(ssca.NakedReturn, "m.", "r"), ssca.OptOut(ssca.Goto, "a b.f", "r"),
+		}, []string{
+			`OptOut(Skip, "10kpm/gitsqlite", "r"): invalid scope "10kpm/gitsqlite": Skip opts out for a function or var, named by its package's import path and its name joined by a dot, path.name, a method as path.Type.name`,
+			`OptOut(Fallthrough, "m.1a", "r"): invalid scope "m.1a": Fallthrough opts out for a function or var, named by its package's import path and its name joined by a dot, path.name, a method as path.Type.name`,
+			`OptOut(NakedReturn, "m.", "r"): invalid scope "m.": NakedReturn opts out for a function or var, named by its package's import path and its name joined by a dot, path.name, a method as path.Type.name`,
+			`OptOut(Goto, "a b.f", "r"): invalid scope "a b.f": Goto opts out for a function or var, named by its package's import path and its name joined by a dot, path.name, a method as path.Type.name`,
 		}},
-		{"after an invalid HaveNoVarsExcept", code.Packages().Must().HaveNoVarsExcept(ssca.VarKind(0)).AllowingVar(cache, "r"), []string{
-			`ssca: Packages().Must().HaveNoVarsExcept(VarKind(0)).AllowingVar("10kpm/ssca/internal/load.stdlibs", "r"): ` +
-				`HaveNoVarsExcept(VarKind(0)): unknown var kind VarKind(0)`,
+		{"vars and inits", []ssca.Option{
+			ssca.OptOut(ssca.PackageVar, "m", "r"), ssca.OptOut(ssca.PackageVar, "m._", "r"),
+			ssca.OptOut(ssca.Init, "m", "r"), ssca.OptOut(ssca.Init, "m.setup", "r"),
+		}, []string{
+			`OptOut(PackageVar, "m", "r"): invalid scope "m": PackageVar opts out for a var, named by its package's import path and its name joined by a dot, path.name`,
+			`OptOut(PackageVar, "m._", "r"): invalid scope "m._": PackageVar opts out for a var, named by its package's import path and its name joined by a dot, path.name`,
+			`OptOut(Init, "m", "r"): invalid scope "m": Init opts out for the init functions of a package, named path.init`,
+			`OptOut(Init, "m.setup", "r"): invalid scope "m.setup": Init opts out for the init functions of a package, named path.init`,
+		}},
+		{"twice", []ssca.Option{ssca.OptOut(ssca.Skip, "m.f", "r"), ssca.OptOut(ssca.Goto, "m.f", "r"), ssca.OptOut(ssca.Skip, "m.f", "again")}, []string{
+			`OptOut(Skip, "m.f", "r") and OptOut(Skip, "m.f", "again") opt out of one default for one scope`,
 		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			// Arrange
-			rec := record(t)
+			// Arrange: a directory that holds no module, which a Load that reads nothing never finds.
+			options := append([]ssca.Option{ssca.Module(t.TempDir())}, tc.options...)
 
 			// Act
-			tc.rule.Check(rec)
+			_, err := ssca.Load(options...)
 
 			// Assert
-			wantErrors(t, rec, tc.want)
+			wantProblems(t, err, tc.want)
 		})
 	}
 }
 
-func Test_z31c163g_StaleAllowancesFailTheRule(t *testing.T) {
+func Test_z31c163g_StaleOptOutsFailTheLoad(t *testing.T) {
 	t.Parallel()
-	code := loaded(t, ssca.Module(exempt))
-	const packages = `ssca: Packages().At("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.cache", "renamed").AllowingVar("10kpm/ssca/x.stdlibs", "not selected").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"): `
 	cases := []struct {
-		name string
-		rule checker
-		want []string
+		name    string
+		options []ssca.Option
+		want    []string
 	}{
-		{"packages", code.Packages().At("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().
-			AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.cache", "renamed").
-			AllowingVar("10kpm/ssca/x.stdlibs", "not selected").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"), []string{
-			packages + `AllowingVar("10kpm/ssca/internal/load.cache", "renamed"): stale: the files judged declare no var cache of package 10kpm/ssca/internal/load [HaveNoVarsExcept]`,
-			packages + `AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"): stale: the files judged declare no var fixture of package 10kpm/ssca/internal/load [HaveNoVarsExcept]`,
-			packages + `AllowingVar("10kpm/ssca/x.stdlibs", "not selected"): stale: the files judged declare no var stdlibs of package 10kpm/ssca/x [HaveNoVarsExcept]`,
-			"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
+		{"judged", []ssca.Option{
+			ssca.Module(exempt),
+			ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.stdlibs", "the cache"),
+			ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.cache", "renamed"),
+			ssca.OptOut(ssca.PackageVar, "10kpm/ssca/x.other", "elsewhere"),
+			ssca.OptOut(ssca.Init, "10kpm/ssca/internal/load.init", "none"),
+			ssca.OptOut(ssca.Skip, "10kpm/ssca/x.Run", "no skip"),
+		}, []string{
+			`OptOut(PackageVar, "10kpm/ssca/internal/load.cache", "renamed"): stale: Load refuses nothing of PackageVar in 10kpm/ssca/internal/load.cache`,
+			`OptOut(PackageVar, "10kpm/ssca/x.other", "elsewhere"): stale: Load refuses nothing of PackageVar in 10kpm/ssca/x.other`,
+			`OptOut(Init, "10kpm/ssca/internal/load.init", "none"): stale: Load refuses nothing of Init in 10kpm/ssca/internal/load.init`,
+			`OptOut(Skip, "10kpm/ssca/x.Run", "no skip"): stale: Load refuses nothing of Skip in 10kpm/ssca/x.Run`,
+			"testdata/exempt/internal/load/load.go:6:5: declares var 10kpm/ssca/internal/load.other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+			"testdata/exempt/internal/load/load_test.go:3:5: declares var 10kpm/ssca/internal/load.fixture, a package-level var of a test file [PackageVar]",
+			"testdata/exempt/x/x.go:4:5: declares var 10kpm/ssca/x.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
 		}},
-		{"files", code.Packages().At("10kpm/ssca/internal/load").Files().Must().HaveNoVarsExcept().
-			AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"), []string{
-			"ssca: testdata/exempt/internal/load/load.go:6:5: var other: not of an allowed kind [HaveNoVarsExcept]",
+		{"not judged, the module not type-checking", []ssca.Option{
+			ssca.Module("testdata/load/typeerrors"), ssca.OptOut(ssca.PackageVar, "typeerrors.c", "no such var"),
+		}, []string{
+			`testdata/load/typeerrors/a.go:3:13: cannot use "a" (untyped string constant) as int value in variable declaration`,
+			`testdata/load/typeerrors/b.go:3:16: cannot use 2 (untyped int constant) as string value in variable declaration`,
 		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			// Arrange
-			rec := record(t)
+			// Arrange: of the opt-outs on exempt, only the first excuses a refusal; the second names a
+			// var internal/load does not declare, the third one of a package that declares none by
+			// that name, the fourth inits of a package without one, the fifth a function without a
+			// skip. On typeerrors, which no default judges, no opt-out is stale.
 
 			// Act
-			tc.rule.Check(rec)
+			_, err := ssca.Load(tc.options...)
 
 			// Assert
-			wantErrors(t, rec, tc.want)
+			wantProblems(t, err, tc.want)
 		})
 	}
 }
 
-func Test_yqvvbxnc_HaveNoVarsExceptOneKindReportsTheOthers(t *testing.T) {
-	t.Parallel()
-	// Arrange: only compiled regexps are allowed, those of regexp.MustCompile, so sentinel errors,
-	// embed targets and a regexp of regexp.MustCompilePOSIX are reported.
-	rec := record(t)
-	code := loaded(t, ssca.Module("./testdata/conditions/vars/bad"))
-
-	// Act
-	code.Files().Must().HaveNoVarsExcept(ssca.CompiledRegexp).Check(rec)
-
-	// Assert
-	wantErrors(t, rec, []string{
-		"ssca: testdata/conditions/vars/bad/core/core.go:11:5: var ErrGone: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:14:5: var ErrWrapped: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:19:5: var source: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:23:5: var counter: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:26:2: var cache: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:27:2: var enabled: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core.go:27:11: var verbose: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/core_test.go:5:5: var fixture: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
-		"ssca: testdata/conditions/vars/bad/core/more.go:9:5: var posix: not of an allowed kind [HaveNoVarsExcept]",
-	})
-}
-
-func Test_cbh2g10x_HaveNoVarsExceptReadsSeparatedEmbedDirectives(t *testing.T) {
+func Test_cbh2g10x_LoadReadsSeparatedEmbedDirectives(t *testing.T) {
 	t.Parallel()
 	// Arrange: a //go:embed directive precedes Text across a blank line and a doc comment, Block
 	// across a block comment, and Grouped in a group across a blank line; Other follows Block, which
 	// the directive before it belongs to.
-	rec := record(t)
 	dir := writeModule(t, map[string]string{
 		"go.mod": "module embeds\n\ngo 1.27\n",
 		"a.txt":  "hi\n",
@@ -673,67 +605,55 @@ func Test_cbh2g10x_HaveNoVarsExceptReadsSeparatedEmbedDirectives(t *testing.T) {
 			"//go:embed a.txt\n/* a block comment */\nvar Block string\n\n// Other follows Block.\nvar Other string\n\n" +
 			"var (\n\t//go:embed a.txt\n\n\t// Grouped is in a group.\n\tGrouped string\n)\n",
 	})
-	code := loaded(t, ssca.Module(dir))
 
 	// Act
-	code.Packages().Must().HaveNoVarsExcept(ssca.Embedded).Check(rec)
+	_, err := ssca.Load(ssca.Module(dir))
 
 	// Assert
-	wantErrorsEndingIn(t, rec, []string{
-		"/a.go:15:5: var Other: not of an allowed kind [HaveNoVarsExcept]",
+	wantProblemsEndingIn(t, err, []string{
+		"/a.go:15:5: declares var embeds.Other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
 	})
 }
 
-func Test_j8mftq10_PackagesHaveNoInitReportsInitFunctions(t *testing.T) {
+func Test_j8mftq10_LoadRefusesInitFunctions(t *testing.T) {
 	t.Parallel()
+	const why = ", which runs before every test and main [Init]"
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/init/bad", []string{
-			"ssca: testdata/conditions/init/bad/core/core.go:3:6: declares func init [HaveNoInit]",
-			"ssca: testdata/conditions/init/bad/core/core.go:10:6: declares func init [HaveNoInit]",
-			"ssca: testdata/conditions/init/bad/core/core_test.go:5:6: declares func init [HaveNoInit]",
-			"ssca: testdata/conditions/init/bad/core/x_test.go:9:6: declares func init [HaveNoInit]",
+			"testdata/conditions/init/bad/core/core.go:3:6: declares func noinit/core.init" + why,
+			"testdata/conditions/init/bad/core/core.go:10:6: declares func noinit/core.init" + why,
+			"testdata/conditions/init/bad/core/core_test.go:5:6: declares func noinit/core.init" + why,
+			"testdata/conditions/init/bad/core/x_test.go:9:6: declares func noinit/core_test.init" + why,
 		}},
 		{"good", "./testdata/conditions/init/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			// Arrange
-			rec := record(t)
-			code := loaded(t, ssca.Module(tc.module))
+			// Arrange: nothing, the fixture module as it is; a method named init is no init function.
 
 			// Act
-			code.Packages().Must().HaveNoInit().Check(rec)
+			_, err := ssca.Load(ssca.Module(tc.module))
 
 			// Assert
-			wantErrors(t, rec, tc.want)
+			wantProblems(t, err, tc.want)
 		})
 	}
 }
 
-func Test_k05c7f74_FilesHaveNoInitReportsInitFunctions(t *testing.T) {
+func Test_k05c7f74_OptOutOfInitExcusesOnePackagesInitFunctions(t *testing.T) {
 	t.Parallel()
-	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/init/bad", []string{
-			"ssca: testdata/conditions/init/bad/core/core.go:3:6: declares func init [HaveNoInit]",
-			"ssca: testdata/conditions/init/bad/core/core.go:10:6: declares func init [HaveNoInit]",
-		}},
-		{"good", "./testdata/conditions/init/good", nil},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			// Arrange: only the non-test files are selected, so the test files' inits must not count.
-			rec := record(t)
-			code := loaded(t, ssca.Module(tc.module))
+	// Arrange: the opt-out names the init functions of core, its non-test and in-package test files',
+	// and leaves those of the external test package core_test.
+	optOut := ssca.OptOut(ssca.Init, "noinit/core.init", "a fixture")
 
-			// Act
-			code.Files().NonTest().Must().HaveNoInit().Check(rec)
+	// Act
+	_, err := ssca.Load(ssca.Module("./testdata/conditions/init/bad"), optOut)
 
-			// Assert
-			wantErrors(t, rec, tc.want)
-		})
-	}
+	// Assert
+	wantProblems(t, err, []string{
+		"testdata/conditions/init/bad/core/x_test.go:9:6: declares func noinit/core_test.init, which runs before every test and main [Init]",
+	})
 }
 
 func Test_m9ny54z0_TestFilesNotCallReportsUsesInTests(t *testing.T) {

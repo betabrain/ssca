@@ -8,27 +8,26 @@ import (
 
 // Hollow tests that round 3 of the self-checking loop review passed (backlog p2y26eva, finding 9),
 // and round 4 of ssca's review (backlog v9a6z443), each read from a module of testdata/hollow: a
-// skip behind an interface, which NotSkip reports; and a goto past the Assert, a recover a test can
+// skip behind an interface, which Load refuses by its skip default (backlog p2gq65hw); and a goto
+// past the Assert, a recover a test can
 // defer, an Assert through a testing value that is not the test's own, a write of a testing value,
 // and a case helper that never runs its case, which Load refuses (backlog ecpe3kh3).
 
-func Test_af343ayp_NotSkipSeesSkipsThroughInterfaces(t *testing.T) {
+func Test_af343ayp_LoadSeesSkipsThroughInterfaces(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/hollow/skips skips through an anonymous interface, a named one, a type
 	// parameter's constraint, and an interface whose method the module implements with a skip; its
 	// last test calls an interface's method that skips nowhere.
-	rec := record(t)
-	code := loaded(t, ssca.Module("./testdata/hollow/skips"))
 
 	// Act
-	code.Tests().Must().NotSkip().Check(rec)
+	_, err := ssca.Load(ssca.Module("./testdata/hollow/skips"))
 
 	// Assert
-	wantErrors(t, rec, []string{
-		"ssca: testdata/hollow/skips/skips_test.go:10:23: test Test_dddddddd_ThroughAnInterfaceMethod skips in hollow/skips.env.Need [NotSkip]",
-		"ssca: testdata/hollow/skips/skips_test.go:16:32: test Test_cccccccc_TypeParameter skips in hollow/skips.skipVia [NotSkip]",
-		"ssca: testdata/hollow/skips/skips_test.go:23:2: test Test_aaaaaaaa_AnonymousInterface skips [NotSkip]",
-		"ssca: testdata/hollow/skips/skips_test.go:36:2: test Test_bbbbbbbb_NamedInterface skips [NotSkip]",
+	wantProblems(t, err, []string{
+		"testdata/hollow/skips/skips_test.go:10:23: test Test_dddddddd_ThroughAnInterfaceMethod skips in hollow/skips.env.Need [Skip]",
+		"testdata/hollow/skips/skips_test.go:16:32: test Test_cccccccc_TypeParameter skips in hollow/skips.skipVia [Skip]",
+		"testdata/hollow/skips/skips_test.go:23:2: test Test_aaaaaaaa_AnonymousInterface skips [Skip]",
+		"testdata/hollow/skips/skips_test.go:36:2: test Test_bbbbbbbb_NamedInterface skips [Skip]",
 	})
 }
 
@@ -54,10 +53,12 @@ func Test_wrk2vq9p_LoadRefusesDeferredRecover(t *testing.T) {
 	// literal bound to a name, and a literal that a deferred one holds. Its tests also call a helper
 	// whose own deferred literal recovers, and defer a literal that calls a local function named
 	// recover; neither is reported. Of its packages, the tests' binary holds stop's non-test file,
-	// which recovers, and neither stop's test file nor apart, which recover too.
+	// which recovers, and neither stop's test file nor apart, which recover too. Its var stopVar is
+	// opted out of PackageVar.
+	optOut := ssca.OptOut(ssca.PackageVar, "hollow/recovers.stopVar", "the fixture's var")
 
 	// Act
-	_, err := ssca.Load(ssca.Module("./testdata/hollow/recovers"))
+	_, err := ssca.Load(ssca.Module("./testdata/hollow/recovers"), optOut)
 
 	// Assert
 	const recovers = "testdata/hollow/recovers/recovers_test.go:"
@@ -100,10 +101,12 @@ func Test_e830qm9s_LoadRefusesEveryWriteOfATestingValue(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/hollow/writes assigns t, assigns it by a range clause, takes its address,
 	// redeclares a case's t, and assigns a name bound to t and a package-level testing var; its
-	// last two tests bind names to t and shadow it, and write nothing.
+	// last two tests bind names to t and shadow it, and write nothing. Its var kept is opted out of
+	// PackageVar.
+	optOut := ssca.OptOut(ssca.PackageVar, "hollow/writes.kept", "the fixture's var")
 
 	// Act
-	_, err := ssca.Load(ssca.Module("./testdata/hollow/writes"))
+	_, err := ssca.Load(ssca.Module("./testdata/hollow/writes"), optOut)
 
 	// Assert
 	const writes = "testdata/hollow/writes/writes_test.go:"

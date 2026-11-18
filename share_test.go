@@ -16,10 +16,11 @@ import (
 
 func Test_kn3vx0g0_ACodeSharedByParallelTestsJudgesAsOneOfItsOwn(t *testing.T) {
 	t.Parallel()
-	// One Code of testdata/skips/across, on which rules of every kind run at once, each several
-	// times; a rule that wrote into the Code would race with the others under -race, or change what
-	// they report.
-	code := loaded(t, ssca.Module("testdata/skips/across"))
+	// One Code of testdata/skips/across, its helpers' skips opted out, on which rules of every kind
+	// run at once, each several times; a rule that wrote into the Code would race with the others
+	// under -race, or change what they report.
+	code := loaded(t, ssca.Module("testdata/skips/across"), ssca.OptOut(ssca.Skip, "across/internal/testenv.Need", "no tool"),
+		ssca.OptOut(ssca.Skip, "across/internal/testenv.Env.Require", "no tool"))
 	rules := []struct {
 		name string
 		rule checker
@@ -40,10 +41,10 @@ func Test_kn3vx0g0_ACodeSharedByParallelTestsJudgesAsOneOfItsOwn(t *testing.T) {
 			"ssca: testdata/skips/across/internal/testenv/testenv.go:15:12: method Env.Require: name does not match ^$ [MatchName]",
 		}},
 		{"types", code.Types().NonTest().Must().HaveDocComment(), nil},
-		{"skips", code.Packages().At("across/a").Tests().Must().NotSkip(), []string{
-			"ssca: testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_aaaaaaaa_Direct skips in across/internal/testenv.Need [NotSkip]",
-			"ssca: testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_cccccccc_Through skips in across/internal/testenv.Need [NotSkip]",
-			"ssca: testdata/skips/across/internal/testenv/testenv.go:16:2: test Test_bbbbbbbb_Method skips in across/internal/testenv.Env.Require [NotSkip]",
+		{"tests", code.Packages().At("across/a").Tests().Must().MatchName("^$"), []string{
+			"ssca: testdata/skips/across/a/a_test.go:10:6: test Test_aaaaaaaa_Direct: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/a/a_test.go:22:6: test Test_bbbbbbbb_Method: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/a/a_test.go:34:6: test Test_cccccccc_Through: name does not match ^$ [MatchName]",
 		}},
 	}
 	for round := range 4 {
@@ -153,4 +154,28 @@ func Test_xaavhhhr_ALoadAfterAFileChangedLoadsAfresh(t *testing.T) {
 			wantErrorsEndingIn(t, rec, tc.want)
 		})
 	}
+}
+
+func Test_rgbhferv_LoadsWithOtherOptOutsShareOneLoad(t *testing.T) {
+	t.Parallel()
+	// Arrange: a module whose var cache only an opt-out lets load, loaded once with it.
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module shared\n\ngo 1.27\n",
+		"p/p.go": "package p\n\nvar cache = map[string]int{}\n\n// Get reads the cache.\nfunc Get(k string) int { return cache[k] }\n",
+	})
+	optOut := ssca.OptOut(ssca.PackageVar, "shared/p.cache", "the fixture's cache")
+	first := loaded(t, ssca.Module(dir), optOut)
+
+	// Act
+	_, err := ssca.Load(ssca.Module(dir))
+
+	// Assert: the Load without the opt-out gets the refusal, and one with it again the first's
+	// parsed function, which a set operation keeps only when both hold it.
+	wantProblemsEndingIn(t, err, []string{
+		"/p/p.go:3:5: declares var shared/p.cache, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+	})
+	again := loaded(t, ssca.Module(dir), optOut)
+	rec := record(t)
+	first.Funcs().And(again.Funcs()).Must().MatchName("^$").Check(rec)
+	wantErrorsEndingIn(t, rec, []string{"/p/p.go:6:6: function Get: name does not match ^$ [MatchName]"})
 }
