@@ -123,31 +123,34 @@ func Test_bf8nnsfa_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
 
 func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
-	// Arrange: the surface criterion he7hcy7b of ssca's interface decision states.
+	// Arrange: the surface criterion hxzcdfwz of ssca's interface decision states.
 	code := loaded(t)
 	surface := []string{
 		"Load", "Option", "Module", "LoadError", "LoadError.Error", "LoadError.Problems",
 		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
-		"Packages", "Packages.That", "Packages.HaveImportPath", "Packages.HaveEachImportPath", "Packages.HaveNameSuffix",
-		"Packages.AllowEmpty", "Packages.Must",
+		"Packages", "Packages.At", "Packages.Inside", "Packages.NameStartsWith", "Packages.NameEndsWith", "Packages.NameContains", "Packages.NameMatches", "Packages.Or", "Packages.And", "Packages.Except",
+		"Packages.Files", "Packages.Funcs", "Packages.Types", "Packages.Tests", "Packages.AllowEmpty", "Packages.Must",
 		"PackageRule", "PackageRule.NotImport", "PackageRule.OnlyImport", "PackageRule.NotCall",
 		"PackageRule.HaveNoVarsExcept", "PackageRule.AllowingVar", "PackageRule.HaveNoInit",
-		"PackageRule.HaveNameMatching", "PackageRule.ExportExactly", "PackageRule.Check",
-		"Files", "Files.That", "Files.InPackage", "Files.AreTests", "Files.AreNotTests", "Files.AllowEmpty", "Files.Must",
+		"PackageRule.MatchName", "PackageRule.ExportExactly", "PackageRule.Check",
+		"Files", "Files.Test", "Files.NonTest", "Files.NameStartsWith", "Files.NameEndsWith", "Files.NameContains", "Files.NameMatches", "Files.Or", "Files.And", "Files.Except",
+		"Files.Funcs", "Files.Types", "Files.Tests", "Files.AllowEmpty", "Files.Must",
 		"FileRule", "FileRule.NotImport", "FileRule.OnlyImport", "FileRule.NotCall", "FileRule.HaveNoVarsExcept",
-		"FileRule.AllowingVar", "FileRule.HaveNoInit", "FileRule.HaveNameMatching", "FileRule.Check",
-		"Funcs", "Funcs.That", "Funcs.InPackage", "Funcs.AreExported", "Funcs.AllowEmpty", "Funcs.Must",
-		"FuncRule", "FuncRule.HaveDocComment", "FuncRule.HaveNameMatching", "FuncRule.Check",
-		"Types", "Types.That", "Types.InPackage", "Types.AreExported", "Types.AllowEmpty", "Types.Must",
-		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.HaveNameMatching", "TypeRule.Check",
-		"Tests", "Tests.That", "Tests.InPackage", "Tests.AllowEmpty", "Tests.Must",
+		"FileRule.AllowingVar", "FileRule.HaveNoInit", "FileRule.MatchName", "FileRule.Check",
+		"Funcs", "Funcs.Test", "Funcs.NonTest", "Funcs.Exported", "Funcs.Unexported", "Funcs.NameStartsWith", "Funcs.NameEndsWith", "Funcs.NameContains", "Funcs.NameMatches", "Funcs.Or", "Funcs.And", "Funcs.Except",
+		"Funcs.AllowEmpty", "Funcs.Must",
+		"FuncRule", "FuncRule.HaveDocComment", "FuncRule.MatchName", "FuncRule.Check",
+		"Types", "Types.Test", "Types.NonTest", "Types.Exported", "Types.Unexported", "Types.NameStartsWith", "Types.NameEndsWith", "Types.NameContains", "Types.NameMatches", "Types.Or", "Types.And", "Types.Except",
+		"Types.AllowEmpty", "Types.Must",
+		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.MatchName", "TypeRule.Check",
+		"Tests", "Tests.NameStartsWith", "Tests.NameEndsWith", "Tests.NameContains", "Tests.NameMatches", "Tests.Or", "Tests.And", "Tests.Except", "Tests.AllowEmpty", "Tests.Must",
 		"TestRule", "TestRule.HaveAAAMarkers", "TestRule.NotSkip", "TestRule.AllowingSkip", "TestRule.HaveOneAct",
-		"TestRule.HaveAssertion", "TestRule.Check",
+		"TestRule.HaveAssertion", "TestRule.MatchName", "TestRule.Check",
 		"VarKind", "VarKind.String", "SentinelError", "CompiledRegexp", "Embedded",
 	}
 
 	// Act
-	rule := code.Packages().That().HaveImportPath("10kpm/ssca").Must().ExportExactly(surface...)
+	rule := code.Packages().At("10kpm/ssca").Must().ExportExactly(surface...)
 
 	// Assert
 	rule.Check(t)

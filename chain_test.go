@@ -58,31 +58,31 @@ func Test_g9svs9j8_InvalidArgumentsFailTheRule(t *testing.T) {
 	t.Parallel()
 	// NotImport("testing") alone would report the fixture's test files.
 	code := loaded(t, ssca.Module(selectFixture))
-	const several = `ssca: Files().Must().NotImport("testing").HaveNameMatching("(").NotImport("a/.../b").HaveNoVarsExcept(VarKind(0)).OnlyImport().NotCall().NotCall(" "): `
-	const one = `ssca: Files().Must().NotImport("testing").HaveNameMatching("("): `
-	const selectors = `ssca: Packages().That().HaveImportPath("").HaveImportPath("/abs").HaveImportPath("trail/").HaveImportPath("...").Must().NotImport("testing"): `
+	const several = `ssca: Files().Must().NotImport("testing").MatchName("(").NotImport("a/.../b").HaveNoVarsExcept(VarKind(0)).OnlyImport().NotCall().NotCall(" "): `
+	const one = `ssca: Files().Must().NotImport("testing").MatchName("("): `
+	const selectors = `ssca: Packages().At("").At("/abs").Inside("trail/").At("...").NameEndsWith().Must().NotImport("testing"): `
 	cases := []struct {
 		name string
 		rule checker
 		want []string
 	}{
-		{"several", code.Files().Must().NotImport("testing").HaveNameMatching("(").NotImport("a/.../b").HaveNoVarsExcept(ssca.VarKind(0)).OnlyImport().NotCall().NotCall(" "), []string{
-			several + "HaveNameMatching(\"(\"): invalid regexp: error parsing regexp: missing closing ): `(`",
+		{"several", code.Files().Must().NotImport("testing").MatchName("(").NotImport("a/.../b").HaveNoVarsExcept(ssca.VarKind(0)).OnlyImport().NotCall().NotCall(" "), []string{
+			several + "MatchName(\"(\"): invalid regexp: error parsing regexp: missing closing ): `(`",
 			several + `NotImport("a/.../b"): invalid import path pattern "a/.../b"`,
 			several + "HaveNoVarsExcept(VarKind(0)): unknown var kind VarKind(0)",
 			several + "OnlyImport(): no pattern",
 			several + "NotCall(): no name",
 			several + `NotCall(" "): an empty name`,
 		}},
-		{"one", code.Files().Must().NotImport("testing").HaveNameMatching("("), []string{
-			one + "HaveNameMatching(\"(\"): invalid regexp: error parsing regexp: missing closing ): `(`",
+		{"one", code.Files().Must().NotImport("testing").MatchName("("), []string{
+			one + "MatchName(\"(\"): invalid regexp: error parsing regexp: missing closing ): `(`",
 		}},
-		{"selectors", code.Packages().That().HaveImportPath("").HaveImportPath("/abs").HaveImportPath("trail/").
-			HaveImportPath("...").Must().NotImport("testing"), []string{
-			selectors + `HaveImportPath(""): invalid import path pattern ""`,
-			selectors + `HaveImportPath("/abs"): invalid import path pattern "/abs"`,
-			selectors + `HaveImportPath("trail/"): invalid import path pattern "trail/"`,
-			selectors + `HaveImportPath("..."): invalid import path pattern "..."`,
+		{"selectors", code.Packages().At("").At("/abs").Inside("trail/").At("...").NameEndsWith().Must().NotImport("testing"), []string{
+			selectors + `At(""): invalid path ""`,
+			selectors + `At("/abs"): invalid path "/abs"`,
+			selectors + `Inside("trail/"): invalid path "trail/"`,
+			selectors + `At("..."): invalid path "..."`,
+			selectors + "NameEndsWith(): no string",
 		}},
 	}
 	for _, tc := range cases {
@@ -143,36 +143,51 @@ func Test_v6r32ve6_MalformedImportPathPatternsAreInvalidArguments(t *testing.T) 
 func Test_nxds8wsb_SelectionsAreValues(t *testing.T) {
 	t.Parallel()
 	// Each rule under test shares its start with a sibling derived after it: a narrowed selection, a
-	// further condition, a further invalid argument. Three steps of a kind leave room in the slice
-	// behind them, so a sibling that appended in place would overwrite the rule's last step.
+	// step down, a set operation, a further condition, a further invalid argument. Three steps of a
+	// kind leave room in the slice behind them, so a sibling that appended in place would overwrite
+	// the rule's last step; a set operation that wrote into an operand would change the operand.
 	selection := loaded(t, ssca.Module(selectFixture)).Packages()
-	_ = selection.HaveNameSuffix("core").AllowEmpty()
+	_ = selection.NameEndsWith("core").AllowEmpty()
+	_ = selection.Files().NonTest()
+	core := selection.At("select/core")
+	union := core.Or(selection.At("select/web"))
+	_ = core.Or(selection.At("select/appcore"))
+	_ = union.And(core).Except(core)
+	files := selection.Files().Test()
+	_ = files.Or(selection.Files().NonTest())
+	_ = selection.Except(selection)
 	conditions := selection.Must().HaveNoInit().HaveNoInit().HaveNoInit()
-	problems := selection.Must().HaveNameMatching("(").HaveNameMatching("[").HaveNameMatching("*")
+	problems := selection.Must().MatchName("(").MatchName("[").MatchName("*")
 	names := []string{
-		"ssca: testdata/select/appcore/appcore.go:1:1: package appcore: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/select/core/core.go:1:1: package core: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/select/web/api/api.go:1:1: package api: name does not match ^$ [HaveNameMatching]",
-		"ssca: testdata/select/web/web.go:1:1: package web: name does not match ^$ [HaveNameMatching]",
+		"ssca: testdata/select/appcore/appcore.go:1:1: package appcore: name does not match ^$ [MatchName]",
+		"ssca: testdata/select/core/core.go:1:1: package core: name does not match ^$ [MatchName]",
+		"ssca: testdata/select/web/api/api.go:1:1: package api: name does not match ^$ [MatchName]",
+		"ssca: testdata/select/web/web.go:1:1: package web: name does not match ^$ [MatchName]",
 	}
-	const chain = `ssca: Packages().Must().HaveNameMatching("(").HaveNameMatching("[").HaveNameMatching("*").HaveNameMatching("+"): `
+	const chain = `ssca: Packages().Must().MatchName("(").MatchName("[").MatchName("*").MatchName("+"): `
 	cases := []struct {
 		name string
 		rule checker
 		want []string
 	}{
-		{"selection", selection.Must().HaveNameMatching("^$"), names},
-		{"conditions", conditions.HaveNameMatching("^$"), names},
-		{"invalid arguments", problems.HaveNameMatching("+"), []string{
-			chain + "HaveNameMatching(\"(\"): invalid regexp: error parsing regexp: missing closing ): `(`",
-			chain + "HaveNameMatching(\"[\"): invalid regexp: error parsing regexp: missing closing ]: `[`",
-			chain + "HaveNameMatching(\"*\"): invalid regexp: error parsing regexp: missing argument to repetition operator: `*`",
-			chain + "HaveNameMatching(\"+\"): invalid regexp: error parsing regexp: missing argument to repetition operator: `+`",
+		{"selection", selection.Must().MatchName("^$"), names},
+		{"operand", core.Must().MatchName("^$"), names[1:2]},
+		{"set operation", union.Must().MatchName("^$"), []string{names[1], names[3]}},
+		{"step down", files.Must().MatchName("^$"), []string{
+			"ssca: testdata/select/core/core_test.go:1:1: file core_test.go: name does not match ^$ [MatchName]",
+			"ssca: testdata/select/web/web_test.go:1:1: file web_test.go: name does not match ^$ [MatchName]",
+		}},
+		{"conditions", conditions.MatchName("^$"), names},
+		{"invalid arguments", problems.MatchName("+"), []string{
+			chain + "MatchName(\"(\"): invalid regexp: error parsing regexp: missing closing ): `(`",
+			chain + "MatchName(\"[\"): invalid regexp: error parsing regexp: missing closing ]: `[`",
+			chain + "MatchName(\"*\"): invalid regexp: error parsing regexp: missing argument to repetition operator: `*`",
+			chain + "MatchName(\"+\"): invalid regexp: error parsing regexp: missing argument to repetition operator: `+`",
 		}},
 	}
-	_ = selection.Must().HaveNameMatching("^$").HaveNameMatching("(")
+	_ = selection.Must().MatchName("^$").MatchName("(")
 	_ = conditions.HaveNoInit()
-	_ = problems.HaveNameMatching("?")
+	_ = problems.MatchName("?")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -206,6 +221,20 @@ func Test_rxzxzdmb_PhasesOfferOnlyTheirSteps(t *testing.T) {
 	for _, rule := range []string{"PackageRule", "FileRule", "FuncRule", "TypeRule", "TestRule"} {
 		if !slices.Contains(methods[rule], "Check") || slices.Contains(methods[rule], "Must") {
 			t.Errorf("rule %s has methods %q, want Check and no Must", rule, methods[rule])
+		}
+	}
+	steps := map[string][]string{
+		"Packages": {"Files", "Funcs", "Types", "Tests"},
+		"Files":    {"Funcs", "Types", "Tests"},
+		"Funcs":    {},
+		"Types":    {},
+		"Tests":    {},
+	}
+	for selection, down := range steps {
+		for _, step := range []string{"Packages", "Files", "Funcs", "Types", "Tests"} {
+			if slices.Contains(methods[selection], step) != slices.Contains(down, step) {
+				t.Errorf("selection %s has methods %q, want of the steps exactly %q", selection, methods[selection], down)
+			}
 		}
 	}
 }
@@ -255,11 +284,11 @@ func Test_ebhn5h02_ViolationsIgnoreLineDirectives(t *testing.T) {
 	code := loaded(t, ssca.Module("./testdata/linedirective"))
 
 	// Act
-	code.Files().Must().HaveNameMatching(`^[a-z]+\.go$`).NotImport("os").Check(rec)
+	code.Files().Must().MatchName(`^[a-z]+\.go$`).NotImport("os").Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
-		`ssca: testdata/linedirective/a/Bad_Name.go:2:1: file Bad_Name.go: name does not match ^[a-z]+\.go$ [HaveNameMatching]`,
+		`ssca: testdata/linedirective/a/Bad_Name.go:2:1: file Bad_Name.go: name does not match ^[a-z]+\.go$ [MatchName]`,
 		`ssca: testdata/linedirective/a/Bad_Name.go:4:8: imports "os", which is forbidden [NotImport]`,
 	})
 }
@@ -296,18 +325,22 @@ func Test_kb2kw003_LoadErrorsIgnoreLineDirectives(t *testing.T) {
 
 func Test_gqf3erze_ARuleReportsOnlyTheFirstReasonItProvesNothing(t *testing.T) {
 	t.Parallel()
-	// Both rules have an empty selection and no condition; the first also has an invalid argument.
+	// Each rule has an empty selection and an At argument that matches nothing; the first has an
+	// invalid argument too, the first two no condition.
 	code := loaded(t, ssca.Module(selectFixture))
 	cases := []struct {
 		name string
 		rule checker
 		want []string
 	}{
-		{"invalid argument", code.Packages().That().HaveNameSuffix("zzz").Must().HaveNameMatching("("), []string{
-			`ssca: Packages().That().HaveNameSuffix("zzz").Must().HaveNameMatching("("): HaveNameMatching("("): invalid regexp: error parsing regexp: missing closing ): ` + "`(`",
+		{"invalid argument", code.Packages().NameEndsWith("zzz").At("select/gone").Must().MatchName("("), []string{
+			`ssca: Packages().NameEndsWith("zzz").At("select/gone").Must().MatchName("("): MatchName("("): invalid regexp: error parsing regexp: missing closing ): ` + "`(`",
 		}},
-		{"no condition", code.Packages().That().HaveNameSuffix("zzz").Must(), []string{
-			`ssca: Packages().That().HaveNameSuffix("zzz").Must(): no condition after Must(), and a rule without a condition proves nothing`,
+		{"no condition", code.Packages().NameEndsWith("zzz").At("select/gone").Must(), []string{
+			`ssca: Packages().NameEndsWith("zzz").At("select/gone").Must(): no condition after Must(), and a rule without a condition proves nothing`,
+		}},
+		{"unmatched argument", code.Packages().NameEndsWith("zzz").At("select/gone").Must().MatchName("^$"), []string{
+			`ssca: Packages().NameEndsWith("zzz").At("select/gone").Must().MatchName("^$"): At("select/gone"): path "select/gone" matches no package of the selection, and a rule that names what it does not find proves less than it says`,
 		}},
 	}
 	for _, tc := range cases {
@@ -327,7 +360,9 @@ func Test_gqf3erze_ARuleReportsOnlyTheFirstReasonItProvesNothing(t *testing.T) {
 
 func Test_ghw4g7y3_FailuresNameTheChainAsWritten(t *testing.T) {
 	t.Parallel()
-	// Every step of each kind, in a rule that ends in an invalid argument, so that its chain is named.
+	// Every step of each kind, in a rule that ends in an invalid argument, so that its chain is named:
+	// the steps down, the selectors, each set operation with its operand's chain, AllowEmpty(), Must()
+	// and the conditions.
 	code := loaded(t, ssca.Module(selectFixture))
 	const regexpError = "invalid regexp: error parsing regexp: missing closing ): `(`"
 	cases := []struct {
@@ -335,26 +370,31 @@ func Test_ghw4g7y3_FailuresNameTheChainAsWritten(t *testing.T) {
 		rule checker
 		want []string
 	}{
-		{"packages", code.Packages().That().HaveImportPath("select/...").HaveNameSuffix("core").AllowEmpty().Must().
-			NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(ssca.SentinelError, ssca.Embedded).HaveNoInit().
-			ExportExactly("Run").HaveNameMatching("("), []string{
-			`ssca: Packages().That().HaveImportPath("select/...").HaveNameSuffix("core").AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(SentinelError, Embedded).HaveNoInit().ExportExactly("Run").HaveNameMatching("("): HaveNameMatching("("): ` + regexpError,
+		{"packages", code.Packages().At("select/core").Inside("select").NameStartsWith("c").NameEndsWith("e").NameContains("or").
+			NameMatches("^c").Or(code.Packages().At("select/web")).And(code.Packages()).Except(code.Packages().NameStartsWith("z")).
+			AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(ssca.SentinelError, ssca.Embedded).
+			HaveNoInit().ExportExactly("Run").MatchName("("), []string{
+			`ssca: Packages().At("select/core").Inside("select").NameStartsWith("c").NameEndsWith("e").NameContains("or").NameMatches("^c").Or(Packages().At("select/web")).And(Packages()).Except(Packages().NameStartsWith("z")).AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(SentinelError, Embedded).HaveNoInit().ExportExactly("Run").MatchName("("): MatchName("("): ` + regexpError,
 		}},
-		{"files", code.Files().That().InPackage("select/...").AreTests().AreNotTests().AllowEmpty().Must().
-			NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(ssca.CompiledRegexp).HaveNoInit().
-			HaveNameMatching("("), []string{
-			`ssca: Files().That().InPackage("select/...").AreTests().AreNotTests().AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(CompiledRegexp).HaveNoInit().HaveNameMatching("("): HaveNameMatching("("): ` + regexpError,
+		{"files", code.Packages().Files().Test().NonTest().NameStartsWith("c").NameEndsWith(".go").NameContains("o").NameMatches("o").
+			Or(code.Files()).And(code.Files().NonTest()).Except(code.Files().Test()).AllowEmpty().Must().
+			NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(ssca.CompiledRegexp).HaveNoInit().MatchName("("), []string{
+			`ssca: Packages().Files().Test().NonTest().NameStartsWith("c").NameEndsWith(".go").NameContains("o").NameMatches("o").Or(Files()).And(Files().NonTest()).Except(Files().Test()).AllowEmpty().Must().NotImport("os").OnlyImport("std").NotCall("panic").HaveNoVarsExcept(CompiledRegexp).HaveNoInit().MatchName("("): MatchName("("): ` + regexpError,
 		}},
-		{"funcs", code.Funcs().That().InPackage("select/...").AreExported().AllowEmpty().Must().HaveDocComment().
-			HaveNameMatching("("), []string{
-			`ssca: Funcs().That().InPackage("select/...").AreExported().AllowEmpty().Must().HaveDocComment().HaveNameMatching("("): HaveNameMatching("("): ` + regexpError,
+		{"funcs", code.Packages().Files().Funcs().Test().NonTest().Exported().Unexported().NameStartsWith("R").NameEndsWith("n").
+			NameContains("u").NameMatches("^R").Or(code.Funcs()).And(code.Funcs().Exported()).Except(code.Funcs().Test()).
+			AllowEmpty().Must().HaveDocComment().MatchName("("), []string{
+			`ssca: Packages().Files().Funcs().Test().NonTest().Exported().Unexported().NameStartsWith("R").NameEndsWith("n").NameContains("u").NameMatches("^R").Or(Funcs()).And(Funcs().Exported()).Except(Funcs().Test()).AllowEmpty().Must().HaveDocComment().MatchName("("): MatchName("("): ` + regexpError,
 		}},
-		{"types", code.Types().That().InPackage("select/...").AreExported().AllowEmpty().Must().HaveDocComment().
-			HaveNameMatching("("), []string{
-			`ssca: Types().That().InPackage("select/...").AreExported().AllowEmpty().Must().HaveDocComment().HaveNameMatching("("): HaveNameMatching("("): ` + regexpError,
+		{"types", code.Packages().Types().Test().NonTest().Exported().Unexported().NameStartsWith("E").NameEndsWith("e").
+			NameContains("n").NameMatches("^E").Or(code.Types()).And(code.Types().Exported()).Except(code.Types().Test()).
+			AllowEmpty().Must().HaveDocComment().MatchName("("), []string{
+			`ssca: Packages().Types().Test().NonTest().Exported().Unexported().NameStartsWith("E").NameEndsWith("e").NameContains("n").NameMatches("^E").Or(Types()).And(Types().Exported()).Except(Types().Test()).AllowEmpty().Must().HaveDocComment().MatchName("("): MatchName("("): ` + regexpError,
 		}},
-		{"tests", code.Tests().That().InPackage("select/...", "a/.../b").AllowEmpty().Must().HaveAAAMarkers(), []string{
-			`ssca: Tests().That().InPackage("select/...", "a/.../b").AllowEmpty().Must().HaveAAAMarkers(): InPackage("select/...", "a/.../b"): invalid import path pattern "a/.../b"`,
+		{"tests", code.Packages().At("select/core").Files().Tests().NameStartsWith("T").NameEndsWith("e").NameContains("C").
+			NameMatches("^T").Or(code.Tests()).And(code.Packages().Tests()).Except(code.Tests().NameStartsWith("Fuzz")).AllowEmpty().
+			Must().HaveAAAMarkers().NotSkip().HaveOneAct().HaveAssertion().MatchName("("), []string{
+			`ssca: Packages().At("select/core").Files().Tests().NameStartsWith("T").NameEndsWith("e").NameContains("C").NameMatches("^T").Or(Tests()).And(Packages().Tests()).Except(Tests().NameStartsWith("Fuzz")).AllowEmpty().Must().HaveAAAMarkers().NotSkip().HaveOneAct().HaveAssertion().MatchName("("): MatchName("("): ` + regexpError,
 		}},
 	}
 	for _, tc := range cases {
@@ -429,4 +469,83 @@ func Test_z0v8gjws_AnExternalTestPackageAloneIsNamedWithoutTest(t *testing.T) {
 
 	// Assert
 	wantErrors(t, rec, nil)
+}
+
+func Test_q7b0aaky_SetOperationsRefuseSelectionsOfTwoLoads(t *testing.T) {
+	t.Parallel()
+	// selects and positions are two modules; again is a second Load of testdata/select, written
+	// otherwise, which shares its cached load.
+	selects := loaded(t, ssca.Module(selectFixture))
+	positions := loaded(t, ssca.Module("./testdata/positions"))
+	again := loaded(t, ssca.Module("testdata/select"))
+	const two = " come from two loads, and a set operation combines selections of one load"
+	cases := []struct {
+		name string
+		rule checker
+		want []string
+	}{
+		{"Or", selects.Packages().At("select/core").Or(positions.Packages().At("positions/later")).Must().MatchName("^$"), []string{
+			`ssca: Packages().At("select/core").Or(Packages().At("positions/later")).Must().MatchName("^$"): Or(Packages().At("positions/later")): ` +
+				`Packages().At("select/core") and Packages().At("positions/later")` + two,
+		}},
+		{"And", positions.Files().And(selects.Files().Test()).Must().MatchName("^$"), []string{
+			`ssca: Files().And(Files().Test()).Must().MatchName("^$"): And(Files().Test()): Files() and Files().Test()` + two,
+		}},
+		{"Except", selects.Tests().Except(positions.Tests()).Must().MatchName("^$"), []string{
+			`ssca: Tests().Except(Tests()).Must().MatchName("^$"): Except(Tests()): Tests() and Tests()` + two,
+		}},
+		{"one load, loaded twice", selects.Packages().At("select/core", "select/web").And(again.Packages().Inside("select/web")).
+			Must().MatchName("^$"), []string{
+			"ssca: testdata/select/web/web.go:1:1: package web: name does not match ^$ [MatchName]",
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+
+			// Act
+			tc.rule.Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_zxgxnkkt_AllowEmptyCountsOnlyOnTheSelectionMustEnds(t *testing.T) {
+	t.Parallel()
+	code := loaded(t, ssca.Module(selectFixture))
+	const only = ", and only the selection Must() ends may be allowed to be empty"
+	cases := []struct {
+		name string
+		rule checker
+		want []string
+	}{
+		{"before a step down", code.Packages().AllowEmpty().Files().Must().MatchName("^$"), []string{
+			`ssca: Packages().AllowEmpty().Files().Must().MatchName("^$"): AllowEmpty(): written before the step down Files()` + only,
+		}},
+		{"on the first operand", code.Funcs().NameStartsWith("Zz").AllowEmpty().Or(code.Funcs().NameStartsWith("Yy")).Must().MatchName("^$"), []string{
+			`ssca: Funcs().NameStartsWith("Zz").AllowEmpty().Or(Funcs().NameStartsWith("Yy")).Must().MatchName("^$"): AllowEmpty(): written on an operand of Or` + only,
+		}},
+		{"on the second operand", code.Types().Except(code.Types().AllowEmpty()).Must().MatchName("^$"), []string{
+			`ssca: Types().Except(Types().AllowEmpty()).Must().MatchName("^$"): AllowEmpty(): written on an operand of Except` + only,
+		}},
+		{"on the selection Must ends", code.Packages().At("select/core").Files().Or(code.Files().NameStartsWith("Zz")).
+			NameStartsWith("Zz").AllowEmpty().Must().MatchName("^$"), nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+
+			// Act
+			tc.rule.Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
 }

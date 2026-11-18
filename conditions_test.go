@@ -116,11 +116,11 @@ func Test_gcafm498_FilesOnlyImportReportsOtherImports(t *testing.T) {
 	}
 }
 
-func Test_d42sm8ky_PackagesHaveNameMatchingReportsOthers(t *testing.T) {
+func Test_d42sm8ky_PackagesMatchNameReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/names/bad", []string{
-			"ssca: testdata/conditions/names/bad/snake/snake.go:1:1: package snake_case: name does not match ^[a-z]+$ [HaveNameMatching]",
+			"ssca: testdata/conditions/names/bad/snake/snake.go:1:1: package snake_case: name does not match ^[a-z]+$ [MatchName]",
 		}},
 		{"good", "./testdata/conditions/names/good", nil},
 	}
@@ -132,7 +132,7 @@ func Test_d42sm8ky_PackagesHaveNameMatchingReportsOthers(t *testing.T) {
 			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
-			code.Packages().Must().HaveNameMatching("^[a-z]+$").Check(rec)
+			code.Packages().Must().MatchName("^[a-z]+$").Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)
@@ -140,11 +140,11 @@ func Test_d42sm8ky_PackagesHaveNameMatchingReportsOthers(t *testing.T) {
 	}
 }
 
-func Test_hw9em7km_FilesHaveNameMatchingReportsOthers(t *testing.T) {
+func Test_hw9em7km_FilesMatchNameReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/names/bad", []string{
-			`ssca: testdata/conditions/names/bad/fine/Upper.go:1:1: file Upper.go: name does not match ^[a-z]+(_test)?\.go$ [HaveNameMatching]`,
+			`ssca: testdata/conditions/names/bad/fine/Upper.go:1:1: file Upper.go: name does not match ^[a-z]+(_test)?\.go$ [MatchName]`,
 		}},
 		{"good", "./testdata/conditions/names/good", nil},
 	}
@@ -156,7 +156,7 @@ func Test_hw9em7km_FilesHaveNameMatchingReportsOthers(t *testing.T) {
 			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
-			code.Files().Must().HaveNameMatching(`^[a-z]+(_test)?\.go$`).Check(rec)
+			code.Files().Must().MatchName(`^[a-z]+(_test)?\.go$`).Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)
@@ -164,12 +164,12 @@ func Test_hw9em7km_FilesHaveNameMatchingReportsOthers(t *testing.T) {
 	}
 }
 
-func Test_x2s6e8mq_FuncsHaveNameMatchingReportsOthers(t *testing.T) {
+func Test_x2s6e8mq_FuncsMatchNameReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/names/bad", []string{
-			"ssca: testdata/conditions/names/bad/fine/Upper.go:4:6: function Do_it: name does not match ^[A-Za-z]+$ [HaveNameMatching]",
-			"ssca: testdata/conditions/names/bad/fine/Upper.go:13:10: method T.Get_x: name does not match ^[A-Za-z]+$ [HaveNameMatching]",
+			"ssca: testdata/conditions/names/bad/fine/Upper.go:4:6: function Do_it: name does not match ^[A-Za-z]+$ [MatchName]",
+			"ssca: testdata/conditions/names/bad/fine/Upper.go:13:10: method T.Get_x: name does not match ^[A-Za-z]+$ [MatchName]",
 		}},
 		{"good", "./testdata/conditions/names/good", nil},
 	}
@@ -181,7 +181,7 @@ func Test_x2s6e8mq_FuncsHaveNameMatchingReportsOthers(t *testing.T) {
 			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
-			code.Funcs().Must().HaveNameMatching("^[A-Za-z]+$").Check(rec)
+			code.Funcs().NonTest().Must().MatchName("^[A-Za-z]+$").Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)
@@ -189,11 +189,11 @@ func Test_x2s6e8mq_FuncsHaveNameMatchingReportsOthers(t *testing.T) {
 	}
 }
 
-func Test_erxnqy6r_TypesHaveNameMatchingReportsOthers(t *testing.T) {
+func Test_erxnqy6r_TypesMatchNameReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/names/bad", []string{
-			"ssca: testdata/conditions/names/bad/fine/Upper.go:15:6: type my_type: name does not match ^[A-Z][A-Za-z]*$ [HaveNameMatching]",
+			"ssca: testdata/conditions/names/bad/fine/Upper.go:15:6: type my_type: name does not match ^[A-Z][A-Za-z]*$ [MatchName]",
 		}},
 		{"good", "./testdata/conditions/names/good", nil},
 	}
@@ -205,7 +205,31 @@ func Test_erxnqy6r_TypesHaveNameMatchingReportsOthers(t *testing.T) {
 			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
-			code.Types().Must().HaveNameMatching("^[A-Z][A-Za-z]*$").Check(rec)
+			code.Types().Must().MatchName("^[A-Z][A-Za-z]*$").Check(rec)
+
+			// Assert
+			wantErrors(t, rec, tc.want)
+		})
+	}
+}
+
+func Test_tmnwbysy_TestsMatchNameReportsOthers(t *testing.T) {
+	t.Parallel()
+	cases := []fixtureCase{
+		{"bad", "./testdata/conditions/names/bad", []string{
+			"ssca: testdata/conditions/names/bad/fine/fine_test.go:7:6: test TestNoID: name does not match ^Test_[0-9a-z]{8}_[A-Za-z]+$ [MatchName]",
+		}},
+		{"good", "./testdata/conditions/names/good", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			rec := record(t)
+			code := loaded(t, ssca.Module(tc.module))
+
+			// Act
+			code.Tests().Must().MatchName("^Test_[0-9a-z]{8}_[A-Za-z]+$").Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)
@@ -731,7 +755,7 @@ func Test_m9ny54z0_TestFilesNotCallReportsUsesInTests(t *testing.T) {
 			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
-			code.Files().That().AreTests().Must().NotCall("time.Sleep", "os.Setenv", "os.TempDir", "reflect.DeepEqual").Check(rec)
+			code.Files().Test().Must().NotCall("time.Sleep", "os.Setenv", "os.TempDir", "reflect.DeepEqual").Check(rec)
 
 			// Assert
 			wantErrors(t, rec, tc.want)
