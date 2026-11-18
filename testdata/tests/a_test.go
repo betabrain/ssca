@@ -6,13 +6,43 @@ type suite struct{}
 
 func TestMain(m *testing.M) { m.Run() }
 
-func TestPlain(t *testing.T) {}
+func TestPlain(t *testing.T) {
+	// Arrange: nothing, the input is a literal.
 
-func Test(t *testing.T) {}
+	// Act
+	got := len("a")
+
+	// Assert
+	if got != 1 {
+		t.Errorf("got %d, want 1", got)
+	}
+}
+
+func Test(t *testing.T) {
+	// Arrange: nothing, the input is a literal.
+
+	// Act
+	got := len("a")
+
+	// Assert
+	if got != 1 {
+		t.Errorf("got %d, want 1", got)
+	}
+}
 
 func Testlower(t *testing.T) {}
 
-func FuzzThing(f *testing.F) {}
+func FuzzThing(f *testing.F) {
+	// Arrange: nothing, the input is a literal.
+
+	// Act
+	got := len("a")
+
+	// Assert
+	if got != 1 {
+		f.Errorf("got %d, want 1", got)
+	}
+}
 
 func BenchmarkThing(b *testing.B) {}
 
@@ -34,7 +64,17 @@ func TestValue(t testing.T) {}
 
 func FuzzWrongParam(t *testing.T) {}
 
-func TestÄrger(t *testing.T) {}
+func TestÄrger(t *testing.T) {
+	// Arrange: nothing, the input is a literal.
+
+	// Act
+	got := len("a")
+
+	// Assert
+	if got != 1 {
+		t.Errorf("got %d, want 1", got)
+	}
+}
 
 func Testzed(t *testing.T) {}
 

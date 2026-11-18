@@ -525,7 +525,8 @@ func Test_zanhzyjr_LoadResolvesRequiredModulesToOpaquePackages(t *testing.T) {
 		"go.mod": "module req\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n\nrequire (\n\texample.com/blockdep v1.2.0 // indirect\n)\n",
 		"a.go": "package req\n\nimport (\n\t\"time\"\n\n\tb \"example.com/blockdep/sub\"\n\t\"example.com/dep\"\n)\n\n" +
 			"// Stamp stamps.\nfunc Stamp() any {\n\tb.Use(dep.Value)\n\treturn dep.Make(time.Now()).Field\n}\n",
-		"a_test.go": "package req\n\nimport (\n\t\"testing\"\n\n\t\"example.com/dep\"\n)\n\nfunc TestStamp(t *testing.T) { dep.Check(t, Stamp()) }\n",
+		"a_test.go": "package req\n\nimport (\n\t\"testing\"\n\n\t\"example.com/dep\"\n)\n\n" +
+			"func TestStamp(t *testing.T) {\n\t// Arrange: nothing\n\n\t// Act\n\tgot := Stamp()\n\n\t// Assert\n\tdep.Check(t, got)\n}\n",
 	})
 	code := loaded(t, ssca.Module(dir))
 

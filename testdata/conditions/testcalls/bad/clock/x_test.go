@@ -6,7 +6,14 @@ import (
 )
 
 func Test_cccccccc_Compares(t *testing.T) {
-	if !deep.DeepEqual([]int{1}, []int{1}) {
+	// Arrange
+	want := []int{1}
+
+	// Act
+	same := deep.DeepEqual([]int{1}, want)
+
+	// Assert
+	if !same {
 		t.Error("differs")
 	}
 }

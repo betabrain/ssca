@@ -5,4 +5,14 @@ import (
 	"testing"
 )
 
-func TestUse(t *testing.T) { lib.Lib() }
+func TestUse(t *testing.T) {
+	// Arrange: nothing, Lib takes no input.
+
+	// Act
+	lib.Lib()
+
+	// Assert
+	if t.Failed() {
+		t.Error("Lib failed the test")
+	}
+}

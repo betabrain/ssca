@@ -97,6 +97,19 @@ func problemsOf(err error) []string {
 	return loadErr.Problems()
 }
 
+// wantProblems fails the test unless err is a LoadError whose problems are exactly want, in order;
+// with want nil, unless err is nil.
+func wantProblems(t *testing.T, err error, want []string) {
+	t.Helper()
+	var loadErr ssca.LoadError
+	switch {
+	case want == nil && err != nil:
+		t.Errorf("Load: %v, want no error", err)
+	case want != nil && (!errors.As(err, &loadErr) || !slices.Equal(loadErr.Problems(), want)):
+		t.Errorf("Load: %v\nwant a LoadError whose problems are:\n%s", err, strings.Join(want, "\n"))
+	}
+}
+
 // wantProblemsEndingIn fails the test unless err is a LoadError whose problems end, in order, in
 // want, one each: a module that writeModule writes lies in a temporary directory, whose path the
 // problems name relative to the test's.
@@ -155,6 +168,14 @@ func wantErrorsEndingIn(t *testing.T, r *recorder, want []string) {
 		t.Errorf("fatal failures %q and errors:\n%s\nwant no fatal one and errors ending in:\n%s",
 			r.fatals, strings.Join(r.errors, "\n"), strings.Join(want, "\n"))
 	}
+}
+
+// shaped returns the body of a test in the shape Load wants, for the modules the tests write: its
+// Arrange opening with arrange, statements each ending in a newline, then each marker once and in
+// order, one Act, and an Assert that can fail through t.
+func shaped(arrange string) string {
+	return "\t// Arrange\n" + arrange + "\twant := 1\n\n\t// Act\n\tgot := len(\"a\")\n\n" +
+		"\t// Assert\n\tif got != want {\n\t\tt.Errorf(\"got %d\", got)\n\t}\n"
 }
 
 // writeModule writes files, by slash-separated path, into a fresh temporary directory and returns

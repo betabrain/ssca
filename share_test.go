@@ -16,43 +16,34 @@ import (
 
 func Test_kn3vx0g0_ACodeSharedByParallelTestsJudgesAsOneOfItsOwn(t *testing.T) {
 	t.Parallel()
-	// One Code of testdata/hollow, on which rules of every kind run at once, each several times; a
-	// rule that wrote into the Code would race with the others under -race, or change what they
-	// report.
-	code := loaded(t, ssca.Module("testdata/hollow"))
+	// One Code of testdata/skips/across, on which rules of every kind run at once, each several
+	// times; a rule that wrote into the Code would race with the others under -race, or change what
+	// they report.
+	code := loaded(t, ssca.Module("testdata/skips/across"))
 	rules := []struct {
 		name string
 		rule checker
 		want []string
 	}{
 		{"packages", code.Packages().Must().MatchName("^$"), []string{
-			"ssca: testdata/hollow/cases/cases_test.go:1:1: package cases: name does not match ^$ [MatchName]",
-			"ssca: testdata/hollow/gotos/gotos_test.go:1:1: package gotos: name does not match ^$ [MatchName]",
-			"ssca: testdata/hollow/recovers/apart/apart.go:2:1: package apart: name does not match ^$ [MatchName]",
-			"ssca: testdata/hollow/recovers/imports_test.go:1:1: package recovers: name does not match ^$ [MatchName]",
-			"ssca: testdata/hollow/recovers/stop/stop.go:2:1: package stop: name does not match ^$ [MatchName]",
-			"ssca: testdata/hollow/skips/skips_test.go:1:1: package skips: name does not match ^$ [MatchName]",
-			"ssca: testdata/hollow/values/values_test.go:1:1: package values: name does not match ^$ [MatchName]",
-			"ssca: testdata/hollow/writes/writes_test.go:1:1: package writes: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/a/a_test.go:1:1: package a: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/fixture/fixture.go:2:1: package fixture: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/internal/testenv/testenv.go:2:1: package testenv: name does not match ^$ [MatchName]",
 		}},
 		{"files", code.Files().NonTest().Must().MatchName("^$").NotCall("time.Now", "os.Exit"), []string{
-			"ssca: testdata/hollow/recovers/apart/apart.go:2:1: file apart.go: name does not match ^$ [MatchName]",
-			"ssca: testdata/hollow/recovers/stop/stop.go:2:1: file stop.go: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/fixture/fixture.go:2:1: file fixture.go: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/internal/testenv/testenv.go:2:1: file testenv.go: name does not match ^$ [MatchName]",
 		}},
 		{"funcs", code.Funcs().NonTest().Must().MatchName("^$"), []string{
-			"ssca: testdata/hollow/recovers/apart/apart.go:5:6: function Apart: name does not match ^$ [MatchName]",
-			"ssca: testdata/hollow/recovers/stop/stop.go:5:6: function Stop: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/fixture/fixture.go:11:6: function Setup: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/internal/testenv/testenv.go:7:6: function Need: name does not match ^$ [MatchName]",
+			"ssca: testdata/skips/across/internal/testenv/testenv.go:15:12: method Env.Require: name does not match ^$ [MatchName]",
 		}},
-		{"types", code.Types().NonTest().AllowEmpty().Must().HaveDocComment(), nil},
-		{"skips", code.Packages().At("hollow/skips").Tests().Must().NotSkip(), []string{
-			"ssca: testdata/hollow/skips/skips_test.go:10:23: test Test_dddddddd_ThroughAnInterfaceMethod skips in hollow/skips.env.Need [NotSkip]",
-			"ssca: testdata/hollow/skips/skips_test.go:16:32: test Test_cccccccc_TypeParameter skips in hollow/skips.skipVia [NotSkip]",
-			"ssca: testdata/hollow/skips/skips_test.go:20:2: test Test_aaaaaaaa_AnonymousInterface skips [NotSkip]",
-			"ssca: testdata/hollow/skips/skips_test.go:25:2: test Test_bbbbbbbb_NamedInterface skips [NotSkip]",
-		}},
-		{"assertions", code.Packages().At("hollow/gotos").Tests().Must().HaveAssertion(), []string{
-			"ssca: testdata/hollow/gotos/gotos_test.go:9:3: test Test_aaaaaaaa_GotoPastTheAssert: a goto can jump past the Act or the Assert [HaveAssertion]",
-			"ssca: testdata/hollow/gotos/gotos_test.go:27:4: test Test_bbbbbbbb_GotoInASubtest: a goto can jump past the Act or the Assert [HaveAssertion]",
+		{"types", code.Types().NonTest().Must().HaveDocComment(), nil},
+		{"skips", code.Packages().At("across/a").Tests().Must().NotSkip(), []string{
+			"ssca: testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_aaaaaaaa_Direct skips in across/internal/testenv.Need [NotSkip]",
+			"ssca: testdata/skips/across/internal/testenv/testenv.go:8:2: test Test_cccccccc_Through skips in across/internal/testenv.Need [NotSkip]",
+			"ssca: testdata/skips/across/internal/testenv/testenv.go:16:2: test Test_bbbbbbbb_Method skips in across/internal/testenv.Env.Require [NotSkip]",
 		}},
 	}
 	for round := range 4 {

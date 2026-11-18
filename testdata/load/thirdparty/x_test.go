@@ -8,4 +8,12 @@ import (
 	"thirdparty"
 )
 
-func TestSum(t *testing.T) { require.Equal(t, 3, a.Sum(1, 2)) }
+func TestSum(t *testing.T) {
+	// Arrange: nothing, the input is a literal.
+
+	// Act
+	got := a.Sum(1, 2)
+
+	// Assert
+	require.Equal(t, 3, got)
+}

@@ -97,13 +97,13 @@ func Test_ndfmdvts_OwnTestsCarryTheMarkers(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_y0g5hs4d_OwnTestsSkipNothingActOnceAndAssert(t *testing.T) {
+func Test_y0g5hs4d_OwnTestsSkipNothing(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := loaded(t)
 
 	// Act
-	rule := code.Tests().Must().NotSkip().HaveOneAct().HaveAssertion()
+	rule := code.Tests().Must().NotSkip()
 
 	// Assert
 	rule.Check(t)
@@ -156,8 +156,7 @@ func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 		"Types.AllowEmpty", "Types.Must",
 		"TypeRule", "TypeRule.HaveDocComment", "TypeRule.MatchName", "TypeRule.Check",
 		"Tests", "Tests.NameStartsWith", "Tests.NameEndsWith", "Tests.NameContains", "Tests.NameMatches", "Tests.Or", "Tests.And", "Tests.Except", "Tests.AllowEmpty", "Tests.Must",
-		"TestRule", "TestRule.HaveAAAMarkers", "TestRule.NotSkip", "TestRule.AllowingSkip", "TestRule.HaveOneAct",
-		"TestRule.HaveAssertion", "TestRule.MatchName", "TestRule.Check",
+		"TestRule", "TestRule.NotSkip", "TestRule.AllowingSkip", "TestRule.MatchName", "TestRule.Check",
 		"VarKind", "VarKind.String", "SentinelError", "CompiledRegexp", "Embedded",
 	}
 

@@ -393,8 +393,8 @@ func Test_ghw4g7y3_FailuresNameTheChainAsWritten(t *testing.T) {
 		}},
 		{"tests", code.Packages().At("select/core").Files().Tests().NameStartsWith("T").NameEndsWith("e").NameContains("C").
 			NameMatches("^T").Or(code.Tests()).And(code.Packages().Tests()).Except(code.Tests().NameStartsWith("Fuzz")).AllowEmpty().
-			Must().HaveAAAMarkers().NotSkip().HaveOneAct().HaveAssertion().MatchName("("), []string{
-			`ssca: Packages().At("select/core").Files().Tests().NameStartsWith("T").NameEndsWith("e").NameContains("C").NameMatches("^T").Or(Tests()).And(Packages().Tests()).Except(Tests().NameStartsWith("Fuzz")).AllowEmpty().Must().HaveAAAMarkers().NotSkip().HaveOneAct().HaveAssertion().MatchName("("): MatchName("("): ` + regexpError,
+			Must().NotSkip().AllowingSkip("select/core.helperInTest", "no skip").MatchName("("), []string{
+			`ssca: Packages().At("select/core").Files().Tests().NameStartsWith("T").NameEndsWith("e").NameContains("C").NameMatches("^T").Or(Tests()).And(Packages().Tests()).Except(Tests().NameStartsWith("Fuzz")).AllowEmpty().Must().NotSkip().AllowingSkip("select/core.helperInTest", "no skip").MatchName("("): MatchName("("): ` + regexpError,
 		}},
 	}
 	for _, tc := range cases {
@@ -422,7 +422,7 @@ func Test_nn8b61by_CheckFailuresPointAtTheCaller(t *testing.T) {
 		code.Files().Must().MatchName("^$"),
 		code.Funcs().Must().MatchName("^$"),
 		code.Types().Must().MatchName("^$"),
-		code.Tests().Must().HaveAAAMarkers(),
+		code.Tests().Must().MatchName("^$"),
 		code.Packages().Must(),
 	}
 

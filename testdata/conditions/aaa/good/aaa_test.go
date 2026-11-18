@@ -54,5 +54,7 @@ func Fuzz_dddddddd_NoCaseLiterals(f *testing.F) {
 	// Act
 	f.Add(1)
 	// Assert
-	_ = f
+	if f.Failed() {
+		f.Fatal("failed")
+	}
 }

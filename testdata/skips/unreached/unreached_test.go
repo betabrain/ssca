@@ -37,23 +37,63 @@ type helper struct{ t *testing.T }
 func (h helper) Helper() { h.t.Skip("helper") }
 
 func Test_aaaaaaaa_ThroughAStringer(t *testing.T) {
-	_ = fmt.Sprint(named{t})
+	// Arrange: nothing, fmt calls the String method.
+
+	// Act
+	got := fmt.Sprint(named{t})
+
+	// Assert
+	if got == "" {
+		t.Error("no name")
+	}
 }
 
 func Test_bbbbbbbb_ThroughAReceiver(t *testing.T) {
+	// Arrange: nothing, the helper needs the tool.
+
+	// Act
 	need(t).Close()
+
+	// Assert
+	if t.Failed() {
+		t.Error("failed")
+	}
 }
 
 func Test_cccccccc_ThroughAVarOfTwo(t *testing.T) {
+	// Arrange: nothing, the var holds the skip.
+
+	// Act
 	first(t)
+
+	// Assert
+	if t.Failed() {
+		t.Error("failed")
+	}
 }
 
 func Test_dddddddd_ThroughAnInterface(t *testing.T) {
+	// Arrange
 	var n needer = env{}
+
+	// Act
 	n.Need()
+
+	// Assert
+	if t.Failed() {
+		t.Error("failed")
+	}
 }
 
 func Test_eeeeeeee_ThroughTestingTB(t *testing.T) {
+	// Arrange
 	var tb testing.TB = t
+
+	// Act
 	tb.Helper()
+
+	// Assert
+	if t.Failed() {
+		t.Error("failed")
+	}
 }

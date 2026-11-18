@@ -6,4 +6,14 @@ import (
 	"testcycle/q"
 )
 
-func TestP(t *testing.T) { _ = q.Q() }
+func TestP(t *testing.T) {
+	// Arrange: nothing, the input is a literal.
+
+	// Act
+	got := q.Q()
+
+	// Assert
+	if got != 1 {
+		t.Errorf("got %d, want 1", got)
+	}
+}

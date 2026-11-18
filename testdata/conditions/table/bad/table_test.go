@@ -50,17 +50,26 @@ func Test_dddddddd_RunInsideOtherCalls(t *testing.T) {
 	each(func() {
 		t.Run("in a plain call's literal", func(t *testing.T) {
 			// Act
+			_ = len("a")
 			// Assert
+			if len("a") != 1 {
+				t.Error("len")
+			}
 		})
 	})
 	runner{}.Report(t.Run("as an argument", func(t *testing.T) {
 		// Act
+		_ = len("a")
 		// Assert
 	}), "argument")
 	runner{}.Do(func() {
 		t.Run("in a method's literal", func(t *testing.T) {
 			// Act
+			_ = len("a")
 			// Assert
+			if len("a") != 1 {
+				t.Error("len")
+			}
 		})
 	})
 }

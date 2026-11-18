@@ -377,7 +377,7 @@ func Test_hk7yj2va_FilesNotCallReportsUses(t *testing.T) {
 			"ssca: testdata/conditions/calls/bad/core/core.go:13:5: uses os.Getenv [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:14:3: uses panic [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:17:2: uses (*strings.Builder).Reset [NotCall]",
-			"ssca: testdata/conditions/calls/bad/core/core_test.go:8:34: uses time.Now [NotCall]",
+			"ssca: testdata/conditions/calls/bad/core/core_test.go:10:11: uses time.Now [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/dot.go:6:31: uses os.Getenv [NotCall]",
 		}},
 		{"good", "./testdata/conditions/calls/good", nil},
@@ -740,10 +740,10 @@ func Test_m9ny54z0_TestFilesNotCallReportsUsesInTests(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/testcalls/bad", []string{
-			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:10:2: uses time.Sleep [NotCall]",
-			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:15:7: uses os.Setenv [NotCall]",
-			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:19:32: uses os.TempDir [NotCall]",
-			"ssca: testdata/conditions/testcalls/bad/clock/x_test.go:9:6: uses reflect.DeepEqual [NotCall]",
+			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:13:2: uses time.Sleep [NotCall]",
+			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:27:10: uses os.Setenv [NotCall]",
+			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:36:32: uses os.TempDir [NotCall]",
+			"ssca: testdata/conditions/testcalls/bad/clock/x_test.go:13:10: uses reflect.DeepEqual [NotCall]",
 		}},
 		{"good", "./testdata/conditions/testcalls/good", nil},
 	}

@@ -49,8 +49,8 @@ const (
 	funcStop         = "ssca: testdata/select/core/core.go:14:18: method Engine.stop: name does not match ^$ [MatchName]"
 	funcNext         = "ssca: testdata/select/core/core.go:19:14: method state.Next: name does not match ^$ [MatchName]"
 	funcTestCore     = "ssca: testdata/select/core/core_test.go:5:6: function TestCore: name does not match ^$ [MatchName]"
-	funcHelperInTest = "ssca: testdata/select/core/core_test.go:7:6: function helperInTest: name does not match ^$ [MatchName]"
-	funcFuzzCore     = "ssca: testdata/select/core/core_test.go:11:6: function FuzzCore: name does not match ^$ [MatchName]"
+	funcHelperInTest = "ssca: testdata/select/core/core_test.go:17:6: function helperInTest: name does not match ^$ [MatchName]"
+	funcFuzzCore     = "ssca: testdata/select/core/core_test.go:21:6: function FuzzCore: name does not match ^$ [MatchName]"
 	funcGet          = "ssca: testdata/select/web/api/api.go:4:6: function Get: name does not match ^$ [MatchName]"
 	funcHandle       = "ssca: testdata/select/web/web.go:4:6: function Handle: name does not match ^$ [MatchName]"
 	funcTestWeb      = "ssca: testdata/select/web/web_test.go:5:6: function TestWeb: name does not match ^$ [MatchName]"
@@ -58,11 +58,11 @@ const (
 	typeServer  = "ssca: testdata/select/appcore/appcore.go:7:6: type Server: name does not match ^$ [MatchName]"
 	typeEngine  = "ssca: testdata/select/core/core.go:9:6: type Engine: name does not match ^$ [MatchName]"
 	typeState   = "ssca: testdata/select/core/core.go:16:6: type state: name does not match ^$ [MatchName]"
-	typeFixture = "ssca: testdata/select/core/core_test.go:9:6: type fixture: name does not match ^$ [MatchName]"
+	typeFixture = "ssca: testdata/select/core/core_test.go:19:6: type fixture: name does not match ^$ [MatchName]"
 	typePage    = "ssca: testdata/select/web/web.go:7:6: type Page: name does not match ^$ [MatchName]"
 
 	testCore = "ssca: testdata/select/core/core_test.go:5:6: test TestCore: name does not match ^$ [MatchName]"
-	testFuzz = "ssca: testdata/select/core/core_test.go:11:6: test FuzzCore: name does not match ^$ [MatchName]"
+	testFuzz = "ssca: testdata/select/core/core_test.go:21:6: test FuzzCore: name does not match ^$ [MatchName]"
 	testWeb  = "ssca: testdata/select/web/web_test.go:5:6: test TestWeb: name does not match ^$ [MatchName]"
 )
 

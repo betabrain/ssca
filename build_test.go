@@ -216,7 +216,7 @@ func Test_f4h4vnqp_AnAllowanceOfOneConfigurationsSkipIsNotStale(t *testing.T) {
 	dir := writeModule(t, map[string]string{
 		"go.mod": goMod, "a.go": "package m\n",
 		"a_test.go":       "package m\n\nimport \"testing\"\n\nfunc skip(t *testing.T) { t.Skip() }\n",
-		"x_linux_test.go": "package m\n\nimport \"testing\"\n\nfunc TestL(t *testing.T) {\n\tskip(t)\n}\n",
+		"x_linux_test.go": "package m\n\nimport \"testing\"\n\nfunc TestL(t *testing.T) {\n" + shaped("\tskip(t)\n") + "}\n",
 	})
 	code := loaded(t, ssca.Module(dir), ssca.Build("linux/amd64"), ssca.Build("darwin/arm64"))
 	rec := record(t)
