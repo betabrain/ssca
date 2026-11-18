@@ -3,7 +3,6 @@ package ssca
 import (
 	"fmt"
 	"go/token"
-	"path"
 	"strconv"
 	"strings"
 
@@ -52,8 +51,8 @@ const (
 	// Ignored takes off the fixed refusal of a file no declared configuration builds ([Unbuilt])
 	// for a file whose build constraint is //go:build ignore, the expression ignore alone, as a
 	// generator script that go run runs has it: the file is in no build, so no rule reads it. Its
-	// scope is the file, by its clean, slash-separated path relative to the module's root
-	// ("tool/gen.go"). A file that another constraint leaves out stays refused, with no opt-out.
+	// scope is the file, by its package's import path and its name joined by a slash
+	// ("10kpm/x/tool/gen.go"). A file that another constraint leaves out stays refused, with no opt-out.
 	Ignored
 )
 
@@ -93,8 +92,9 @@ func (d Default) String() string {
 // its receiver's type between them ("10kpm/x/lex.Lexer.next"); a var so named for PackageVar
 // ("10kpm/x/load.cache"); a package's init functions, path.init, for Init; and a declaration by
 // name for DocComment, a function, type, const or var as path.Name ("10kpm/x/api.Config"), a method
-// as path.Type.Name; and a file by its clean, slash-separated path relative to the module's root
-// for Ignored ("tool/gen.go"), a path outside the root being malformed. An external test package is
+// as path.Type.Name; and a file by the import path of its directory's package and its name joined
+// by a slash for Ignored ("10kpm/x/tool/gen.go"), the file of a script at the module's root by the
+// module's path ("10kpm/x/gen.go"). An external test package is
 // named by its path, the directory's with _test. A Default that names none of the constants, an
 // empty or blank reason, a scope malformed for its rule's unit, and two OptOuts of one rule and
 // scope fail the Load, reading nothing; an OptOut whose scope names no package of the module, one of
@@ -153,8 +153,8 @@ func (o optOutOption) excuse() (load.OptOut, string) {
 			problem = "a declaration, named by its package's import path and its name joined by a dot, path.Name, a method as path.Type.Name"
 		}
 	case Ignored:
-		if !isModuleFile(o.scope) {
-			problem = "a file of the module, named by its clean, slash-separated path relative to the module's root"
+		if !isFileScope(o.scope) {
+			problem = "a file, named by its package's import path and its name joined by a slash, path/name.go"
 		}
 	default:
 		return load.OptOut{}, "no default a Load can opt out of: name one of the Default constants"
@@ -168,18 +168,10 @@ func (o optOutOption) excuse() (load.OptOut, string) {
 	return load.OptOut{Rule: o.rule.String(), Scope: o.scope, Paths: paths, Text: text}, ""
 }
 
-// isModuleFile reports whether scope names a file below the module's root by its path relative to
-// the root, slash-separated and as path.Clean leaves it: not empty, not the root itself, not
-// absolute, not outside the root, and holding no backslash, which would name a separator on one
-// system and a character of a name on another.
-func isModuleFile(scope string) bool {
-	switch {
-	case scope == "", scope == ".", scope == "..", path.IsAbs(scope), strings.HasPrefix(scope, "../"), strings.Contains(scope, `\`):
-		return false
-	default:
-		return path.Clean(scope) == scope
-	}
-}
+// isFileScope reports whether scope names a file as an opt-out of Ignored does, by an import path
+// and a name joined by a slash: an import path of two elements at least, whose last is the file's
+// name, so neither empty, nor absolute, nor holding an empty, . or .. element or a backslash.
+func isFileScope(scope string) bool { return isPath(scope) && strings.Contains(scope, "/") }
 
 // funcPaths returns the import paths a function's name may name its package by: before its last
 // dot, and before the dot before that, where a method's receiver type stands between them.

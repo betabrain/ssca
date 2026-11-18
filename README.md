@@ -63,13 +63,14 @@ script, a file whose `//go:build` line is `ignore` alone, which `go run gen.go` 
 includes (backlog `cnfh94z7`):
 
 ```go
-code, err := ssca.Load(ssca.OptOut(ssca.Ignored, "tool/gen.go", "generates the tables"))
+code, err := ssca.Load(ssca.OptOut(ssca.Ignored, "10kpm/x/tool/gen.go", "generates the tables"))
 ```
 
-The opt-out names the file by its clean, slash-separated path relative to the module's root; the
-file stays in no build, so no rule reads it. It is stale where the file has no `//go:build ignore`
-or a declared configuration builds it, and a path where no file lies, a directory and a file of a
-directory the walk skips (testdata, a nested module) fail the `Load`. A file behind another
+The opt-out names the file by its package's import path and its name, as every opt-out names a
+package by import path (backlog `d08etx4b`); the file stays in no build, so no rule reads it. It
+is stale where the file has no `//go:build ignore` or a declared configuration builds it, and a
+path where no file of the module lies, a directory and a file of a directory the walk skips
+(testdata, a nested module) fail the `Load`. A file behind another
 constraint has no opt-out: declare the configuration that builds it. The problems of a
 `LoadError`, load errors and refusals alike, are sorted by file, line and column, and with
 several configurations each problem of parsing or type-checking names the configurations that
@@ -146,7 +147,7 @@ its `Default` constant as its rule and the scope an opt-out of it names:
 | a package-level var of a non-test file but a sentinel error, a compiled regexp and an embed target, and every one of a test file (GO-09); never the blank identifier | the var | `[PackageVar]` | the var, `10kpm/x/load.cache` |
 | a `func init`, test files included (GO-10) | its name | `[Init]` | the package's init functions, `10kpm/x/ext.init` |
 | an exported name of a non-test file, but in a package `main`, without a doc comment whose first word is its name (GO-24): a function, a method of an exported type, a type, after an optional A, An or The, a const, a var, a parenthesised group's doc comment standing for its members without one | its name | `[DocComment]` | the declaration, `10kpm/x/api.Config`, a method `10kpm/x/api.Server.Start` |
-| a file whose `//go:build` line is `ignore` alone and that no declared configuration builds, a generator script (above) | its first line | `[Unbuilt]`, opted out of as `Ignored` | the file, `tool/gen.go` |
+| a file whose `//go:build` line is `ignore` alone and that no declared configuration builds, a generator script (above) | its first line | `[Unbuilt]`, opted out of as `Ignored` | the file, `10kpm/x/tool/gen.go` |
 
 `ssca.OptOut(rule, scope, reason)` takes one of them off for one scope, with the decision or the
 backlog entry that allows it, and every other refusal of the rule stands:

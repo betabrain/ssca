@@ -6,13 +6,15 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // The opt-out of a generator script's refusal (backlog cnfh94z7): a file that no declared
 // configuration builds is refused ([Unbuilt]), and where its //go:build line is ignore alone, the
-// refusal names the rule Ignored and the file as its scope, by its slash-separated path relative to
-// the module's root, so that an opt-out of Ignored that names the file leaves it out. Every other
-// unbuilt file's refusal names no rule, which no opt-out leaves out.
+// refusal names the rule Ignored and the file as its scope, by the import path of its directory's
+// package joined with its name by a slash, as an opt-out names a package by import path, so that
+// an opt-out of Ignored that names the file leaves it out. Every other unbuilt file's refusal names
+// no rule, which no opt-out leaves out.
 
 // ignoredRule is the rule an opt-out names to leave out the refusal of a file behind
 // //go:build ignore alone; ssca's Default Ignored is named so.
@@ -42,21 +44,23 @@ func ignoredAlone(file *ast.File) bool {
 }
 
 // recordScript records path, a .go file of a directory the walk lists whose //go:build line is
-// ignore alone, under its scope, its path relative to the module's root, slash-separated.
+// ignore alone, under its scope, the module's path joined with its path relative to the module's
+// root, slash-separated: its directory's import path and its name.
 func (l *loader) recordScript(path string) {
 	if rel, err := filepath.Rel(l.root, path); err == nil {
-		l.scripts[path] = filepath.ToSlash(rel)
+		l.scripts[path] = l.path + "/" + filepath.ToSlash(rel)
 	}
 }
 
-// fileProblem returns why scope, the file an opt-out of Ignored names by its clean, slash-separated
-// path relative to the module's root, is no file of a directory the walk lists, dirs; "" when it is
-// one.
+// fileProblem returns why scope, the file an opt-out of Ignored names by its directory's import
+// path and its name, is no file of a directory the walk lists, dirs; "" when it is one. A scope
+// below no path of the module, the module's own path joined by a slash, names no file of it.
 func (l *loader) fileProblem(scope string, dirs []string) string {
-	path := filepath.Join(l.root, filepath.FromSlash(scope))
+	rel, below := strings.CutPrefix(scope, l.path+"/")
+	path := filepath.Join(l.root, filepath.FromSlash(rel))
 	info, err := os.Stat(path)
 	switch {
-	case err != nil:
+	case !below, err != nil:
 		return "its scope names no file of the module"
 	case info.IsDir():
 		return "its scope names a directory, not a file"

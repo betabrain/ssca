@@ -46,8 +46,8 @@ import (
 // absolute path, relative to the working directory. Its error joins every problem it found, each
 // once, and every refusal: a file of a directory the walk lists that no configuration builds by
 // its constraints, its //go:build line or its name, is refused at its first line and column, the
-// refusal of one whose //go:build line is ignore alone naming the rule Ignored and the file's path
-// relative to the module's root as its scope (ignored.go), and
+// refusal of one whose //go:build line is ignore alone naming the rule Ignored and the file, by
+// its directory's import path and its name, as its scope (ignored.go), and
 // the fixed defaults of refusals.go refuse a file that imports C, assembly and the other sources
 // go build hands to another tool, //go:linkname, an import of unsafe and a call through reflect by
 // name, each refusal once and naming no configuration. The problems are sorted by file, line and
