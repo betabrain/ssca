@@ -46,13 +46,14 @@ type area struct {
 
 // surface is what a Surface handle points to.
 type surface struct {
-	area       *area
-	name       string
-	selections []Selection
-	grants     []*area
-	public     int // how often Public() was written
-	forCalls   int // how often For(...) was written
-	emptyFor   int // how often For() was written with no area
+	area          *area
+	name          string
+	selections    []Selection
+	grants        []*area
+	public        int // how often Public() was written
+	forCalls      int // how often For(...) was written
+	emptyFor      int // how often For() was written with no area
+	implementedBy []*area
 }
 
 // surfacePart is a selection of a surface, read: its text as written, and, for a selection of a
@@ -118,6 +119,18 @@ func (s Surface) For(areas ...Area) Surface {
 func (s Surface) Public() Surface {
 	if s.s != nil {
 		s.s.public++
+	}
+	return s
+}
+
+// ImplementedBy requires each interface the surface holds to have at least one type in the area
+// implementing it, by value or through its pointer, a method with a pointer receiver counting: a
+// type of the area's non-test files that is no interface. The area must be an area of the rule,
+// and the surface must hold interfaces alone, their methods aside; a surface holding anything
+// else is an invalid argument for it. Written again, it requires each area it names.
+func (s Surface) ImplementedBy(area Area) Surface {
+	if s.s != nil {
+		s.s.implementedBy = append(s.s.implementedBy, area.a)
 	}
 	return s
 }

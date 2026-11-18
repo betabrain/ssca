@@ -24,7 +24,10 @@ type areaCase struct {
 // shop declares shop's areas as ports and adapters: http may use the domain's use cases alone,
 // persistence its repository port, and cmd, which wires them, the use cases, their constructors,
 // the port and the adapters.
-func shop(code ssca.Code) ssca.Areas {
+func shop(code ssca.Code) ssca.Areas { return shopWith(code, nil) }
+
+// shopWith declares shop's areas as shop does, and with extra, when given, more surfaces on them.
+func shopWith(code ssca.Code, extra func(domain, persistence, http, cmd ssca.Area)) ssca.Areas {
 	domain := code.Area("domain", code.Packages().Inside("shop/domain"))
 	persistence := code.Area("persistence", code.Packages().At("shop/persistence"))
 	http := code.Area("http", code.Packages().At("shop/http"))
@@ -34,6 +37,9 @@ func shop(code ssca.Code) ssca.Areas {
 	domain.Surface("repository", code.Packages().At("shop/domain/repo")).For(persistence, cmd)
 	persistence.Surface("store", code.Packages().At("shop/persistence")).For(cmd)
 	http.Surface("handlers", code.Packages().At("shop/http")).For(cmd)
+	if extra != nil {
+		extra(domain, persistence, http, cmd)
+	}
 	return code.Areas(domain, persistence, http, cmd)
 }
 
@@ -86,6 +92,8 @@ const (
 	refsOpsConfig = "ssca: testdata/areas/refs/ops/ops.go:8:12: area ops uses refs/lib.Config, which area lib offers in surface api for user [Areas]"
 	refsOpsOpen   = "ssca: testdata/areas/refs/ops/ops.go:8:25: area ops uses refs/lib.Open, which area lib offers in surface api for user [Areas]"
 	refsOpsPort   = "ssca: testdata/areas/refs/ops/ops.go:9:11: area ops uses refs/lib.Config.Port, which area lib offers in surface api for user [Areas]"
+	// maintenance offers Open to ops, which cannot name the Config it returns.
+	refsMaintenance = "ssca: testdata/areas/refs/lib/lib.go:20:6: surface maintenance of area lib is not closed: refs/lib.Open reaches refs/lib.Config, which no surface open to its users holds [Areas]"
 )
 
 // refsUser are the reports of user's references past api and effects, in testdata/areas/refs.
@@ -105,7 +113,7 @@ func Test_qart9nf9_EveryKindOfReferenceIsHeldToTheSurfaces(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/refs"))
 	cases := []areaCase{
-		{"refs", func(code ssca.Code) ssca.Areas { return refs(code, true) }, append([]string{refsOpsConfig, refsOpsPort}, refsUser()...)},
+		{"refs", func(code ssca.Code) ssca.Areas { return refs(code, true) }, append([]string{refsMaintenance, refsOpsConfig, refsOpsPort}, refsUser()...)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -133,7 +141,7 @@ func Test_jyv2k5fw_AReferencePassesThroughAnySurfaceOpenToIt(t *testing.T) {
 		},
 		{
 			"Open in api and maintenance", func(code ssca.Code) ssca.Areas { return refs(code, true) },
-			append([]string{refsOpsConfig, refsOpsPort}, refsUser()...),
+			append([]string{refsMaintenance, refsOpsConfig, refsOpsPort}, refsUser()...),
 		},
 	}
 	for _, tc := range cases {
