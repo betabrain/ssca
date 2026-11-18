@@ -315,15 +315,16 @@ func Test_nk5a95zc_NotSkipFollowsHelpersIntoTheModulesOtherPackages(t *testing.T
 		"ssca: testdata/skips/across/internal/testenv/testenv.go:16:2: test Test_bbbbbbbb_Method skips in across/internal/testenv.Env.Require [NotSkip]",
 	}
 	cases := []struct {
-		name    string
-		pattern string
-		rule    func(ssca.Code) ssca.TestRule
-		want    []string
+		name string
+		rule func(ssca.Code) ssca.TestRule
+		want []string
 	}{
-		{"every package matched", "./testdata/skips/across/...", func(c ssca.Code) ssca.TestRule { return c.Tests().Must().NotSkip() }, reported},
-		{"the helpers' packages unmatched", "./testdata/skips/across/a", func(c ssca.Code) ssca.TestRule { return c.Tests().Must().NotSkip() }, reported},
-		{"the helpers allowed", "./testdata/skips/across/a", func(c ssca.Code) ssca.TestRule {
-			return c.Tests().Must().NotSkip().AllowingSkip("across/internal/testenv.Need", "no tool").
+		{"every package selected", func(c ssca.Code) ssca.TestRule { return c.Tests().Must().NotSkip() }, reported},
+		{"the helpers' packages unselected", func(c ssca.Code) ssca.TestRule {
+			return c.Tests().That().InPackage("across/a").Must().NotSkip()
+		}, reported},
+		{"the helpers allowed", func(c ssca.Code) ssca.TestRule {
+			return c.Tests().That().InPackage("across/a").Must().NotSkip().AllowingSkip("across/internal/testenv.Need", "no tool").
 				AllowingSkip("across/internal/testenv.Env.Require", "no tool")
 		}, nil},
 	}
@@ -332,7 +333,7 @@ func Test_nk5a95zc_NotSkipFollowsHelpersIntoTheModulesOtherPackages(t *testing.T
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module("./testdata/skips/across"))
 
 			// Act
 			tc.rule(code).Check(rec)

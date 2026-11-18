@@ -1,6 +1,7 @@
 package ssca_test
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -13,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"10kpm/ssca"
 )
 
 // recorder is a testing.TB that keeps what ssca reports instead of failing the test, so that a
@@ -59,6 +62,39 @@ func (r *recorder) reportedAt() string {
 			return ""
 		}
 	}
+}
+
+// loaded loads the module the options name and fails the test on an error: a module that does not
+// load is no fixture to judge.
+func loaded(t testing.TB, options ...ssca.Option) ssca.Code {
+	t.Helper()
+	code, err := ssca.Load(options...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return code
+}
+
+// wantLoadError fails the test unless err is a LoadError whose text contains want; with want "",
+// unless err is nil.
+func wantLoadError(t *testing.T, err error, want string) {
+	t.Helper()
+	var loadErr ssca.LoadError
+	switch {
+	case want == "" && err != nil:
+		t.Errorf("Load: %v, want no error", err)
+	case want != "" && (!errors.As(err, &loadErr) || !strings.Contains(err.Error(), want)):
+		t.Errorf("Load: %v, want a LoadError containing %q", err, want)
+	}
+}
+
+// problemsOf returns the problems of err, a LoadError, or nil for any other error.
+func problemsOf(err error) []string {
+	var loadErr ssca.LoadError
+	if !errors.As(err, &loadErr) {
+		return nil
+	}
+	return loadErr.Problems()
 }
 
 // checker is a rule of any kind, ready to be checked.

@@ -123,10 +123,10 @@ func Test_bf8nnsfa_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
 
 func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
-	// Arrange: the surface criterion tymcszy2 of ssca's interface decision states.
-	code := ssca.Load(t, "./...")
+	// Arrange: the surface criterion he7hcy7b of ssca's interface decision states.
+	code := loaded(t)
 	surface := []string{
-		"Load",
+		"Load", "Option", "Module", "LoadError", "LoadError.Error", "LoadError.Problems",
 		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests",
 		"Packages", "Packages.That", "Packages.HaveImportPath", "Packages.HaveEachImportPath", "Packages.HaveNameSuffix",
 		"Packages.AllowEmpty", "Packages.Must",
