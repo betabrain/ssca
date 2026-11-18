@@ -210,7 +210,7 @@ What it offers today:
 | `Types()` | — | `Test`, `NonTest`, `Exported`, `Unexported`, `Implementing`, `NotImplementing`, `Embedding`, `NotEmbedding`, `Interfaces`, `NonInterfaces` | `Implement`, `NotImplement`, `BeInside`, `MatchName` |
 | `Tests()` | — | — | `MatchName` |
 
-Areas and their surfaces are declared on the `Code` (`Area`, `Area.Surface`) and checked by one
+Areas and their surfaces are built on the `Code` (`Area`, with `Surface`) and checked by one
 rule, `code.Areas(...).Check(t)`.
 
 Every selection also has the name selectors `NameStartsWith`, `NameEndsWith`, `NameContains` and
@@ -259,20 +259,25 @@ code.Packages().Inside("10kpm/x/persistence").Types().NonInterfaces().
 
 Architecture is stated as areas and their surfaces, ports and adapters with nesting (backlog
 `wrna39d1`). An area is a named selection of packages; areas nest as a tree, read from their
-packages. A surface is a named part of an area, a port: one that others use, granted to them with
-`For`, or `Public()` for every package. A reference that crosses into an area needs a surface of
-it granted to the referrer; references within one area's packages are free:
+packages. A surface is a named part of an area, a port: one that others use, granted to them by
+name with `For`, or `Public()` for every area. A reference that crosses into an area needs a
+surface of it granted to the referrer; references within one area's packages are free. Every
+package of the module lies in an area, `main` in one of its own. Areas and surfaces are values
+(backlog `rvz4tgj9`), each built in one expression:
 
 ```go
-domain := code.Area("domain", code.Packages().Inside("shop/domain"))
-persistence := code.Area("persistence", code.Packages().At("shop/persistence"))
-http := code.Area("http", code.Packages().At("shop/http"))
+repo := code.Packages().At("shop/domain/repo")
+domain := code.Area("domain", code.Packages().Inside("shop/domain"),
+	ssca.Surface("usecases", code.Packages().At("shop/domain").Types().Exported()).For("http", "cmd"),
+	ssca.Surface("wiring", code.Packages().At("shop/domain").Funcs().NameStartsWith("New")).For("cmd"),
+	ssca.Surface("repository", repo).For("persistence", "cmd"),
+	ssca.Surface("port", repo.Types().Interfaces()).For("persistence", "cmd").ImplementedBy("persistence"),
+)
+persistence := code.Area("persistence", code.Packages().At("shop/persistence"),
+	ssca.Surface("store", code.Packages().At("shop/persistence")).For("cmd"))
+http := code.Area("http", code.Packages().At("shop/http"),
+	ssca.Surface("handlers", code.Packages().At("shop/http")).For("cmd"))
 cmd := code.Area("cmd", code.Packages().Inside("shop/cmd"))
-domain.Surface("usecases", code.Packages().At("shop/domain").Types().Exported()).For(http, cmd)
-domain.Surface("wiring", code.Packages().At("shop/domain").Funcs().NameStartsWith("New")).For(cmd)
-domain.Surface("repository", code.Packages().At("shop/domain/repo")).For(persistence, cmd)
-persistence.Surface("store", code.Packages().At("shop/persistence")).For(cmd)
-http.Surface("handlers", code.Packages().At("shop/http")).For(cmd)
 code.Areas(domain, persistence, http, cmd).Check(t)
 ```
 
@@ -290,14 +295,16 @@ code.Areas(domain, persistence, http, cmd).Check(t)
   `Packages` selection. A field of an unnamed struct is reached through its struct.
 - **Nesting.** A reference that enters several areas needs a surface of each, granted to the
   referrer; a grant to an area covers the areas nested in it, and a reference from a nested area
-  into its parent is within the parent. A package in no area lies in the module's own area, which
-  no grant names: it reaches an area through `Public()` surfaces, or through an area declared for
-  it.
+  into its parent is within the parent.
+- **Every package in an area.** A package of the module in no area of the rule is refused at its
+  first file, `package shop/report is in no area [Areas]`, its external test package with it, and
+  its references are not judged; a catch-all area, `code.Packages().Except(...)`, may hold what no
+  other area does. No name exists for the packages in no area.
 - **Closed surfaces.** Every type a surface's declarations reach, through a signature, a
   receiver, a constraint, a var's or field's type or what a type is defined as, lies outside the
   area, in the surface, or in a surface open to every user of it: `func New() *impl` on a surface
   without `impl` is refused at `New`.
-- **Driven ports.** `repository.ImplementedBy(persistence)` requires each interface of the surface
+- **Driven ports.** `ImplementedBy("persistence")` on the port requires each interface of the surface
   to have a type of `persistence`'s non-test files implementing it, by value or through its
   pointer (`[ImplementedBy]`); the surface must hold interfaces alone.
 - **`internal/`.** A surface whose package lies under an `internal` directory one of its users
@@ -306,11 +313,14 @@ code.Areas(domain, persistence, http, cmd).Check(t)
   by the references that pass through their surfaces; a cycle is reported once, naming its areas
   and each edge at its first reference. `code.Areas(...).AllowCycle(core, cmd, "decision …")`
   leaves the references between two siblings out, and fails as stale once they form no cycle.
-- **Invalid arguments.** Areas and surfaces are handles, `For` and `Public` recording on the
-  surface. Two areas of the same packages, two that overlap without nesting, an area or surface
-  without a name or of nothing, a surface with neither `For` nor `Public` or with both, a grant to
-  an area the rule does not hold, a surface holding a declaration outside its area, and a parent's
-  surface holding a nested area's declaration off that area's surfaces fail the rule.
+- **Values.** `For`, `Public` and `ImplementedBy` return a new surface and leave the receiver as
+  it was, so one surface given to two areas is a copy in each; `AllowCycle` takes the areas
+  themselves, matched by name.
+- **Invalid arguments.** Two areas of the same packages or of one name, two that overlap without
+  nesting, an area or surface without a name or of nothing, the zero `Area` or `AreaSurface`, a
+  surface with neither `For` nor `Public` or with both, a grant or `ImplementedBy` naming no area
+  given to the rule, a surface holding a declaration outside its area, and a parent's surface
+  holding a nested area's declaration off that area's surfaces fail the rule.
 
 The package documentation (`go doc 10kpm/ssca`) describes each.
 

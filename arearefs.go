@@ -10,15 +10,33 @@ import (
 	"10kpm/ssca/internal/model"
 )
 
-// The reference check of an area rule: every reference in the module that crosses into an area,
-// judged against the surfaces of each area it enters.
+// The reference check of an area rule: every package of the module in an area, and every
+// reference in the module that crosses into an area, judged against the surfaces of each area it
+// enters.
+
+// judgeUnassigned reports each package of each configuration that lies in no area of the rule, at
+// its first file: a package of a module's directory, its external test files with it.
+func (m *areaModel) judgeUnassigned(groups []group[model.Package]) []finding {
+	var found []finding
+	for _, g := range groups {
+		for _, pkg := range g.module.Packages() {
+			if len(m.chains[pkg.Path()]) == 0 {
+				found = append(found, finding{packagePos(pkg), "package " + pkg.Path() + " is in no area"})
+			}
+		}
+	}
+	return found
+}
 
 // judgeReferences reports each reference of each configuration that enters an area through no
-// surface of it open to the referrer.
+// surface of it open to the referrer; a package in no area, reported already, is not judged.
 func (m *areaModel) judgeReferences(groups []group[model.Package]) []finding {
 	var found []finding
 	for _, g := range groups {
 		for _, pkg := range g.module.Packages() {
+			if len(m.chains[pkg.Path()]) == 0 {
+				continue
+			}
 			for _, file := range pkg.Files() {
 				found = append(found, m.fileReferences(pkg.Path(), file)...)
 			}
@@ -114,8 +132,8 @@ func (m *areaModel) entered(from, to string) []*area {
 	return out
 }
 
-// open reports whether a surface is open to the package from: it is public, or granted to an
-// area that holds from, itself or through an area nested in it.
+// open reports whether a surface is open to the package from: it is public, open to every area,
+// or granted to an area that holds from, itself or through an area nested in it.
 func (m *areaModel) open(s *surface, from string) bool {
 	if s.public > 0 {
 		return true
@@ -166,11 +184,12 @@ func (m *areaModel) blankImport(a *area, from, path string) string {
 	return fmt.Sprintf("%s imports %q for its side effects, which area %s offers %s", who, path, a.name, offers(holding))
 }
 
-// referrer names the innermost area that holds the package from, or the module's own.
+// referrer names the innermost area that holds the package from, which the references of a
+// package in no area are not judged for; by the package, should none hold it.
 func (m *areaModel) referrer(from string) string {
 	chain := m.chains[from]
 	if len(chain) == 0 {
-		return "the module's own area"
+		return "package " + from
 	}
 	return "area " + chain[len(chain)-1].name
 }

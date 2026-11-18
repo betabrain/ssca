@@ -190,22 +190,14 @@ func (r *reached) typeParams(params *types.TypeParamList) {
 	}
 }
 
-// implementedProblems is what is wrong with the ImplementedBy of a surface: an area that is the
-// zero Area or no area of the rule, and a declaration it holds that is neither an interface type
-// nor a method an interface declares, the first one named.
-func (m *areaModel) implementedProblems(s *surface, inRule map[*area]bool) []string {
-	if len(s.implementedBy) == 0 {
+// implementedProblems is what is wrong with the ImplementedBy of a surface: a name no area of the
+// rule has, and a declaration it holds that is neither an interface type nor a method an
+// interface declares, the first one named.
+func (m *areaModel) implementedProblems(s *surface) []string {
+	if len(s.implementedNames) == 0 {
 		return nil
 	}
-	var problems []string
-	for _, a := range s.implementedBy {
-		switch {
-		case a == nil:
-			problems = append(problems, "ImplementedBy(...) names the zero Area, which Code.Area did not declare")
-		case !inRule[a]:
-			problems = append(problems, "ImplementedBy(...) names area "+a.name+", which is no area of the rule")
-		}
-	}
+	problems := m.unknown("ImplementedBy(...)", s.implementedNames)
 	for _, group := range m.decls[s] {
 		for _, d := range group {
 			if !isInterfacePart(d.obj) {

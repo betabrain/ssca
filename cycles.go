@@ -17,23 +17,29 @@ import (
 
 // allowedCycle is an opt-out of the cycle check that AllowCycle writes.
 type allowedCycle struct {
+	a, b   Area
+	reason string
+}
+
+// cycle is an opt-out of the cycle check, read: the areas of the rule it names.
+type cycle struct {
 	a, b   *area
 	reason string
 }
 
 // AllowCycle allows a cycle between the sibling areas a and b, for the reason given: the
 // references between them, both ways, are left out of the cycle check. Both must be areas of the
-// rule, distinct, nested in the same area or in none, and the reason must be given; an
-// opt-out of a pair that lies on no cycle fails the rule as stale.
+// rule, matched by name, distinct, nested in the same area or in none, and the reason must be
+// given; an opt-out of a pair that lies on no cycle fails the rule as stale.
 func (r Areas) AllowCycle(a, b Area, reason string) Areas {
-	r.cycles = append(slices.Clone(r.cycles), allowedCycle{a: a.a, b: b.a, reason: reason})
-	r.text += "." + call("AllowCycle", areaName(a.a), areaName(b.a), strconv.Quote(reason))
+	r.cycles = append(slices.Clone(r.cycles), allowedCycle{a: a, b: b, reason: reason})
+	r.text += "." + call("AllowCycle", areaName(a), areaName(b), strconv.Quote(reason))
 	return r
 }
 
 // areaName names an area as a rule's text writes it.
-func areaName(a *area) string {
-	if a == nil {
+func areaName(a Area) string {
+	if !a.built {
 		return "<zero Area>"
 	}
 	return a.name
@@ -76,17 +82,20 @@ func (m *areaModel) parentOf(a *area) *area {
 
 // cycleProblems is what is wrong with the opt-outs of AllowCycle: an area that is the zero Area
 // or no area of the rule, an area paired with itself, an empty reason, two areas that are no
-// siblings, and a pair allowed twice.
-func (m *areaModel) cycleProblems(cycles []allowedCycle, inRule map[*area]bool) []string {
+// siblings, and a pair allowed twice. It records each opt-out it finds no fault with.
+func (m *areaModel) cycleProblems(cycles []allowedCycle) []string {
 	var problems []string
 	seen := map[[2]*area]bool{}
-	for _, c := range cycles {
-		text := call("AllowCycle", areaName(c.a), areaName(c.b), strconv.Quote(c.reason)) + ": "
+	for _, allowed := range cycles {
+		text := call("AllowCycle", areaName(allowed.a), areaName(allowed.b), strconv.Quote(allowed.reason)) + ": "
+		a, inA := m.byName[allowed.a.name]
+		b, inB := m.byName[allowed.b.name]
+		c := cycle{a: a, b: b, reason: allowed.reason}
 		switch {
-		case c.a == nil || c.b == nil:
+		case !allowed.a.built || !allowed.b.built:
 			problems = append(problems, text+"names the zero Area, which Code.Area did not declare")
 			continue
-		case !inRule[c.a] || !inRule[c.b]:
+		case !inA || !inB:
 			problems = append(problems, text+"names an area that is no area of the rule")
 			continue
 		case c.a == c.b:
@@ -103,6 +112,7 @@ func (m *areaModel) cycleProblems(cycles []allowedCycle, inRule map[*area]bool) 
 			problems = append(problems, text+"allows a pair already allowed")
 		}
 		seen[pair] = true
+		m.cycles = append(m.cycles, c)
 	}
 	return problems
 }

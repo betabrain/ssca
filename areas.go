@@ -16,17 +16,34 @@ import (
 // areas of a rule nest as a tree read from their packages; a surface is a named part of an area
 // that the areas it is granted to may use. A reference that crosses into an area needs a surface
 // of it open to the referrer, at every area it enters; references within one area's packages are
-// free. A package in no area of the rule lies in the module's own area, which no grant names.
+// free. Every package of the module lies in an area of the rule (backlog rvz4tgj9). Areas and
+// surfaces are values, built in one expression, a grant naming an area by its name.
 
-// Area is a named selection of packages of a loaded Code, declared with Code.Area. It is a handle:
-// the surfaces Surface declares on it are its own, and every copy of it holds them. Its zero value
-// is no area: a rule, a grant or a surface given one fails as an invalid argument.
-type Area struct{ a *area }
+// Area is an area of a loaded Code, built by Code.Area: a named selection of packages and the
+// surfaces it offers. It is a value, as every step of ssca is: the surfaces it holds are copies,
+// which nothing done after changes. Its zero value is no area: a rule given one fails as an
+// invalid argument.
+type Area struct {
+	name     string
+	pkgs     chain[model.Package]
+	surfaces []AreaSurface
+	built    bool
+}
 
-// AreaSurface is a named part of an area, built with Surface: the declarations its selections
-// hold, and the areas that may use them. It is a handle: For and Public record on the surface its
-// area holds and return it. Its zero value is no surface, and For and Public on it record nothing.
-type AreaSurface struct{ s *surface }
+// AreaSurface is a named part of an area, built by Surface: the declarations its selections
+// hold, and the areas that may use them. It is a value: For, Public and ImplementedBy return a new
+// surface and leave the receiver as it was, so that one surface given to two areas is a copy in
+// each. Its zero value is no surface: an area given one fails the rule as an invalid argument.
+type AreaSurface struct {
+	name          string
+	selections    []Selection
+	grants        []string // the names For gave, in order
+	public        int      // how often Public() was written
+	forCalls      int      // how often For(...) was written
+	emptyFor      int      // how often For() was written with no name
+	implementedBy []string // the names ImplementedBy gave, in order
+	built         bool
+}
 
 // Selection is what a surface holds: a selection of packages (every exported declaration of
 // their non-test files, the exported fields and methods of their exported types included), of
@@ -37,25 +54,26 @@ type AreaSurface struct{ s *surface }
 //sumtype:decl
 type Selection interface{ surfacePart() surfacePart }
 
-// area is what an Area handle points to.
+// area is an area of a rule, read: its name, its packages and its surfaces.
 type area struct {
 	name     string
 	pkgs     chain[model.Package]
 	surfaces []*surface
 }
 
-// surface is what an AreaSurface handle points to.
+// surface is a surface of an area of a rule, read: the names its grants and ImplementedBy give,
+// and the areas of the rule they name.
 type surface struct {
 	area             *area
 	name             string
 	selections       []Selection
 	grantNames       []string
 	grants           []*area
-	public           int // how often Public() was written
-	forCalls         int // how often For(...) was written
+	public           int
+	forCalls         int
+	emptyFor         int
 	implementedNames []string
 	implementedBy    []*area
-	emptyFor         int // how often For() was written with no area
 }
 
 // surfacePart is a selection of a surface, read: its text as written, and, for a selection of a
@@ -81,61 +99,50 @@ type surfaceDecl struct {
 	obj types.Object
 }
 
-// Area declares an area: the packages pkgs holds, under name, with its surfaces. A name must be
-// given, and unique among the areas of a rule; pkgs must be a selection of this Code that holds a
-// package, without AllowEmpty, an argument of its At or Inside that matches nothing failing the
-// rule.
+// Area builds an area: the packages pkgs holds, under name, with the surfaces given, each a copy.
+// A name must be given, and unique among the areas of a rule; pkgs must be a selection of this
+// Code that holds a package, without AllowEmpty, an argument of its At or Inside that matches
+// nothing failing the rule; each surface must be one Surface built, its name unique in the area.
 func (c Code) Area(name string, pkgs Packages, surfaces ...AreaSurface) Area {
-	a := &area{name: name, pkgs: pkgs.c}
-	for _, s := range surfaces {
-		if s.s != nil {
-			s.s.area = a
-			a.surfaces = append(a.surfaces, s.s)
-		}
-	}
-	return Area{a}
+	return Area{name: name, pkgs: pkgs.c, surfaces: slices.Clone(surfaces), built: true}
 }
 
-// Surface declares a surface under name, unique among its area's surfaces, holding what the
-// selections hold; each must be a selection of the area's load that holds something, without
-// AllowEmpty, and hold declarations of the area's packages alone, and one must be given. A
-// surface must state who may use it, with For or Public, but never both.
+// Surface builds a surface named name, holding what the selections hold; each must be a selection
+// of its area's load that holds something, without AllowEmpty, and hold declarations of the
+// area's packages alone, and one must be given. A surface must state who may use it, with For or
+// Public, but never both.
 func Surface(name string, selections ...Selection) AreaSurface {
-	return AreaSurface{&surface{name: name, selections: slices.Clone(selections)}}
+	return AreaSurface{name: name, selections: slices.Clone(selections), built: true}
 }
 
-// For grants the surface to the areas named, and with them to every area nested in them: a
-// reference from a package of one of them may use what the surface holds. For with no name is an
+// For returns the surface granted to the areas named, besides those it is granted to, and with
+// them to every area nested in them: a reference from a package of one of them may use what the
+// surface holds. Each name must be the name of an area given to the rule; For with no name is an
 // invalid argument.
 func (s AreaSurface) For(names ...string) AreaSurface {
-	if s.s == nil {
-		return s
-	}
-	s.s.forCalls++
-	s.s.grantNames = append(s.s.grantNames, names...)
+	s.forCalls++
+	s.grants = append(slices.Clone(s.grants), names...)
 	if len(names) == 0 {
-		s.s.emptyFor++
+		s.emptyFor++
 	}
 	return s
 }
 
-// Public grants the surface to every package of the module, the module's own area included.
+// Public returns the surface granted to every area of the rule, and so to every package of the
+// module, each of which lies in one.
 func (s AreaSurface) Public() AreaSurface {
-	if s.s != nil {
-		s.s.public++
-	}
+	s.public++
 	return s
 }
 
-// ImplementedBy requires each interface the surface holds to have at least one type in the area
-// implementing it, by value or through its pointer, a method with a pointer receiver counting: a
-// type of the area's non-test files that is no interface. The area must be an area of the rule,
-// and the surface must hold interfaces alone, their methods aside; a surface holding anything
-// else is an invalid argument for it. Written again, it requires each area it names.
+// ImplementedBy returns the surface that requires each interface it holds to have at least one
+// type in the area named implementing it, by value or through its pointer, a method with a
+// pointer receiver counting: a type of the area's non-test files that is no interface. The name
+// must be the name of an area given to the rule, and the surface must hold interfaces alone, their
+// methods aside; a surface holding anything else is an invalid argument for it. Written again, it
+// requires each area it names.
 func (s AreaSurface) ImplementedBy(name string) AreaSurface {
-	if s.s != nil {
-		s.s.implementedNames = append(s.s.implementedNames, name)
-	}
+	s.implementedBy = append(slices.Clone(s.implementedBy), name)
 	return s
 }
 
@@ -295,34 +302,32 @@ func typeDecls(obj *types.TypeName) []surfaceDecl {
 // where it is declared, a type argument, a conversion or an assertion, a composite literal's key;
 // a field of an unnamed struct is reached through its struct. References within one area's
 // packages are free, and a reference from an area nested in another into that other is within
-// it. Areas are refused as invalid arguments when none is given, when one is the zero Area, of
-// another load, unnamed, named twice or holding no package, when two hold the same packages or
-// overlap without one holding the other, and when a surface of one holds a declaration of an area
-// nested in it that no surface of that area holds.
+// it. Every package of the module must lie in an area: a package in none is reported, at its
+// first file, and its references are not judged, since no grant can name it. Areas are refused as
+// invalid arguments when none is given, when one is the zero Area, of another load, unnamed, named
+// twice or holding no package, when two hold the same packages or overlap without one holding the
+// other, and when a surface of one holds a declaration of an area nested in it that no surface of
+// that area holds.
 func (c Code) Areas(areas ...Area) Areas {
 	names := make([]string, len(areas))
-	held := make([]*area, len(areas))
 	for i, a := range areas {
-		held[i] = a.a
-		names[i] = "<zero Area>"
-		if a.a != nil {
-			names[i] = a.a.name
-		}
+		names[i] = areaName(a)
 	}
-	return Areas{code: c, areas: held, text: call("Areas", names...)}
+	return Areas{code: c, areas: slices.Clone(areas), text: call("Areas", names...)}
 }
 
 // Areas is the rule over areas that Code.Areas starts.
 type Areas struct {
 	code   Code
-	areas  []*area
+	areas  []Area
 	cycles []allowedCycle
 	text   string
 }
 
 // Check reports through t every invalid argument of the areas, their surfaces and their grants;
 // else every argument of an area's or a surface's At or Inside that matched nothing; else every
-// reference that crosses into an area off the surfaces open to it, at the reference.
+// package in no area, at its first file, and every reference that crosses into an area off the
+// surfaces open to it, at the reference.
 func (r Areas) Check(t testing.TB) {
 	t.Helper()
 	c := start(r.code, r.text, func(pkgs []model.Package) []model.Package { return pkgs })
@@ -338,6 +343,7 @@ func (r Areas) Check(t testing.TB) {
 	c.problems = append(c.problems, m.problems...)
 	c.unmatched = append(c.unmatched, m.unmatched...)
 	if len(m.problems) == 0 {
+		c = c.add("Check()", condition[model.Package]{name: "Areas", judge: m.judgeUnassigned})
 		c = c.add("Check()", condition[model.Package]{name: "Areas", judge: m.judgeReferences})
 		c = c.add("Check()", condition[model.Package]{name: "Areas", judge: m.judgeClosed})
 		c = c.add("Check()", condition[model.Package]{name: "ImplementedBy", judge: m.judgeImplemented})
@@ -358,7 +364,8 @@ type areaModel struct {
 	held      map[*surface]map[string]string // the declarations each surface holds, by key, with their package
 	heldPkgs  map[*surface]map[string]bool
 	decls     map[*surface][][]surfaceDecl // the declarations each surface holds, by configuration
-	cycles    []allowedCycle
+	byName    map[string]*area
+	cycles    []cycle
 	edges     map[edge]token.Pos // the edges between sibling areas, at the first reference of each
 	position  func(token.Pos) string
 }
@@ -366,66 +373,88 @@ type areaModel struct {
 // model reads the areas of the rule, which judges the load load, whose packages all holds.
 func (r Areas) model(load loadID, all map[string]bool) areaModel {
 	m := areaModel{
-		areas: r.areas, packages: map[*area]map[string]bool{}, chains: map[string][]*area{},
+		packages: map[*area]map[string]bool{}, chains: map[string][]*area{},
 		held: map[*surface]map[string]string{}, heldPkgs: map[*surface]map[string]bool{},
-		decls: map[*surface][][]surfaceDecl{}, cycles: r.cycles, edges: map[edge]token.Pos{},
+		decls: map[*surface][][]surfaceDecl{}, byName: map[string]*area{}, edges: map[edge]token.Pos{},
 	}
 	if len(r.areas) == 0 {
 		m.problems = append(m.problems, "no area, and a rule over no area proves nothing")
 		return m
 	}
-	inRule := map[*area]bool{}
 	names := map[string]bool{}
+	surfaces := map[*area][]AreaSurface{}
 	for i, a := range r.areas {
-		if a == nil {
+		if !a.built {
 			m.problems = append(m.problems, fmt.Sprintf("area %d is the zero Area, which Code.Area did not declare", i+1))
 			continue
 		}
-		inRule[a] = true
-		m.readArea(a, load, names)
+		read := &area{name: a.name, pkgs: a.pkgs}
+		m.areas = append(m.areas, read)
+		m.byName[a.name] = read
+		surfaces[read] = a.surfaces
+		m.readArea(read, load, names)
 	}
 	if len(m.problems) > 0 {
 		return m
 	}
 	m.readTree()
-	byName := map[string]*area{}
-	for _, a := range r.areas {
-		byName[a.name] = a
+	for _, a := range m.areas {
+		m.readSurfaces(a, surfaces[a], load)
 	}
-	for _, a := range r.areas {
-		for _, s := range a.surfaces {
-			s.grants, s.implementedBy = resolved(s.grantNames, byName), resolved(s.implementedNames, byName)
-		}
-	}
-	for _, a := range r.areas {
-		names := map[string]bool{}
-		for _, s := range a.surfaces {
-			m.readSurface(s, load, inRule, names)
-		}
-	}
-	for _, a := range r.areas {
+	for _, a := range m.areas {
 		for _, s := range a.surfaces {
 			label := fmt.Sprintf("surface %s of area %s: ", s.name, a.name)
-			m.problems = append(m.problems, prefixed(label, m.implementedProblems(s, inRule))...)
+			m.problems = append(m.problems, prefixed(label, m.implementedProblems(s))...)
 			m.problems = append(m.problems, prefixed(label, m.internalProblems(s, all))...)
 		}
 	}
-	m.problems = append(m.problems, m.cycleProblems(r.cycles, inRule)...)
+	m.problems = append(m.problems, m.cycleProblems(r.cycles)...)
 	if len(m.problems) == 0 {
 		m.readNested()
 	}
 	return m
 }
 
-// resolved returns the areas of byName that names name, those it holds no area of left out.
-func resolved(names []string, byName map[string]*area) []*area {
+// readSurfaces reads the surfaces of area a as the rule's area holds them, built: each one a
+// copy of its own, its grants and ImplementedBy resolved by name among the rule's areas.
+func (m *areaModel) readSurfaces(a *area, built []AreaSurface, load loadID) {
+	names := map[string]bool{}
+	for i, b := range built {
+		if !b.built {
+			m.problems = append(m.problems, fmt.Sprintf("surface %d of area %s is the zero AreaSurface, which Surface did not build", i+1, a.name))
+			continue
+		}
+		s := &surface{
+			area: a, name: b.name, selections: slices.Clone(b.selections), grantNames: slices.Clone(b.grants),
+			grants: m.resolved(b.grants), public: b.public, forCalls: b.forCalls, emptyFor: b.emptyFor,
+			implementedNames: slices.Clone(b.implementedBy), implementedBy: m.resolved(b.implementedBy),
+		}
+		a.surfaces = append(a.surfaces, s)
+		m.readSurface(s, load, names)
+	}
+}
+
+// resolved returns the areas of the rule the names name, a name no area has left out.
+func (m *areaModel) resolved(names []string) []*area {
 	var out []*area
 	for _, name := range names {
-		if a, ok := byName[name]; ok {
+		if a, ok := m.byName[name]; ok {
 			out = append(out, a)
 		}
 	}
 	return out
+}
+
+// unknown is what is wrong with the names a grant or ImplementedBy gives, written as call: each
+// name that no area of the rule has.
+func (m *areaModel) unknown(call string, names []string) []string {
+	var problems []string
+	for _, name := range names {
+		if _, ok := m.byName[name]; !ok {
+			problems = append(problems, fmt.Sprintf("%s names %s, and no area given to the rule is named %s", call, name, name))
+		}
+	}
+	return problems
 }
 
 // readArea reads one area: its name and its packages.
@@ -501,7 +530,7 @@ func overlap(a, b *area, pa, pb map[string]bool) []string {
 
 // readSurface reads one surface: its name, its grants and what its selections hold; names holds
 // the names of the surfaces of its area read before it.
-func (m *areaModel) readSurface(s *surface, load loadID, inRule map[*area]bool, names map[string]bool) {
+func (m *areaModel) readSurface(s *surface, load loadID, names map[string]bool) {
 	a := s.area
 	label := fmt.Sprintf("surface %s of area %s", s.name, a.name)
 	switch {
@@ -512,7 +541,7 @@ func (m *areaModel) readSurface(s *surface, load loadID, inRule map[*area]bool, 
 		m.problems = append(m.problems, fmt.Sprintf("area %s has two surfaces named %s, and a surface's name is unique in its area", a.name, s.name))
 	}
 	names[s.name] = true
-	m.problems = append(m.problems, prefixed(label+": ", grantProblems(s, inRule))...)
+	m.problems = append(m.problems, prefixed(label+": ", m.grantProblems(s))...)
 	if len(s.selections) == 0 {
 		m.problems = append(m.problems, label+": no selection, and a surface of nothing offers nothing")
 	}
@@ -530,9 +559,9 @@ func (m *areaModel) readSurface(s *surface, load loadID, inRule map[*area]bool, 
 	m.held[s], m.heldPkgs[s] = held, heldPkgs
 }
 
-// grantProblems is what is wrong with a surface's grants: none, both kinds, For with no area, an
-// area that is the zero Area or no area of the rule, and Public written twice.
-func grantProblems(s *surface, inRule map[*area]bool) []string {
+// grantProblems is what is wrong with a surface's grants: none, both kinds, For with no name, a
+// name no area of the rule has, and Public written twice.
+func (m *areaModel) grantProblems(s *surface) []string {
 	var problems []string
 	switch {
 	case s.forCalls == 0 && s.public == 0:
@@ -545,15 +574,7 @@ func grantProblems(s *surface, inRule map[*area]bool) []string {
 	if s.emptyFor > 0 {
 		problems = append(problems, "For() names no area")
 	}
-	for _, g := range s.grants {
-		switch {
-		case g == nil:
-			problems = append(problems, "For(...) names the zero Area, which Code.Area did not declare")
-		case !inRule[g]:
-			problems = append(problems, "For(...) names area "+g.name+", which is no area of the rule")
-		}
-	}
-	return problems
+	return append(problems, m.unknown("For(...)", s.grantNames)...)
 }
 
 // readPart reads one selection of a surface of area a into the declarations held, and the
