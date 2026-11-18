@@ -249,10 +249,10 @@ func Test_fd33sdjk_LoadSkipsVendorDirectories(t *testing.T) {
 
 func Test_ah731fk6_LoadRefusesAFileNoConfigurationBuilds(t *testing.T) {
 	t.Parallel()
-	// Arrange: besides a.go and c.go, which imports C, testdata/load/constraints holds a file behind
-	// //go:build ignore, one behind //go:build cgo, a plan9-only file and its test file (_GOOS) and
-	// a mips-only file (_GOARCH), each of the last three with a type error; no test host is plan9
-	// or mips.
+	// Arrange: besides a.go and c.go, which imports C and is refused for it alone,
+	// testdata/load/constraints holds a file behind //go:build ignore, one behind //go:build cgo, a
+	// plan9-only file and its test file (_GOOS) and a mips-only file (_GOARCH), each of the last
+	// three with a type error; no test host is plan9 or mips.
 	const refused = ": no declared build configuration builds it [Unbuilt]"
 
 	// Act
@@ -263,6 +263,7 @@ func Test_ah731fk6_LoadRefusesAFileNoConfigurationBuilds(t *testing.T) {
 		"testdata/load/constraints/a_mips.go:1:1" + refused,
 		"testdata/load/constraints/a_plan9.go:1:1" + refused,
 		"testdata/load/constraints/a_plan9_test.go:1:1" + refused,
+		"testdata/load/constraints/c.go:3:8: imports C, which cgo would build with code no rule reads [Cgo]",
 		"testdata/load/constraints/ignored.go:1:1" + refused,
 		"testdata/load/constraints/tagged.go:1:1" + refused,
 	}
@@ -271,21 +272,26 @@ func Test_ah731fk6_LoadRefusesAFileNoConfigurationBuilds(t *testing.T) {
 	}
 }
 
-func Test_qyfn5ss1_LoadSkipsCgoFiles(t *testing.T) {
+func Test_qyfn5ss1_LoadRefusesFilesImportingC(t *testing.T) {
 	t.Parallel()
 	// Arrange: besides a.go, testdata/load/cgo holds c.go, which imports C and would not type-check
-	// with cgo disabled.
-	rec := record(t)
+	// with cgo disabled, an in-package and an external test file that import C, which go/build
+	// fails on, and c_plan9.go, which imports C and which no configuration builds.
+	const cgo = ": imports C, which cgo would build with code no rule reads [Cgo]"
 
 	// Act
-	code, err := ssca.Load(ssca.Module("testdata/load/cgo"))
+	_, err := ssca.Load(ssca.Module("testdata/load/cgo"))
 
 	// Assert
-	wantLoadError(t, err, "")
-	code.Files().Must().MatchName("^$").Check(rec)
-	wantErrors(t, rec, []string{
-		"ssca: testdata/load/cgo/a.go:1:1: file a.go: name does not match ^$ [MatchName]",
-	})
+	want := []string{
+		"testdata/load/cgo/c.go:3:8" + cgo,
+		"testdata/load/cgo/c_plan9.go:1:1: no declared build configuration builds it [Unbuilt]",
+		"testdata/load/cgo/c_test.go:3:8" + cgo,
+		"testdata/load/cgo/x_test.go:4:2" + cgo,
+	}
+	if problems := problemsOf(err); !slices.Equal(problems, want) {
+		t.Errorf("Load: %v\nwant the problems:\n%s", err, strings.Join(want, "\n"))
+	}
 }
 
 func Test_avwn01cy_LoadFailsOnBrokenCode(t *testing.T) {
@@ -820,25 +826,28 @@ func Test_qmm2tv9z_LoadFailsOnUnusedImportsOfRequiredPackages(t *testing.T) {
 
 func Test_b96z6afa_LoadFailsOnFunctionsWithoutABody(t *testing.T) {
 	t.Parallel()
-	const goMod = "module bodies\n\ngo 1.27\n"
+	const (
+		goMod   = "module bodies\n\ngo 1.27\n"
+		missing = ": missing function body"
+	)
 	cases := []struct {
 		name  string
 		files map[string]string
-		want  string // a part of the LoadError, "" for none
+		want  []string // the ends of the LoadError's problems, none for no error
 	}{
 		{"no other source", map[string]string{
 			"go.mod": goMod, "a.go": "package bodies\n\nfunc F() int\n",
-		}, "/a.go:3:6: missing function body"},
+		}, []string{"/a.go:3:6" + missing}},
 		{"an external test file beside assembly", map[string]string{
 			"go.mod": goMod, "a.go": "package bodies\n", "a.s": "", "x_test.go": "package bodies_test\n\nfunc helper() int\n",
-		}, "/x_test.go:3:6: missing function body"},
+		}, []string{"/a.s:1:1" + assembly, "/x_test.go:3:6" + missing}},
 		{"assembly beside it, and a linkname", map[string]string{
 			"go.mod": goMod, "a.go": "package bodies\n\n// F is written in assembly.\nfunc F() int\n", "a.s": "",
 			"link/l.go": "package link\n\nimport _ \"unsafe\"\n\n//go:linkname now runtime.nanotime\nfunc now() int64\n",
-		}, ""},
+		}, []string{"/a.go:4:6" + missing, "/a.s:1:1" + assembly, "/link/l.go:3:10" + unsafeUse, "/link/l.go:5:1" + linkname, "/link/l.go:6:6" + missing}},
 		{"a wasmimport, and no other source", map[string]string{
 			"go.mod": goMod, "a.go": "package bodies\n\n// host is imported from the host.\n//\n//go:wasmimport env host\nfunc host() int32\n",
-		}, ""},
+		}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -850,7 +859,7 @@ func Test_b96z6afa_LoadFailsOnFunctionsWithoutABody(t *testing.T) {
 			_, err := ssca.Load(ssca.Module(dir))
 
 			// Assert
-			wantLoadError(t, err, tc.want)
+			wantProblemsEndingIn(t, err, tc.want)
 		})
 	}
 }

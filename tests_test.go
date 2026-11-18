@@ -40,12 +40,13 @@ func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
 
 func Test_xc1y668x_TestsLeavesOutTestsWithoutABody(t *testing.T) {
 	t.Parallel()
-	// Arrange: TestNoBody is declared without a body, as a test written in assembly, in a.s, would be.
+	// Arrange: TestNoBody is declared without a body, as one a //go:wasmimport directive imports,
+	// the one function without a body a load holds.
 	rec := record(t)
 	dir := writeModule(t, map[string]string{
-		"go.mod":    "module nobody\n\ngo 1.27\n",
-		"a.s":       "",
-		"a_test.go": "package nobody\n\nimport \"testing\"\n\nfunc TestNoBody(t *testing.T)\n\nfunc TestWithBody(t *testing.T) {}\n",
+		"go.mod": "module nobody\n\ngo 1.27\n",
+		"a_test.go": "package nobody\n\nimport \"testing\"\n\n//go:wasmimport env nobody\nfunc TestNoBody(t *testing.T)\n\n" +
+			"func TestWithBody(t *testing.T) {}\n",
 	})
 	code := loaded(t, ssca.Module(dir))
 
@@ -57,7 +58,7 @@ func Test_xc1y668x_TestsLeavesOutTestsWithoutABody(t *testing.T) {
 		t.Fatalf("errors %q, fatal failures %q, want three errors and no fatal one", rec.errors, rec.fatals)
 	}
 	for _, e := range rec.errors {
-		if !strings.Contains(e, "a_test.go:7:6: test TestWithBody: no // ") {
+		if !strings.Contains(e, "a_test.go:8:6: test TestWithBody: no // ") {
 			t.Errorf("error %q, want one about TestWithBody alone", e)
 		}
 	}
