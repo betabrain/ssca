@@ -7,43 +7,62 @@ import (
 	"go/types"
 	"path"
 	"strings"
-	"testing"
 	"unicode"
 
 	"10kpm/ssca/internal/load"
 	"10kpm/ssca/internal/model"
 )
 
-// Code is a loaded module: the packages a pattern matched, with their test files. Its zero value
-// holds no package, so every selection on it is empty.
+// Code is a loaded module: every package of it, with their test files. Its zero value holds no
+// package, so every selection on it is empty. Nothing a selection, a rule or Check does writes
+// into it, so one Code serves any number of tests at once.
 type Code struct {
 	module  model.Module
-	imports types.Importer // resolves the packages NotCall's names name; nil in the zero Code
+	imports types.Importer      // resolves the packages NotCall's names name; nil in the zero Code
+	rel     func(string) string // names a file of the module relative to the directory Load ran in; nil in the zero Code
 }
 
-// Load loads the packages that pattern names, relative to the directory the test runs in: a
-// directory, or a directory and everything below it with "/...". Below it, directories named
-// testdata or vendor, starting with "." or "_", nested modules, and the directories go.mod's
-// ignore directives name are skipped. Load fails the test with one t.Fatalf listing every error
-// when the pattern matches no package, the code does not parse or type-check, or it imports what
-// go build or go test would not: a package of a module that go.mod does not require, a nested
-// module's included, a package of cmd, the go command's own module, an internal package Go's rule
-// forbids, a malformed import path, a program from another directory, or, from an in-package test
-// file, a package that imports the package under test. It fails as go build does on a function
-// without a body in a package of Go files alone, on an import of a required package that its file
-// uses nothing of, and on two import paths that differ only in case. A package of a module that
-// go.mod requires is opaque: Load reads none of its files, and what the module takes from it
-// carries no type, so no condition can name it; nor do the members a type of the module gains from
-// an opaque type it embeds, nor the names a file takes from one it dot-imports. Positions and file
-// names are the files' own, whatever //line directives they hold.
-func Load(t testing.TB, pattern string) Code {
-	t.Helper()
-	module, imports, err := load.Load(pattern)
-	if err != nil {
-		t.Fatalf("ssca: load %q: %v", pattern, err)
-		return Code{}
+// Load loads a whole module: by default the module the test runs in, found by walking up from the
+// directory the test runs in to the nearest directory that holds a go.mod; with Module(dir), the
+// module whose root is dir. It loads every package of the module, in its root and every directory
+// below it but those named testdata or vendor, starting with "." or "_", holding a nested module,
+// or named by go.mod's ignore directives, each with its non-test, in-package test and external
+// test files, for the host's build configuration with cgo disabled. Load takes no test: it returns
+// the Code, or the zero Code and a LoadError, which errors.As matches, listing every problem, when
+// the options are invalid, no module is found, a module holds no package, its code does not parse
+// or type-check, or it imports what go build or go test would not: a package of a module that
+// go.mod does not require, a nested module's included, a package of cmd, the go command's own
+// module, an internal package Go's rule forbids, a malformed import path, a program from another
+// directory, or, from an in-package test file, a package that imports the package under test. It
+// fails as go build does on a function without a body in a package of Go files alone, on an import
+// of a required package that its file uses nothing of, and on two import paths that differ only in
+// case. A package of a module that go.mod requires is opaque: Load reads none of its files, and
+// what the module takes from it carries no type, so no condition can name it; nor do the members a
+// type of the module gains from an opaque type it embeds, nor the names a file takes from one it
+// dot-imports. Positions and file names are the files' own, whatever //line directives they hold,
+// relative to the directory the test runs in. A module is loaded once per test process while its
+// files are unchanged, by size, mode and modification time, and shared by every Load of it, a
+// failed load included.
+func Load(options ...Option) (Code, error) {
+	call := "Load(" + strings.Join(rendered(options), ", ") + ")"
+	dir, problems := moduleOf(options)
+	if len(problems) > 0 {
+		return Code{}, LoadError{call: call, problems: problems}
 	}
-	return Code{module: module, imports: imports}
+	module, imports, rel, err := load.Load(dir)
+	if err != nil {
+		return Code{}, LoadError{call: call, problems: problemsOf(err)}
+	}
+	return Code{module: module, imports: imports, rel: rel}, nil
+}
+
+// relative names a file of the module, by its absolute path, relative to the directory Load ran
+// in; the zero Code names it as it is.
+func (c Code) relative(name string) string {
+	if c.rel == nil {
+		return name
+	}
+	return c.rel(name)
 }
 
 // importer resolves import paths for NotCall; the zero Code resolves none.

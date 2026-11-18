@@ -11,8 +11,9 @@ import (
 	"slices"
 )
 
-// Module is the set of packages one Load matched, with the packages of the module they import that
-// it did not match. Its zero value holds no package.
+// Module is the set of packages one Load walked to, every package of a module but those in the
+// directories a walk skips, with the packages in such directories that they import. Its zero
+// value holds no package.
 type Module struct {
 	fset     *token.FileSet
 	packages []Package
@@ -21,9 +22,9 @@ type Module struct {
 }
 
 // NewModule returns the module of packages, ordered as given, whose positions fset resolves;
-// imported holds the packages of the module that they import, directly or not, and the pattern
-// did not match, with their non-test files alone; standard holds the import paths that resolved to
-// the standard library.
+// imported holds the packages of the module that they import, directly or not, and the walk did
+// not reach, with their non-test files alone; standard holds the import paths that resolved to the
+// standard library.
 func NewModule(fset *token.FileSet, packages, imported []Package, standard map[string]bool) Module {
 	return Module{fset: fset, packages: slices.Clone(packages), imported: slices.Clone(imported), standard: maps.Clone(standard)}
 }
@@ -31,11 +32,11 @@ func NewModule(fset *token.FileSet, packages, imported []Package, standard map[s
 // Fset resolves the positions of the module's syntax trees; it is nil for the zero Module.
 func (m Module) Fset() *token.FileSet { return m.fset }
 
-// Packages returns the packages the Load matched, in import path order.
+// Packages returns the packages the Load walked to, in import path order.
 func (m Module) Packages() []Package { return slices.Clone(m.packages) }
 
-// Imported returns the packages of the module that the matched ones import, directly or not, and
-// the Load did not match, in import path order: their non-test files, so that a call into them
+// Imported returns the packages of the module that the walked ones import, directly or not, and
+// the walk did not reach, in import path order: their non-test files, so that a call into them
 // can be followed. No rule selects them.
 func (m Module) Imported() []Package { return slices.Clone(m.imported) }
 
@@ -72,13 +73,14 @@ type File struct {
 	test   bool
 }
 
-// NewFile returns the file whose path, relative to the directory the test runs in, is name,
-// parsed into syntax and type-checked into info; test marks a _test.go file.
+// NewFile returns the file whose absolute path is name, parsed into syntax and type-checked into
+// info; test marks a _test.go file. A loaded module serves every directory a test runs in, so its
+// files are named by absolute paths, as its file set names them.
 func NewFile(name string, syntax *ast.File, info *types.Info, test bool) File {
 	return File{name: name, syntax: syntax, info: info, test: test}
 }
 
-// Name returns the file's slash-separated path relative to the directory the test runs in.
+// Name returns the file's slash-separated absolute path.
 func (f File) Name() string { return f.name }
 
 // Syntax returns the file's syntax tree, comments included.

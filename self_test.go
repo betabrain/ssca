@@ -15,7 +15,7 @@ import (
 func Test_z3ydpykt_OnlyTheLoaderTouchesTheFileSystem(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Packages().That().HaveImportPath("10kpm/ssca", "10kpm/ssca/internal/model").
@@ -76,7 +76,7 @@ func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 func Test_ndfmdvts_OwnTestsCarryTheMarkers(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Tests().Must().HaveAAAMarkers()
@@ -88,7 +88,7 @@ func Test_ndfmdvts_OwnTestsCarryTheMarkers(t *testing.T) {
 func Test_y0g5hs4d_OwnTestsSkipNothingActOnceAndAssert(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Tests().Must().NotSkip().HaveOneAct().HaveAssertion()
@@ -100,7 +100,7 @@ func Test_y0g5hs4d_OwnTestsSkipNothingActOnceAndAssert(t *testing.T) {
 func Test_k37gz4gc_OwnFilesDeclareNoInit(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().Must().HaveNoInit()
@@ -112,7 +112,7 @@ func Test_k37gz4gc_OwnFilesDeclareNoInit(t *testing.T) {
 func Test_bf8nnsfa_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().That().AreTests().Must().NotCall("time.Sleep", "os.Setenv", "os.TempDir", "reflect.DeepEqual")
@@ -156,7 +156,7 @@ func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 func Test_c94xvz7f_OwnExportedFuncsAreDocumented(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Funcs().That().AreExported().Must().HaveDocComment()
@@ -168,7 +168,7 @@ func Test_c94xvz7f_OwnExportedFuncsAreDocumented(t *testing.T) {
 func Test_cr87mm5c_OwnExportedTypesAreDocumented(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Types().That().AreExported().Must().HaveDocComment()
@@ -180,7 +180,7 @@ func Test_cr87mm5c_OwnExportedTypesAreDocumented(t *testing.T) {
 func Test_ve34d8aj_OwnCodeCallsNoForbiddenFunctions(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().Must().NotCall("panic", "time.Now", "os.Getenv")
@@ -193,7 +193,7 @@ func Test_kdcv0ype_OwnCodeHasOnlyAllowedVarsAndTheCache(t *testing.T) {
 	t.Parallel()
 	// Arrange: internal/load's stdlibs, the standard-library cache, is the one var the rule allows
 	// by name (nehegqjq); every other var must be a sentinel error or a compiled regexp.
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().Must().HaveNoVarsExcept(ssca.SentinelError, ssca.CompiledRegexp).
@@ -206,7 +206,7 @@ func Test_kdcv0ype_OwnCodeHasOnlyAllowedVarsAndTheCache(t *testing.T) {
 func Test_y38xrfqx_OwnCodeImportsOnlyTheStandardLibrary(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().Must().OnlyImport("std", "10kpm/ssca/...")
@@ -218,7 +218,7 @@ func Test_y38xrfqx_OwnCodeImportsOnlyTheStandardLibrary(t *testing.T) {
 func Test_xkh5tqss_OwnCodeStartsNoProcess(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().Must().NotImport("os/exec")
@@ -244,7 +244,7 @@ func Test_fhw1480x_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *tes
 		t.Run(tc.pkg, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
-			code := ssca.Load(t, "./...")
+			code := loaded(t)
 
 			// Act
 			rule := code.Packages().That().HaveImportPath(tc.pkg).Must().OnlyImport(tc.allowed...)
@@ -259,7 +259,7 @@ func Test_cpzc07bh_OwnTestFilesImportOnlyTheStandardLibraryAndThePublicPackage(t
 	t.Parallel()
 	// Arrange: internal/load's in-package tests import the standard library alone, as every other
 	// test file of ssca does besides 10kpm/ssca (nehegqjq).
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().That().AreTests().Must().OnlyImport("std", "10kpm/ssca").NotImport("reflect", "unsafe")
@@ -272,7 +272,7 @@ func Test_vnvj93hj_OwnCodeReadsNoClockEnvironmentOrGlobalRandomness(t *testing.T
 	t.Parallel()
 	// Arrange: the clock, the environment, and every top-level function of math/rand and
 	// math/rand/v2 that draws from the global source; their constructors are not hidden inputs.
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 	hidden := []string{
 		"time.Now", "time.Since", "time.Until", "os.Getenv", "os.LookupEnv", "os.Environ",
 		"math/rand.ExpFloat64", "math/rand.Float32", "math/rand.Float64", "math/rand.Int", "math/rand.Int31",
@@ -296,7 +296,7 @@ func Test_vnvj93hj_OwnCodeReadsNoClockEnvironmentOrGlobalRandomness(t *testing.T
 func Test_g4s484tw_OwnCodeNeitherPrintsNorExits(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().Must().NotCall("print", "println", "fmt.Print", "fmt.Printf", "fmt.Println", "os.Exit")
@@ -308,7 +308,7 @@ func Test_g4s484tw_OwnCodeNeitherPrintsNorExits(t *testing.T) {
 func Test_f0v7e3cw_OwnTestFilesDeclareNoVars(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().That().AreTests().Must().HaveNoVarsExcept()
@@ -320,7 +320,7 @@ func Test_f0v7e3cw_OwnTestFilesDeclareNoVars(t *testing.T) {
 func Test_zcjk9ags_ModelSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
 	// Arrange: the surface criterion veba0pr9 states.
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 	surface := []string{
 		"Module", "Module.Fset", "Module.Packages", "Module.Imported", "Module.IsStandard", "NewModule",
 		"Package", "Package.Path", "Package.Name", "Package.Files", "NewPackage",
@@ -337,7 +337,7 @@ func Test_zcjk9ags_ModelSurfaceIsTheDecidedOne(t *testing.T) {
 func Test_tr5dhmbk_LoaderSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
 	// Arrange: the surface criterion s102j9fg states.
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Packages().That().HaveImportPath("10kpm/ssca/internal/load").Must().ExportExactly("Load")
@@ -349,7 +349,7 @@ func Test_tr5dhmbk_LoaderSurfaceIsTheDecidedOne(t *testing.T) {
 func Test_sq3q64p2_OwnPackageNamesAreOneLowerCaseWord(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Packages().Must().HaveNameMatching("^[a-z]+$")
@@ -361,7 +361,7 @@ func Test_sq3q64p2_OwnPackageNamesAreOneLowerCaseWord(t *testing.T) {
 func Test_vhz1ejj2_OwnFileNamesAreLowerCaseWords(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().Must().HaveNameMatching(`^[a-z]+(_test)?\.go$`)
@@ -373,7 +373,7 @@ func Test_vhz1ejj2_OwnFileNamesAreLowerCaseWords(t *testing.T) {
 func Test_da43n3eq_OwnFuncNamesAreMixedCaps(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Funcs().Must().HaveNameMatching("^[A-Za-z][A-Za-z0-9]*$")
@@ -385,7 +385,7 @@ func Test_da43n3eq_OwnFuncNamesAreMixedCaps(t *testing.T) {
 func Test_kfwsms5x_OwnTypeNamesAreMixedCaps(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Types().Must().HaveNameMatching("^[A-Za-z][A-Za-z0-9]*$")
@@ -397,7 +397,7 @@ func Test_kfwsms5x_OwnTypeNamesAreMixedCaps(t *testing.T) {
 func Test_vhwarqk2_OwnTestFilesLeaveDirectoryAndTemporaryFilesToTheTest(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	code := ssca.Load(t, "./...")
+	code := loaded(t)
 
 	// Act
 	rule := code.Files().That().AreTests().Must().NotCall("os.Chdir", "os.Unsetenv", "os.Clearenv", "os.MkdirTemp")

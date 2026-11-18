@@ -13,7 +13,7 @@ to its own code.
 
 ## Using it
 
-A test loads a module's packages, picks the units to judge, states conditions and checks them:
+A test loads a whole module, picks the units to judge, states conditions and checks them:
 
 ![Load, choose, narrow, state the conditions, check](chain.svg)
 
@@ -21,7 +21,10 @@ A test loads a module's packages, picks the units to judge, states conditions an
 func Test_fg1ny721_CorePackagesArePure(t *testing.T) {
 	t.Parallel()
 	// Arrange: rtm's core packages
-	code := ssca.Load(t, "../rtm/...")
+	code, err := ssca.Load(ssca.Module("../rtm"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	core := []string{"10kpm/rtm/trace", "10kpm/rtm/view"}
 
 	// Act
@@ -31,6 +34,16 @@ func Test_fg1ny721_CorePackagesArePure(t *testing.T) {
 	rule.Check(t)
 }
 ```
+
+`ssca.Load()` loads the module the test runs in, found by walking up from the test's directory
+to the nearest `go.mod`; `ssca.Load(ssca.Module(dir))` loads the module whose root is `dir`,
+another module or a fixture module under `testdata`. Either way it loads every package of the
+module with its test files, and the rule's selectors choose what to judge. `Load` takes no test:
+it returns the `Code`, or the zero `Code`, on which every selection is empty, and a `LoadError`
+that lists every problem, each a line, for the test to fail on (`t.Fatal(err)`) or, in a test of
+a fixture that must not load, to match with `errors.As` and compare its `Problems()`. A module
+is loaded once per test process and shared by every `Load` of it while its files are unchanged,
+so tests that judge one module each call `Load` and pay for one load (backlog `ewqg47wm`).
 
 `Check(t)` reports one `t.Errorf` per violation, naming its `file:line:col`. A rule whose
 selection matches nothing fails unless it says `AllowEmpty()`: a rule that matches nothing
@@ -82,11 +95,18 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   own checks itself: malformed import paths, by the rules of `golang.org/x/mod`; imports of a
   program; functions without a body where no assembly could supply one; import paths that differ
   only in case, told from the paths loaded, as `go` tells them.
-- **The standard library stays in memory.** It is type-checked once per test process and shared
-  by every `Load` (decision `nehegqjq`): the one package-level var of ssca besides sentinel errors
-  and regexps, by the owner's choice. `HaveNoVarsExcept` reports it like any other var; the
-  rules over ssca's vars allow it where they are written, with
+- **The standard library and the loaded modules stay in memory.** The standard library is
+  type-checked once per test process, and each module once while its files are unchanged, and
+  both are shared by every `Load` (decision `nehegqjq`): the one package-level var of ssca besides
+  sentinel errors and regexps, by the owner's choice. `HaveNoVarsExcept` reports it like any
+  other var; the rules over ssca's vars allow it where they are written, with
   `AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")`.
+- **A change is told by size, mode and modification time.** Every `Load` walks the module and
+  reads those of each file; a rewrite that keeps all three, within the file system's granularity,
+  gets the earlier load. So does a change to a package in a directory the walk skips (`_x`,
+  `testdata`) that a walked package imports.
+- **A broken package fails the whole module.** A package anywhere in the module that does not
+  parse or type-check fails every `Load` of it, also for a rule that judges other packages.
 - **Only what the host builds.** Files for another operating system, or behind build tags, are
   invisible to every rule.
 - **What a test phase is.** `HaveOneAct` wants the Act and Assert markers in the body's own block

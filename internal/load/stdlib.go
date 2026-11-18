@@ -18,10 +18,12 @@ import (
 )
 
 // stdlibs is the standard library of every build configuration a Load of this process asked for,
-// shared by every Load. It is ssca's one package-level var besides sentinel errors and compiled
-// regexps, by the owner's choice (decision nehegqjq): it holds only what was read from GOROOT, which
-// does not change while a process runs. The rules over ssca's vars allow it by this name and this
-// package's path, AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq").
+// with the modules loaded against it (cache.go), shared by every Load. It is ssca's one
+// package-level var besides sentinel errors and compiled regexps, by the owner's choice (decision
+// nehegqjq): it holds what was read from GOROOT, which does not change while a process runs, and
+// each module loaded under a fingerprint of its files, which a Load takes again only while its
+// files have not changed. The rules over ssca's vars allow it by this name and this package's
+// path, AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq").
 var stdlibs = newShelf() //nolint:gochecknoglobals // the process-wide standard-library cache, the one exception (decision nehegqjq)
 
 // maxOpen bounds the files the standard library of one configuration holds open at once.
@@ -60,8 +62,9 @@ func (s *shelf) of(ctxt build.Context) *stdlib {
 // without function bodies, package by package as Loads import them. It keeps each package, or the
 // error that kept it from loading, by its directory below GOROOT/src: vendor/... for a package
 // GOROOT vendors. Every file it reads comes through fsys, GOROOT as a file system, and its
-// positions are in a file set of its own. It is safe for concurrent use: each package is checked
-// once, by the first Load that needs it, while the others wait for the result.
+// positions are in a file set of its own. It also keeps the modules loaded against it (cache.go).
+// It is safe for concurrent use: each package and each module is checked once, by the first Load
+// that needs it, while the others wait for the result.
 type stdlib struct {
 	goroot string // GOROOT's path, as go/build and the positions name it
 	fsys   fs.FS
@@ -70,9 +73,10 @@ type stdlib struct {
 	sizes  types.Sizes
 	open   chan struct{} // one token per file or directory held open
 
-	mu     sync.Mutex
-	pkgs   map[string]*future
-	lookup map[lookup]found // where each import path was found, or that it was not
+	mu      sync.Mutex
+	pkgs    map[string]*future
+	lookup  map[lookup]found // where each import path was found, or that it was not
+	modules map[moduleKey]*loading
 }
 
 // lookup is an import path and whether its importer is a package of GOROOT.
@@ -100,6 +104,7 @@ func newStdlib(ctxt build.Context, fsys fs.FS) *stdlib {
 	s := &stdlib{
 		goroot: ctxt.GOROOT, fsys: fsys, fset: token.NewFileSet(), sizes: types.SizesFor("gc", ctxt.GOARCH),
 		open: make(chan struct{}, maxOpen), pkgs: map[string]*future{}, lookup: map[lookup]found{},
+		modules: map[moduleKey]*loading{},
 	}
 	ctxt.CgoEnabled = false
 	ctxt.IsDir = s.isDir

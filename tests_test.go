@@ -16,7 +16,7 @@ func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
 	// a slice), and a test function in a non-test file. TestÄrger is a test: Ä is upper case. None
 	// carries a marker, so HaveAAAMarkers reports every test selected.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/tests/...")
+	code := loaded(t, ssca.Module("./testdata/tests"))
 
 	// Act
 	code.Tests().Must().HaveAAAMarkers().Check(rec)
@@ -47,7 +47,7 @@ func Test_xc1y668x_TestsLeavesOutTestsWithoutABody(t *testing.T) {
 		"a.s":       "",
 		"a_test.go": "package nobody\n\nimport \"testing\"\n\nfunc TestNoBody(t *testing.T)\n\nfunc TestWithBody(t *testing.T) {}\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Tests().Must().HaveAAAMarkers().Check(rec)
@@ -66,7 +66,7 @@ func Test_xc1y668x_TestsLeavesOutTestsWithoutABody(t *testing.T) {
 func Test_demdvhpc_HaveAAAMarkersReportsMarkerFaults(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/aaa/bad/...", []string{
+		{"bad", "./testdata/conditions/aaa/bad", []string{
 			"ssca: testdata/conditions/aaa/bad/aaa_test.go:5:6: test Test_aaaaaaaa_Missing: no // Act marker [HaveAAAMarkers]",
 			"ssca: testdata/conditions/aaa/bad/aaa_test.go:16:2: test Test_bbbbbbbb_Twice: // Arrange more than once [HaveAAAMarkers]",
 			"ssca: testdata/conditions/aaa/bad/aaa_test.go:23:2: test Test_cccccccc_Order: // Arrange after // Act [HaveAAAMarkers]",
@@ -75,14 +75,14 @@ func Test_demdvhpc_HaveAAAMarkersReportsMarkerFaults(t *testing.T) {
 			"ssca: testdata/conditions/aaa/bad/aaa_test.go:27:6: test Test_dddddddd_None: no // Assert marker [HaveAAAMarkers]",
 			"ssca: testdata/conditions/aaa/bad/aaa_test.go:32:2: test Test_eeeeeeee_Late: // Act after // Assert [HaveAAAMarkers]",
 		}},
-		{"good", "./testdata/conditions/aaa/good/...", nil},
+		{"good", "./testdata/conditions/aaa/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Tests().Must().HaveAAAMarkers().Check(rec)
@@ -96,7 +96,7 @@ func Test_demdvhpc_HaveAAAMarkersReportsMarkerFaults(t *testing.T) {
 func Test_yvmam7f1_HaveAAAMarkersWantsEveryMarkerInACaseLiteral(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/table/bad/...", []string{
+		{"bad", "./testdata/conditions/table/bad", []string{
 			"ssca: testdata/conditions/table/bad/table_test.go:6:2: test Test_aaaaaaaa_ActOutside: // Arrange outside the t.Run literal [HaveAAAMarkers]",
 			"ssca: testdata/conditions/table/bad/table_test.go:9:3: test Test_aaaaaaaa_ActOutside: // Act outside the t.Run literal [HaveAAAMarkers]",
 			"ssca: testdata/conditions/table/bad/table_test.go:21:2: test Fuzz_bbbbbbbb_AssertOutside: // Arrange outside the f.Fuzz literal [HaveAAAMarkers]",
@@ -104,14 +104,14 @@ func Test_yvmam7f1_HaveAAAMarkersWantsEveryMarkerInACaseLiteral(t *testing.T) {
 			"ssca: testdata/conditions/table/bad/table_test.go:33:2: test Test_cccccccc_ArrangeOutside: // Arrange outside the t.Run literal [HaveAAAMarkers]",
 			"ssca: testdata/conditions/table/bad/table_test.go:48:2: test Test_dddddddd_RunInsideOtherCalls: // Arrange outside the t.Run literal [HaveAAAMarkers]",
 		}},
-		{"good", "./testdata/conditions/table/good/...", nil},
+		{"good", "./testdata/conditions/table/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Tests().Must().HaveAAAMarkers().Check(rec)
@@ -125,7 +125,7 @@ func Test_yvmam7f1_HaveAAAMarkersWantsEveryMarkerInACaseLiteral(t *testing.T) {
 func Test_xy4pfscg_HaveAAAMarkersJudgesEachCaseLiteral(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/subtests/bad/...", []string{
+		{"bad", "./testdata/conditions/subtests/bad", []string{
 			"ssca: testdata/conditions/subtests/bad/subtests_test.go:11:18: test Test_aaaaaaaa_SecondUnmarked: no // Act marker in the t.Run literal [HaveAAAMarkers]",
 			"ssca: testdata/conditions/subtests/bad/subtests_test.go:11:18: test Test_aaaaaaaa_SecondUnmarked: no // Arrange marker in the t.Run literal [HaveAAAMarkers]",
 			"ssca: testdata/conditions/subtests/bad/subtests_test.go:11:18: test Test_aaaaaaaa_SecondUnmarked: no // Assert marker in the t.Run literal [HaveAAAMarkers]",
@@ -135,14 +135,14 @@ func Test_xy4pfscg_HaveAAAMarkersJudgesEachCaseLiteral(t *testing.T) {
 			"ssca: testdata/conditions/subtests/bad/subtests_test.go:47:4: test Test_dddddddd_NestedSplit: // Assert more than once [HaveAAAMarkers]",
 			"ssca: testdata/conditions/subtests/bad/subtests_test.go:54:9: test Fuzz_eeeeeeee_Missing: no // Arrange marker in the f.Fuzz literal [HaveAAAMarkers]",
 		}},
-		{"good", "./testdata/conditions/subtests/good/...", nil},
+		{"good", "./testdata/conditions/subtests/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Tests().Must().HaveAAAMarkers().Check(rec)
@@ -162,7 +162,7 @@ func Test_dfk611fv_TestsJudgesLowerCaseByTheFirstRune(t *testing.T) {
 		"go.mod":    "module runes\n\ngo 1.27\n",
 		"a_test.go": "package runes\n\nimport \"testing\"\n\nfunc Testé(t *testing.T) {}\n\nfunc TestÉtat(t *testing.T) {}\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Tests().Must().HaveAAAMarkers().Check(rec)
@@ -185,7 +185,7 @@ func Test_rz1fpv4e_HaveAAAMarkersJudgesCasesRunThroughHelpers(t *testing.T) {
 	// method each passes it to t.Run; direct calls its literal itself, so that is no case. A t.Run in
 	// a literal that run runs belongs to that literal, and a function without a body runs no case.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/helpers/...")
+	code := loaded(t, ssca.Module("./testdata/helpers"))
 
 	// Act
 	code.Tests().Must().HaveAAAMarkers().Check(rec)
@@ -200,7 +200,7 @@ func Test_rz1fpv4e_HaveAAAMarkersJudgesCasesRunThroughHelpers(t *testing.T) {
 func Test_ev4mprty_NotSkipReportsSkipsOfTestsAndTheirHelpers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/skip/bad/...", []string{
+		{"bad", "./testdata/conditions/skip/bad", []string{
 			"ssca: testdata/conditions/skip/bad/skip_test.go:6:2: test Test_aaaaaaaa_Direct skips [NotSkip]",
 			"ssca: testdata/conditions/skip/bad/skip_test.go:10:2: test Test_bbbbbbbb_Formatted skips [NotSkip]",
 			"ssca: testdata/conditions/skip/bad/skip_test.go:23:3: test Test_eeeeeeee_InCase skips [NotSkip]",
@@ -208,14 +208,14 @@ func Test_ev4mprty_NotSkipReportsSkipsOfTestsAndTheirHelpers(t *testing.T) {
 			"ssca: testdata/conditions/skip/bad/skip_test.go:35:33: test Test_dddddddd_SameHelper skips in skip.requireIt [NotSkip]",
 			"ssca: testdata/conditions/skip/bad/skip_test.go:40:27: test Test_ffffffff_Method skips in skip.fixture.need [NotSkip]",
 		}},
-		{"good", "./testdata/conditions/skip/good/...", nil},
+		{"good", "./testdata/conditions/skip/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Tests().Must().NotSkip().Check(rec)
@@ -228,13 +228,13 @@ func Test_ev4mprty_NotSkipReportsSkipsOfTestsAndTheirHelpers(t *testing.T) {
 
 func Test_ksb5kgxa_AllowingSkipAllowsOneFunctionsSkips(t *testing.T) {
 	t.Parallel()
-	const bad = "./testdata/conditions/skip/bad/..."
+	const bad = "./testdata/conditions/skip/bad"
 	const chain = `ssca: Tests().Must().NotSkip()`
 	cases := []struct {
-		name    string
-		pattern string
-		rule    func(ssca.Code) ssca.TestRule
-		want    []string
+		name   string
+		module string
+		rule   func(ssca.Code) ssca.TestRule
+		want   []string
 	}{
 		{"allowed helper and method", bad, func(c ssca.Code) ssca.TestRule {
 			return c.Tests().Must().NotSkip().AllowingSkip("skip.requireIt", "the tool").AllowingSkip("skip.fixture.need", "the method")
@@ -248,7 +248,7 @@ func Test_ksb5kgxa_AllowingSkipAllowsOneFunctionsSkips(t *testing.T) {
 				AllowingSkip("skip.Test_bbbbbbbb_Formatted", "formatted").AllowingSkip("skip.Test_eeeeeeee_InCase", "a case").
 				AllowingSkip("skip.requireIt", "the tool").AllowingSkip("skip.fixture.need", "the method")
 		}, nil},
-		{"stale on ssca's own tests", "./...", func(c ssca.Code) ssca.TestRule {
+		{"stale on ssca's own tests", ".", func(c ssca.Code) ssca.TestRule {
 			return c.Tests().Must().NotSkip().AllowingSkip("10kpm/ssca_test.requireTool", "no such skip")
 		}, []string{
 			chain + `.AllowingSkip("10kpm/ssca_test.requireTool", "no such skip"): AllowingSkip("10kpm/ssca_test.requireTool", "no such skip"): stale: no test judged skips in 10kpm/ssca_test.requireTool [NotSkip]`,
@@ -274,7 +274,7 @@ func Test_ksb5kgxa_AllowingSkipAllowsOneFunctionsSkips(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			tc.rule(code).Check(rec)
@@ -290,7 +290,7 @@ func Test_h6dqw8rn_NotSkipSeesSkipsThroughFunctionValues(t *testing.T) {
 	// Arrange: testdata/skips/values takes Skip and SkipNow as method values, kept in a variable,
 	// passed to a call or returned by a helper, and takes the helper requireTool as a value.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/skips/values/...")
+	code := loaded(t, ssca.Module("./testdata/skips/values"))
 
 	// Act
 	code.Tests().Must().NotSkip().Check(rec)
@@ -347,7 +347,7 @@ func Test_nk5a95zc_NotSkipFollowsHelpersIntoTheModulesOtherPackages(t *testing.T
 func Test_mh2m90mp_HaveOneActReportsActPhasesOfOtherThanOneOperation(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/act/bad/...", []string{
+		{"bad", "./testdata/conditions/act/bad", []string{
 			"ssca: testdata/conditions/act/bad/act_test.go:8:2: test Test_aaaaaaaa_Two: the Act phase holds 2 statements, want one [HaveOneAct]",
 			"ssca: testdata/conditions/act/bad/act_test.go:20:2: test Test_bbbbbbbb_None: the Act phase holds 0 statements, want one [HaveOneAct]",
 			"ssca: testdata/conditions/act/bad/act_test.go:31:2: test Test_cccccccc_Loop: the Act is no assignment, var declaration or call [HaveOneAct]",
@@ -364,14 +364,14 @@ func Test_mh2m90mp_HaveOneActReportsActPhasesOfOtherThanOneOperation(t *testing.
 			"ssca: testdata/conditions/act/bad/act_test.go:164:2: test Test_qqqqqqqq_LiteralInAVarDeclaration: the Act calls a function literal [HaveOneAct]",
 			"ssca: testdata/conditions/act/bad/act_test.go:174:2: test Test_rrrrrrrr_ConstDeclaration: the Act is no assignment, var declaration or call [HaveOneAct]",
 		}},
-		{"good", "./testdata/conditions/act/good/...", nil},
+		{"good", "./testdata/conditions/act/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Tests().Must().HaveOneAct().Check(rec)
@@ -385,7 +385,7 @@ func Test_mh2m90mp_HaveOneActReportsActPhasesOfOtherThanOneOperation(t *testing.
 func Test_fx6ze2je_HaveAssertionReportsAssertPhasesThatCannotFail(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/assert/bad/...", []string{
+		{"bad", "./testdata/conditions/assert/bad", []string{
 			"ssca: testdata/conditions/assert/bad/assert_test.go:10:2: test Test_aaaaaaaa_Empty: the Assert phase holds no statement that can fail the test [HaveAssertion]",
 			"ssca: testdata/conditions/assert/bad/assert_test.go:19:2: test Test_bbbbbbbb_LogOnly: the Assert phase holds no statement that can fail the test [HaveAssertion]",
 			"ssca: testdata/conditions/assert/bad/assert_test.go:28:2: test Test_cccccccc_Nothing: the Assert phase holds no statement that can fail the test [HaveAssertion]",
@@ -398,14 +398,14 @@ func Test_fx6ze2je_HaveAssertionReportsAssertPhasesThatCannotFail(t *testing.T) 
 			"ssca: testdata/conditions/assert/bad/assert_test.go:98:2: test Test_kkkkkkkk_GoStatement: the Assert phase holds no statement that can fail the test [HaveAssertion]",
 			"ssca: testdata/conditions/assert/bad/assert_test.go:108:3: test Test_mmmmmmmm_LiteralInCase: the Assert phase in the t.Run literal holds no statement that can fail the test [HaveAssertion]",
 		}},
-		{"good", "./testdata/conditions/assert/good/...", nil},
+		{"good", "./testdata/conditions/assert/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Tests().Must().HaveAssertion().Check(rec)
@@ -419,21 +419,21 @@ func Test_fx6ze2je_HaveAssertionReportsAssertPhasesThatCannotFail(t *testing.T) 
 func Test_phpjs9dt_HaveAssertionReportsReturnsBeforeTheAssert(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/early/bad/...", []string{
+		{"bad", "./testdata/conditions/early/bad", []string{
 			"ssca: testdata/conditions/early/bad/early_test.go:9:3: test Test_aaaaaaaa_ReturnInArrange: a return before the // Assert marker can end the test before its Assert [HaveAssertion]",
 			"ssca: testdata/conditions/early/bad/early_test.go:24:4: test Test_bbbbbbbb_ReturnInLoopOfArrange: a return before the // Assert marker can end the test before its Assert [HaveAssertion]",
 			"ssca: testdata/conditions/early/bad/early_test.go:40:3: test Test_cccccccc_ReturnInAct: a return before the // Assert marker can end the test before its Assert [HaveAssertion]",
 			"ssca: testdata/conditions/early/bad/early_test.go:51:4: test Test_dddddddd_ReturnBeforeArrangeInCase: a return before the // Assert marker in the t.Run literal can end the test before its Assert [HaveAssertion]",
 			"ssca: testdata/conditions/early/bad/early_test.go:67:4: test Test_eeeeeeee_ReturnOutsideCases: a return in the test's body, outside its case literals, can end the test before their Asserts [HaveAssertion]",
 		}},
-		{"good", "./testdata/conditions/early/good/...", nil},
+		{"good", "./testdata/conditions/early/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Tests().Must().HaveAssertion().Check(rec)
@@ -458,7 +458,7 @@ func Test_j0hvcm6h_NotSkipFollowsPackageLevelVarsIntoTheirValues(t *testing.T) {
 		"p/p_test.go": "package p_test\n\nimport (\n\t\"testing\"\n\n\t\"exportvar/p\"\n)\n\n" +
 			"func TestTool(t *testing.T) { p.RequireTool(t) }\n\nfunc TestLiteral(t *testing.T) { p.SkipLiteral(t) }\n",
 	})
-	code := ssca.Load(rec, dir+"/...")
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Tests().Must().NotSkip().Check(rec)
@@ -505,7 +505,7 @@ func Test_a4md9kgp_NotSkipReportsEverySkipNoTestIsFollowedTo(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, "./testdata/skips/unreached")
+			code := loaded(t, ssca.Module("./testdata/skips/unreached"))
 
 			// Act
 			tc.rule(code).Check(rec)
@@ -525,7 +525,7 @@ func Test_wb4jq37h_NotSkipNamesNoFunctionForAnExternalTestsOwnSkip(t *testing.T)
 		"p/p.go":      "package p\n",
 		"p/p_test.go": "package p_test\n\nimport \"testing\"\n\nfunc TestDirect(t *testing.T) { t.Skip(\"x\") }\n",
 	})
-	code := ssca.Load(rec, dir+"/...")
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Tests().Must().NotSkip().Check(rec)
@@ -543,7 +543,7 @@ func Test_j53yfwrm_HaveOneActFindsLiteralsInWhatTheActAssignsTo(t *testing.T) {
 		"a_test.go": "package lhs\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) {\n\t// Arrange\n\tgot := map[int]int{}\n\n" +
 			"\t// Act\n\tgot[func() int { return len(got) }()] = 1\n\n\t// Assert\n\tif len(got) != 1 {\n\t\tt.Errorf(\"got %v\", got)\n\t}\n}\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Tests().Must().HaveOneAct().Check(rec)
@@ -566,7 +566,7 @@ func Test_be7p0p24_HaveAssertionReadsTheAssertOfACaseClause(t *testing.T) {
 			"func TestHollow(t *testing.T) {\n\tselect {\n\tdefault:\n\t\t// Arrange\n\t\twant := 1\n\n" +
 			"\t\t// Act\n\t\tgot := want\n\n\t\t// Assert\n\t\tt.Log(got)\n\t}\n}\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Tests().Must().HaveAssertion().Check(rec)
@@ -591,7 +591,7 @@ func Test_x1j8c1nn_HaveAAAMarkersAsksAHelperAboutEachParameter(t *testing.T) {
 			"func both(t *testing.T, body func(*testing.T)) {\n\tpick(t, body, nil)\n\tpick(t, nil, body)\n}\n\n" +
 			"func TestTwo(t *testing.T) {\n\tboth(t, " + body + "\tboth(t, " + body + "}\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Tests().Must().HaveAAAMarkers().Check(rec)

@@ -25,7 +25,7 @@ func Test_p19b16vs_EmptySelectionFailsUnlessAllowed(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			selection := ssca.Load(rec, selectFixture).Packages().That().HaveNameSuffix("zzz")
+			selection := loaded(t, ssca.Module(selectFixture)).Packages().That().HaveNameSuffix("zzz")
 			if tc.allow {
 				selection = selection.AllowEmpty()
 			}
@@ -43,7 +43,7 @@ func Test_njwtbsgm_RuleWithoutConditionFails(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
-	code := ssca.Load(rec, selectFixture)
+	code := loaded(t, ssca.Module(selectFixture))
 
 	// Act
 	code.Packages().Must().Check(rec)
@@ -57,7 +57,7 @@ func Test_njwtbsgm_RuleWithoutConditionFails(t *testing.T) {
 func Test_g9svs9j8_InvalidArgumentsFailTheRule(t *testing.T) {
 	t.Parallel()
 	// NotImport("testing") alone would report the fixture's test files.
-	code := ssca.Load(t, selectFixture)
+	code := loaded(t, ssca.Module(selectFixture))
 	const several = `ssca: Files().Must().NotImport("testing").HaveNameMatching("(").NotImport("a/.../b").HaveNoVarsExcept(VarKind(0)).OnlyImport().NotCall().NotCall(" "): `
 	const one = `ssca: Files().Must().NotImport("testing").HaveNameMatching("("): `
 	const selectors = `ssca: Packages().That().HaveImportPath("").HaveImportPath("/abs").HaveImportPath("trail/").HaveImportPath("...").Must().NotImport("testing"): `
@@ -102,7 +102,7 @@ func Test_g9svs9j8_InvalidArgumentsFailTheRule(t *testing.T) {
 
 func Test_v6r32ve6_MalformedImportPathPatternsAreInvalidArguments(t *testing.T) {
 	t.Parallel()
-	code := ssca.Load(t, selectFixture)
+	code := loaded(t, ssca.Module(selectFixture))
 	cases := []struct {
 		pattern string
 		valid   bool
@@ -145,7 +145,7 @@ func Test_nxds8wsb_SelectionsAreValues(t *testing.T) {
 	// Each rule under test shares its start with a sibling derived after it: a narrowed selection, a
 	// further condition, a further invalid argument. Three steps of a kind leave room in the slice
 	// behind them, so a sibling that appended in place would overwrite the rule's last step.
-	selection := ssca.Load(t, selectFixture).Packages()
+	selection := loaded(t, ssca.Module(selectFixture)).Packages()
 	_ = selection.HaveNameSuffix("core").AllowEmpty()
 	conditions := selection.Must().HaveNoInit().HaveNoInit().HaveNoInit()
 	problems := selection.Must().HaveNameMatching("(").HaveNameMatching("[").HaveNameMatching("*")
@@ -215,7 +215,7 @@ func Test_v80rgyjq_ViolationsAreErrorfsInPositionOrder(t *testing.T) {
 	// Arrange: the conditions are chained against the order of their findings, and c.go uses
 	// time.Since before time.Now on one line, against the order of their texts.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/report/...")
+	code := loaded(t, ssca.Module("./testdata/report"))
 
 	// Act
 	code.Packages().Must().NotCall("time.Now", "time.Since").NotImport("os").Check(rec)
@@ -235,7 +235,7 @@ func Test_sparjatp_PositionsAreRelativeToTheTestDirectory(t *testing.T) {
 	// Arrange
 	t.Chdir("testdata/report")
 	rec := record(t)
-	code := ssca.Load(rec, "./...")
+	code := loaded(t)
 
 	// Act
 	code.Packages().Must().NotImport("os").Check(rec)
@@ -252,7 +252,7 @@ func Test_ebhn5h02_ViolationsIgnoreLineDirectives(t *testing.T) {
 	// Arrange: testdata/linedirective/a/Bad_Name.go starts with //line good.go:10, which would move
 	// its package clause to good.go:10 and its import to good.go:12.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/linedirective/...")
+	code := loaded(t, ssca.Module("./testdata/linedirective"))
 
 	// Act
 	code.Files().Must().HaveNameMatching(`^[a-z]+\.go$`).NotImport("os").Check(rec)
@@ -280,15 +280,15 @@ func Test_kb2kw003_LoadErrorsIgnoreLineDirectives(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
-			rec := record(t)
-			pattern := writeModule(t, map[string]string{"go.mod": goMod, "a.go": tc.file}) + "/..."
+			dir := writeModule(t, map[string]string{"go.mod": goMod, "a.go": tc.file})
 
 			// Act
-			ssca.Load(rec, pattern)
+			_, err := ssca.Load(ssca.Module(dir))
 
 			// Assert
-			if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], tc.want) || strings.Contains(rec.fatals[0], "other.go") {
-				t.Errorf("fatal failures %q, want one containing %q and no other.go", rec.fatals, tc.want)
+			wantLoadError(t, err, tc.want)
+			if err != nil && strings.Contains(err.Error(), "other.go") {
+				t.Errorf("Load: %v, want no other.go", err)
 			}
 		})
 	}
@@ -297,7 +297,7 @@ func Test_kb2kw003_LoadErrorsIgnoreLineDirectives(t *testing.T) {
 func Test_gqf3erze_ARuleReportsOnlyTheFirstReasonItProvesNothing(t *testing.T) {
 	t.Parallel()
 	// Both rules have an empty selection and no condition; the first also has an invalid argument.
-	code := ssca.Load(t, selectFixture)
+	code := loaded(t, ssca.Module(selectFixture))
 	cases := []struct {
 		name string
 		rule checker
@@ -328,7 +328,7 @@ func Test_gqf3erze_ARuleReportsOnlyTheFirstReasonItProvesNothing(t *testing.T) {
 func Test_ghw4g7y3_FailuresNameTheChainAsWritten(t *testing.T) {
 	t.Parallel()
 	// Every step of each kind, in a rule that ends in an invalid argument, so that its chain is named.
-	code := ssca.Load(t, selectFixture)
+	code := loaded(t, ssca.Module(selectFixture))
 	const regexpError = "invalid regexp: error parsing regexp: missing closing ): `(`"
 	cases := []struct {
 		name string
@@ -376,7 +376,7 @@ func Test_nn8b61by_CheckFailuresPointAtTheCaller(t *testing.T) {
 	t.Parallel()
 	// Arrange: a rule of every kind that reports violations, and one that proves nothing.
 	rec := record(t)
-	code := ssca.Load(rec, selectFixture)
+	code := loaded(t, ssca.Module(selectFixture))
 	rules := []checker{
 		code.Packages().Must().HaveNameMatching("^$"),
 		code.Files().Must().HaveNameMatching("^$"),
@@ -400,26 +400,12 @@ func Test_nn8b61by_CheckFailuresPointAtTheCaller(t *testing.T) {
 	}
 }
 
-func Test_a3tjg78p_LoadFailurePointsAtTheCaller(t *testing.T) {
-	t.Parallel()
-	// Arrange
-	rec := record(t)
-
-	// Act
-	ssca.Load(rec, "./testdata/missing")
-
-	// Assert
-	if !slices.Equal(rec.callers, []string{"10kpm/ssca_test.Test_a3tjg78p_LoadFailurePointsAtTheCaller"}) {
-		t.Errorf("failures %q are reported at %q, want the test itself", rec.fatals, rec.callers)
-	}
-}
-
 func Test_m2d9zs5d_PackagesAreReportedAtTheirFirstNonTestFile(t *testing.T) {
 	t.Parallel()
 	// Arrange: in testdata/positions, later holds z.go and a_test.go, which sorts before it;
 	// onlytests holds an in-package test file alone, xonly an external test file alone.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/positions/...")
+	code := loaded(t, ssca.Module("./testdata/positions"))
 
 	// Act
 	code.Packages().Must().HaveNameMatching("^$").Check(rec)
@@ -436,10 +422,10 @@ func Test_z0v8gjws_AnExternalTestPackageAloneIsNamedWithoutTest(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/positions/xonly holds x_test.go of package xonly_test, and nothing else.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/positions/xonly")
+	code := loaded(t, ssca.Module("./testdata/positions"))
 
 	// Act
-	code.Packages().Must().HaveNameMatching("^xonly$").Check(rec)
+	code.Packages().That().HaveImportPath("positions/xonly").Must().HaveNameMatching("^xonly$").Check(rec)
 
 	// Assert
 	wantErrors(t, rec, nil)

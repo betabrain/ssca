@@ -18,24 +18,24 @@ import (
 
 // The standard-library cache (decision nehegqjq), tested in the package: a test hands the loader a
 // GOROOT file system of its own, which counts what is opened, and caches that no other test shares.
-// Patterns are relative to this directory, where go test runs.
+// Module directories are relative to this directory, where go test runs.
 
 // stringsModule is a fixture module whose one file imports strings, whose directory in GOROOT holds
 // test files.
-const stringsModule = "../../testdata/load/prefix/..."
+const stringsModule = "../../testdata/load/prefix"
 
 func Test_gnmqewhd_SecondLoadOpensNoFileUnderGoroot(t *testing.T) {
 	t.Parallel()
 	// Arrange: a fresh cache over a counting GOROOT, warmed by one Load.
 	goroot := countingGoroot()
 	std := newStdlib(hostContext(), goroot)
-	if _, _, err := loadWith(stringsModule, std); err != nil {
+	if _, _, _, err := loadWith(stringsModule, std); err != nil {
 		t.Fatalf("first load: %v", err)
 	}
 	first := len(goroot.opened())
 
 	// Act
-	_, _, err := loadWith(stringsModule, std)
+	_, _, _, err := loadWith(stringsModule, std)
 	// Assert
 	if err != nil {
 		t.Fatalf("second load: %v", err)
@@ -52,7 +52,7 @@ func Test_zqrxyaca_GoBuildOpensNoTestFileUnderGoroot(t *testing.T) {
 	std := newStdlib(hostContext(), goroot)
 
 	// Act
-	_, _, err := loadWith(stringsModule, std)
+	_, _, _, err := loadWith(stringsModule, std)
 	// Assert
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -67,21 +67,21 @@ func Test_zqrxyaca_GoBuildOpensNoTestFileUnderGoroot(t *testing.T) {
 func Test_d9afpvqh_ImportOnlyGorootVendorsFails(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name    string
-		warm    string // a Load made before on the same cache, "" for none
-		pattern string
-		want    string
+		name string
+		warm string // a Load made before on the same cache, "" for none
+		dir  string
+		want string
 	}{
 		{
-			"fresh, beside an import of net", "", "../../testdata/load/besidenet/...",
+			"fresh, beside an import of net", "", "../../testdata/load/besidenet",
 			"golang.org/x/net/dns/dnsmessage is neither in the standard library nor in module besidenet",
 		},
 		{
-			"warm after a Load of net", "../../testdata/load/usesnet/...", "../../testdata/load/vendoredonly/...",
+			"warm after a Load of net", "../../testdata/load/usesnet", "../../testdata/load/vendoredonly",
 			"golang.org/x/net/dns/dnsmessage is neither in the standard library nor in module vendoredonly",
 		},
 		{
-			"by its directory below GOROOT/src", "", "../../testdata/load/vendorpath/...",
+			"by its directory below GOROOT/src", "", "../../testdata/load/vendorpath",
 			"vendor/golang.org/x/net/dns/dnsmessage is neither in the standard library nor in module vendorpath",
 		},
 	}
@@ -92,17 +92,17 @@ func Test_d9afpvqh_ImportOnlyGorootVendorsFails(t *testing.T) {
 			// which GOROOT vendors.
 			std := newStdlib(hostContext(), os.DirFS(build.Default.GOROOT))
 			if tc.warm != "" {
-				if _, _, err := loadWith(tc.warm, std); err != nil {
+				if _, _, _, err := loadWith(tc.warm, std); err != nil {
 					t.Fatalf("warm load: %v", err)
 				}
 			}
 
 			// Act
-			_, _, err := loadWith(tc.pattern, std)
+			_, _, _, err := loadWith(tc.dir, std)
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("load %s: %v, want an error containing %q", tc.pattern, err, tc.want)
+				t.Errorf("load %s: %v, want an error containing %q", tc.dir, err, tc.want)
 			}
 		})
 	}
@@ -153,7 +153,7 @@ func Test_axabpry3_LoadFillsTheProcessWideCache(t *testing.T) {
 	// process shares.
 
 	// Act
-	_, _, err := Load(stringsModule)
+	_, _, _, err := Load(stringsModule)
 	// Assert
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -203,65 +203,65 @@ func (c *counting) opened() []string {
 	return slices.Clone(c.names)
 }
 
-// fixtureModules returns the pattern of every module under ssca's testdata, in path order.
+// fixtureModules returns the directory of every module under ssca's testdata, in path order.
 func fixtureModules(t *testing.T) []string {
 	t.Helper()
-	var patterns []string
+	var dirs []string
 	err := filepath.WalkDir("../../testdata", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if !entry.IsDir() && entry.Name() == "go.mod" {
-			patterns = append(patterns, filepath.ToSlash(filepath.Dir(path))+"/...")
+			dirs = append(dirs, filepath.ToSlash(filepath.Dir(path)))
 		}
 		return nil
 	})
-	if err != nil || len(patterns) == 0 {
-		t.Fatalf("fixture modules: %q, %v", patterns, err)
+	if err != nil || len(dirs) == 0 {
+		t.Fatalf("fixture modules: %q, %v", dirs, err)
 	}
-	return patterns
+	return dirs
 }
 
-// loadFresh loads each pattern with a fresh cache of its own, all at once, and returns what each
+// loadFresh loads each dir with a fresh cache of its own, all at once, and returns what each
 // Load gave, rendered.
-func loadFresh(patterns []string) map[string]string {
-	return loadConcurrently(patterns, func() *stdlib { return newStdlib(hostContext(), os.DirFS(build.Default.GOROOT)) })
+func loadFresh(dirs []string) map[string]string {
+	return loadConcurrently(dirs, func() *stdlib { return newStdlib(hostContext(), os.DirFS(build.Default.GOROOT)) })
 }
 
-// loadAtOnce loads every pattern at once on std and returns what each Load gave, rendered.
-func loadAtOnce(patterns []string, std *stdlib) map[string]string {
-	return loadConcurrently(patterns, func() *stdlib { return std })
+// loadAtOnce loads every dir at once on std and returns what each Load gave, rendered.
+func loadAtOnce(dirs []string, std *stdlib) map[string]string {
+	return loadConcurrently(dirs, func() *stdlib { return std })
 }
 
-func loadConcurrently(patterns []string, cache func() *stdlib) map[string]string {
-	rendered := make([]string, len(patterns))
+func loadConcurrently(dirs []string, cache func() *stdlib) map[string]string {
+	rendered := make([]string, len(dirs))
 	var wg sync.WaitGroup
-	for i, pattern := range patterns {
-		wg.Go(func() { rendered[i] = loadRendered(pattern, cache()) })
+	for i, dir := range dirs {
+		wg.Go(func() { rendered[i] = loadRendered(dir, cache()) })
 	}
 	wg.Wait()
 	results := map[string]string{}
-	for i, pattern := range patterns {
-		results[pattern] = rendered[i]
+	for i, dir := range dirs {
+		results[dir] = rendered[i]
 	}
 	return results
 }
 
-// loadInOrder loads the patterns one after another on std and returns what each Load gave,
+// loadInOrder loads the dirs one after another on std and returns what each Load gave,
 // rendered.
-func loadInOrder(patterns []string, std *stdlib) map[string]string {
+func loadInOrder(dirs []string, std *stdlib) map[string]string {
 	results := map[string]string{}
-	for _, pattern := range patterns {
-		results[pattern] = loadRendered(pattern, std)
+	for _, dir := range dirs {
+		results[dir] = loadRendered(dir, std)
 	}
 	return results
 }
 
-// loadRendered loads pattern on std and writes what Load returned as text: its error, or each
+// loadRendered loads dir on std and writes what Load returned as text: its error, or each
 // package with its files, their imports and whether each is of the standard library, and the object
 // of every identifier and the type and value of every expression, by position.
-func loadRendered(pattern string, std *stdlib) string {
-	module, _, err := loadWith(pattern, std)
+func loadRendered(dir string, std *stdlib) string {
+	module, _, _, err := loadWith(dir, std)
 	if err != nil {
 		return "error: " + err.Error()
 	}

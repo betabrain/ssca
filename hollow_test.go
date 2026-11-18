@@ -18,10 +18,10 @@ func Test_af343ayp_NotSkipSeesSkipsThroughInterfaces(t *testing.T) {
 	// parameter's constraint, and an interface whose method the module implements with a skip; its
 	// last test calls an interface's method that skips nowhere.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/hollow/skips")
+	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().Must().NotSkip().Check(rec)
+	code.Tests().That().InPackage("hollow/skips").Must().NotSkip().Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
@@ -37,10 +37,10 @@ func Test_x8kv6hy8_HaveAssertionReportsGoto(t *testing.T) {
 	// Arrange: testdata/hollow/gotos jumps past the Act and the Assert in a test's body and in a
 	// subtest's; its last test has no goto.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/hollow/gotos")
+	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().Must().HaveAssertion().Check(rec)
+	code.Tests().That().InPackage("hollow/gotos").Must().HaveAssertion().Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
@@ -58,7 +58,7 @@ func Test_wrk2vq9p_HaveAssertionReportsDeferredRecover(t *testing.T) {
 	// recover; neither is reported. Of its packages, the tests' binary holds stop's non-test file,
 	// which recovers, and neither stop's test file nor apart, which recover too.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/hollow/recovers/...")
+	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
 	code.Tests().That().InPackage("hollow/recovers").Must().HaveAssertion().Check(rec)
@@ -88,10 +88,10 @@ func Test_p2bt20gj_HaveAssertionCountsOnlyTheTestsOwnTestingValue(t *testing.T) 
 	// testing.TB, a name bound to such a conversion, and a fuzz target's own F; the last converts t
 	// and calls nothing.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/hollow/values")
+	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().Must().HaveAssertion().Check(rec)
+	code.Tests().That().InPackage("hollow/values").Must().HaveAssertion().Check(rec)
 
 	// Assert
 	wantErrors(t, rec, []string{
@@ -108,10 +108,10 @@ func Test_e830qm9s_HaveAssertionReportsEveryWriteOfATestingValue(t *testing.T) {
 	// redeclares a case's t, and assigns a name bound to t and a package-level testing var; its
 	// last two tests bind names to t and shadow it, and write nothing.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/hollow/writes")
+	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().Must().HaveAssertion().Check(rec)
+	code.Tests().That().InPackage("hollow/writes").Must().HaveAssertion().Check(rec)
 
 	// Assert
 	const writes = "ssca: testdata/hollow/writes/writes_test.go:"
@@ -135,10 +135,10 @@ func Test_r2v7mecm_CaseHelpersCallTheirBodyWithTheCasesOwnValue(t *testing.T) {
 	// that is not the test's own.
 	// Its last two tests hand theirs to helpers that run them as cases.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/hollow/cases")
+	code := loaded(t, ssca.Module("./testdata/hollow"))
 
 	// Act
-	code.Tests().Must().HaveOneAct().HaveAssertion().Check(rec)
+	code.Tests().That().InPackage("hollow/cases").Must().HaveOneAct().HaveAssertion().Check(rec)
 
 	// Assert
 	const cases = "ssca: testdata/hollow/cases/cases_test.go:"

@@ -13,14 +13,14 @@ import (
 // a body in a package the compiler is given whole, and two import paths that differ only in case.
 
 // checkBuild records what go build or go test would reject in the packages a Load builds beyond
-// the type-checker's errors: the matched packages with their test files, and the packages of the
+// the type-checker's errors: the walked packages with their test files, and the packages of the
 // module they import with their non-test files.
-func (l *loader) checkBuild(matched []*dir) {
+func (l *loader) checkBuild(walked []*dir) {
 	paths := slices.Sorted(maps.Keys(l.dirs))
 	for _, path := range paths {
 		d := l.dirs[path]
 		files := d.files
-		if slices.Contains(matched, d) {
+		if slices.Contains(walked, d) {
 			files = slices.Concat(d.files, d.tests)
 			for _, file := range d.xtests {
 				l.importsOfPrograms(d, file)

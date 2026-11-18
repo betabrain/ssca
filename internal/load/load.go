@@ -1,12 +1,15 @@
-// Package load is ssca's edge: it resolves a pattern against the working directory, reads the
-// module's go.mod, picks the files with go/build (cgo disabled), parses them with go/parser and
-// type-checks them with go/types, the standard library from GOROOT's source, once per process and
-// shared by every Load (stdlib.go). It is the only package of ssca that touches the file system,
+// Package load is ssca's edge: it finds a module's root from the working directory, reads its
+// go.mod, walks its directories, picks the files with go/build (cgo disabled), parses them with
+// go/parser and type-checks them with go/types, the standard library from GOROOT's source. The
+// standard library and the modules loaded against it are kept once per process and shared by
+// every Load (stdlib.go, cache.go). It is the only package of ssca that touches the file system,
 // and it runs no program.
 package load
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -27,15 +30,20 @@ import (
 	"10kpm/ssca/internal/model"
 )
 
-// Load loads the packages pattern names, relative to the working directory: a directory, or a
-// directory and every directory below it with "/...", skipping directories named testdata or
-// vendor, starting with "." or "_", nested modules, and those go.mod ignores. It returns every
-// error it finds, each naming its position in the file as it is, whatever //line directives say,
-// joined. With the module it returns an importer that goes on resolving
-// import paths as the module's files import them, a package the Load did not check included. A
-// package of a module that go.mod requires is opaque (requires.go).
-func Load(pattern string) (model.Module, types.Importer, error) {
-	return loadWith(pattern, hostStdlib())
+// Load loads a whole module: with dir "", the module the working directory lies in, found by
+// walking up from it to the nearest directory that holds a go.mod; else the module whose root is
+// dir, relative to the working directory or absolute, which must hold the module's go.mod. It
+// loads every package of the module, in its root and every directory below it but those named
+// testdata or vendor, starting with "." or "_", holding a nested module, or ignored by go.mod,
+// each with its test files. With the module it returns an importer that goes on resolving import
+// paths as the module's files import them, a package the Load did not check included, and the
+// function that names a file of the module, given by its absolute path, relative to the working
+// directory. Its error joins every problem it found, each once, every file named relative to the
+// working directory and every position as the file holds it, whatever //line directives say. A
+// package of a module that go.mod requires is opaque (requires.go). A module is loaded once per
+// process while its files are unchanged, and a load that failed fails again (cache.go).
+func Load(dir string) (model.Module, types.Importer, func(string) string, error) {
+	return loadCached(dir, hostStdlib())
 }
 
 // hostContext is the build configuration of the host, with cgo disabled.
@@ -48,48 +56,142 @@ func hostContext() build.Context {
 // hostStdlib is the standard library of the host's configuration that every Load shares.
 func hostStdlib() *stdlib { return stdlibs.of(hostContext()) }
 
-// loadWith loads pattern as Load does, taking the standard library from std. Nothing of the
-// module is kept in std: its packages, files and type information are built anew.
-func loadWith(pattern string, std *stdlib) (model.Module, types.Importer, error) {
+// loadCached loads dir as Load does, against std and through the modules std keeps.
+func loadCached(dir string, std *stdlib) (model.Module, types.Importer, func(string) string, error) {
+	return loadThrough(dir, std, std.loaded)
+}
+
+// loadWith loads dir as Load does, against std, but anew: it neither takes nor keeps a module std
+// keeps, so its packages, files and type information are built anew.
+func loadWith(dir string, std *stdlib) (model.Module, types.Importer, func(string) string, error) {
+	return loadThrough(dir, std, func(_ moduleKey, load func() result) result { return load() })
+}
+
+// loadThrough finds and walks the module of dir and loads it through cache, which runs load for a
+// key it does not hold. The errors of a load name files by their absolute paths until they are
+// returned, so that one load serves every working directory.
+func loadThrough(dir string, std *stdlib, cache func(key moduleKey, load func() result) result) (model.Module, types.Importer, func(string) string, error) {
 	wd, err := os.Getwd()
 	if err != nil {
-		return model.Module{}, nil, fmt.Errorf("working directory: %w", err)
+		return model.Module{}, nil, nil, fmt.Errorf("working directory: %w", err)
 	}
-	base, recursive := strings.CutSuffix(pattern, "/...")
-	if pattern == "..." {
-		base, recursive = ".", true
+	rel := relativeTo(wd)
+	root, goMod, err := findRoot(wd, dir, rel)
+	if err != nil {
+		return model.Module{}, nil, rel, err
 	}
-	if !filepath.IsAbs(base) {
-		base = filepath.Join(wd, base)
+	l := newLoader(root, std)
+	if goModErr := l.readGoMod(goMod); goModErr != nil {
+		return model.Module{}, nil, rel, relative(goModErr, root, rel)
 	}
-	base = filepath.Clean(base)
-	l := &loader{
-		fset: token.NewFileSet(), wd: wd, ctxt: hostContext(), std: std, checked: map[string]*types.Package{},
+	dirs, fingerprint, err := l.walk()
+	if err != nil {
+		return model.Module{}, nil, rel, relative(err, root, rel)
+	}
+	r := cache(moduleKey{root: root, fingerprint: fingerprint}, func() result { return l.loadDirs(dirs) })
+	if r.err != nil {
+		return model.Module{}, nil, rel, relative(r.err, root, rel)
+	}
+	return r.module, r.imports, rel, nil
+}
+
+// findRoot returns the absolute path of the root of the module dir names, as Load reads dir, and
+// its go.mod's text. Its errors name directories relative to the working directory, by rel.
+func findRoot(wd, dir string, rel func(string) string) (root, goMod string, err error) {
+	if dir == "" {
+		return walkUp(wd, rel)
+	}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(wd, dir)
+	}
+	dir = filepath.Clean(dir)
+	info, err := os.Stat(dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", "", fmt.Errorf("directory %s does not exist", rel(dir))
+	case err != nil:
+		return "", "", fmt.Errorf("stat %s: %w", rel(dir), err)
+	case !info.IsDir():
+		return "", "", fmt.Errorf("%s is not a directory", rel(dir))
+	}
+	goMod, found, err := readGoModOf(dir, rel)
+	switch {
+	case err != nil:
+		return "", "", err
+	case found:
+		return dir, goMod, nil
+	}
+	above, _, err := walkUp(dir, rel)
+	if err != nil {
+		return "", "", err
+	}
+	return "", "", fmt.Errorf("%s is no module root: the root of the module that holds it is %s", rel(dir), rel(above))
+}
+
+// walkUp returns the nearest directory at or above start that holds a go.mod, and its text.
+func walkUp(start string, rel func(string) string) (root, goMod string, err error) {
+	for current := start; ; {
+		text, found, err := readGoModOf(current, rel)
+		if err != nil {
+			return "", "", err
+		}
+		if found {
+			return current, text, nil
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return "", "", fmt.Errorf("no go.mod in %s or any directory above it", rel(start))
+		}
+		current = parent
+	}
+}
+
+// readGoModOf reads the go.mod of directory; found is false when it holds none.
+func readGoModOf(directory string, rel func(string) string) (text string, found bool, err error) {
+	goMod := filepath.Join(directory, "go.mod")
+	data, err := os.ReadFile(goMod) //nolint:gosec // reading the module the test names is the loader's job
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", false, nil
+	case err != nil:
+		return "", false, fmt.Errorf("read %s: %w", rel(goMod), err)
+	default:
+		return string(data), true, nil
+	}
+}
+
+// relativeTo returns the function that names a path relative to wd, slash-separated: the path
+// itself, slash-separated, where it has no such name.
+func relativeTo(wd string) func(string) string {
+	return func(path string) string {
+		if rel, err := filepath.Rel(wd, path); err == nil {
+			return filepath.ToSlash(rel)
+		}
+		return filepath.ToSlash(path)
+	}
+}
+
+func newLoader(root string, std *stdlib) *loader {
+	return &loader{
+		fset: token.NewFileSet(), root: root, ctxt: hostContext(), std: std, checked: map[string]*types.Package{},
 		variants: map[string]*types.Package{}, busy: map[string]bool{}, standard: map[string]bool{},
 		dirs: map[string]*dir{}, opaque: map[token.Pos]bool{},
 	}
-	if !isDir(base) {
-		return model.Module{}, nil, fmt.Errorf("directory %s does not exist", l.rel(base))
-	}
-	if moduleErr := l.findModule(base); moduleErr != nil {
-		return model.Module{}, nil, moduleErr
-	}
-	dirs, err := l.directories(base, recursive)
-	if err != nil {
-		return model.Module{}, nil, err
-	}
-	module, err := l.load(pattern, dirs)
-	if err != nil {
-		return model.Module{}, nil, err
-	}
-	return module, &importer{l: l}, nil
 }
 
-// loader holds the state of one Load and of its importer; nothing survives them but what std
-// keeps.
+// loadDirs loads the module from the directories its walk found.
+func (l *loader) loadDirs(dirs []string) result {
+	module, err := l.load(dirs)
+	if err != nil {
+		return result{err: err}
+	}
+	return result{module: module, imports: &importer{l: l}}
+}
+
+// loader holds the state of one load of a module and of its importer, which std keeps with the
+// module (cache.go). It names every file by its absolute path.
 type loader struct {
 	fset     *token.FileSet
-	wd       string
 	ctxt     build.Context
 	std      *stdlib
 	root     string // the module's directory
@@ -140,36 +242,14 @@ type dir struct {
 	unparsed, complete bool
 }
 
-func (l *loader) rel(path string) string {
-	if rel, err := filepath.Rel(l.wd, path); err == nil {
-		return filepath.ToSlash(rel)
-	}
-	return filepath.ToSlash(path)
-}
-
-// findModule finds the go.mod at or above start and reads the module path and go version.
-func (l *loader) findModule(start string) error {
-	for current := start; ; {
-		data, err := os.ReadFile(filepath.Join(current, "go.mod")) //nolint:gosec // reading the module the test names is the loader's job
-		if err == nil {
-			l.root = current
-			return l.readGoMod(current, string(data))
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("read %s: %w", l.rel(filepath.Join(current, "go.mod")), err)
-		}
-		parent := filepath.Dir(current)
-		if parent == current {
-			return fmt.Errorf("no go.mod in %s or any directory above it", l.rel(start))
-		}
-		current = parent
-	}
-}
+// name is how the loader names a path in what it reports: absolute and slash-separated, until
+// Load names it relative to the working directory.
+func (l *loader) name(path string) string { return filepath.ToSlash(path) }
 
 // readGoMod reads go.mod's module path, its go version, the paths of the modules it requires and
 // the directories it ignores, by lines and in blocks; it ignores every other directive. A
 // parenthesis is a token of its own, as go reads it: require( opens a block.
-func (l *loader) readGoMod(dir, text string) error {
+func (l *loader) readGoMod(text string) error {
 	block := ""
 	for _, line := range strings.Split(text, "\n") {
 		line, _, _ = strings.Cut(line, "//")
@@ -195,7 +275,7 @@ func (l *loader) readGoMod(dir, text string) error {
 		}
 	}
 	if l.path == "" {
-		return fmt.Errorf("%s: no module line", l.rel(filepath.Join(dir, "go.mod")))
+		return fmt.Errorf("%s: no module line", l.name(filepath.Join(l.root, "go.mod")))
 	}
 	return nil
 }
@@ -212,24 +292,28 @@ func unquoted(fields []string) []string {
 	return out
 }
 
-// directories lists base, and with recursive every directory below it that the pattern reaches:
-// base too only when go.mod does not ignore it.
-func (l *loader) directories(base string, recursive bool) ([]string, error) {
-	if !recursive {
-		return []string{base}, nil
-	}
-	var dirs []string
-	err := filepath.WalkDir(base, func(path string, entry fs.DirEntry, err error) error {
+// walk lists the module's root and every directory below it that a Load reaches, skipping those
+// named testdata or vendor, starting with "." or "_", holding a nested module's go.mod, and those
+// go.mod ignores, each with everything below it. It fingerprints the files of the directories it
+// lists, go.mod's included, by their paths, sizes, modes and modification times.
+func (l *loader) walk() (dirs []string, fingerprint string, err error) {
+	var files strings.Builder
+	err = filepath.WalkDir(l.root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if !entry.IsDir() {
+			info, err := entry.Info()
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(&files, "%q %d %v %d\n", path, info.Size(), info.Mode(), info.ModTime().UnixNano())
 			return nil
 		}
 		if l.ignored(path) {
 			return filepath.SkipDir
 		}
-		if path != base {
+		if path != l.root {
 			name := entry.Name()
 			if name == "testdata" || name == "vendor" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
 				return filepath.SkipDir
@@ -242,9 +326,10 @@ func (l *loader) directories(base string, recursive bool) ([]string, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("walk %s: %w", l.rel(base), err)
+		return nil, "", fmt.Errorf("walk %s: %w", l.name(l.root), err)
 	}
-	return dirs, nil
+	sum := sha256.Sum256([]byte(files.String()))
+	return dirs, hex.EncodeToString(sum[:]), nil
 }
 
 // ignored reports whether go.mod's ignore directives name directory, a directory of the module, or
@@ -282,41 +367,43 @@ func (l *loader) inModule(path string) bool {
 	return path == l.path || strings.HasPrefix(path, l.path+"/")
 }
 
-func (l *loader) load(pattern string, dirs []string) (model.Module, error) {
-	var matched []*dir
+// load parses and type-checks the packages of dirs, the directories the walk found, as go test
+// builds them: each package with its test files.
+func (l *loader) load(dirs []string) (model.Module, error) {
+	var walked []*dir
 	for _, directory := range dirs {
 		d, found := l.parseDir(l.importPath(directory), directory)
 		if found {
-			matched = append(matched, d)
+			walked = append(walked, d)
 		}
 	}
 	if len(l.errs) > 0 {
 		return model.Module{}, l.joined()
 	}
-	if len(matched) == 0 {
-		return model.Module{}, fmt.Errorf("pattern %q matches no packages", pattern)
+	if len(walked) == 0 {
+		return model.Module{}, fmt.Errorf("module %s holds no package", l.path)
 	}
-	slices.SortFunc(matched, func(a, b *dir) int { return strings.Compare(a.path, b.path) })
-	for _, d := range matched {
+	slices.SortFunc(walked, func(a, b *dir) int { return strings.Compare(a.path, b.path) })
+	for _, d := range walked {
 		l.checkVariants(d)
 	}
-	l.checkBuild(matched)
+	l.checkBuild(walked)
 	if len(l.errs) > 0 {
 		return model.Module{}, l.joined()
 	}
-	packages := make([]model.Package, 0, len(matched))
-	for _, d := range matched {
+	packages := make([]model.Package, 0, len(walked))
+	for _, d := range walked {
 		packages = append(packages, l.modelOf(d))
 	}
-	return model.NewModule(l.fset, packages, l.imported(matched), l.standard), nil
+	return model.NewModule(l.fset, packages, l.imported(walked), l.standard), nil
 }
 
-// imported returns the packages of the module that the loader checked and are not matched, the
-// ones the matched packages import, directly or not, with their non-test files, by import path.
-func (l *loader) imported(matched []*dir) []model.Package {
+// imported returns the packages of the module that the loader checked and did not walk to, the
+// ones the walked packages import, directly or not, with their non-test files, by import path.
+func (l *loader) imported(walked []*dir) []model.Package {
 	var out []model.Package
 	for path, d := range l.dirs {
-		if slices.Contains(matched, d) {
+		if slices.Contains(walked, d) {
 			continue
 		}
 		files := make([]model.File, 0, len(d.files))
@@ -354,14 +441,14 @@ func (l *loader) parseDir(path, directory string) (*dir, bool) {
 		return nil, false
 	}
 	if err != nil {
-		l.errs = append(l.errs, fmt.Errorf("%s: %w", l.rel(directory), err))
+		l.errs = append(l.errs, fmt.Errorf("%s: %w", l.name(directory), err))
 		return nil, false
 	}
 	// go/build names a package of external test files alone by them, without the _test suffix.
 	d := &dir{path: path, name: pkg.Name}
-	d.files = l.parseFiles(directory, pkg.GoFiles, parser.ParseComments, l.rel)
-	d.tests = l.parseFiles(directory, pkg.TestGoFiles, parser.ParseComments, l.rel)
-	d.xtests = l.parseFiles(directory, pkg.XTestGoFiles, parser.ParseComments, l.rel)
+	d.files = l.parseFiles(directory, pkg.GoFiles, parser.ParseComments, l.name)
+	d.tests = l.parseFiles(directory, pkg.TestGoFiles, parser.ParseComments, l.name)
+	d.xtests = l.parseFiles(directory, pkg.XTestGoFiles, parser.ParseComments, l.name)
 	d.unparsed = len(d.files) < len(pkg.GoFiles)
 	d.complete = len(slices.Concat(pkg.CgoFiles, pkg.CFiles, pkg.CXXFiles, pkg.MFiles, pkg.FFiles, pkg.SFiles,
 		pkg.SysoFiles, pkg.SwigFiles, pkg.SwigCXXFiles)) == 0
@@ -412,7 +499,7 @@ func (l *loader) parseFiles(directory string, names []string, mode parser.Mode, 
 		path := filepath.Join(directory, name)
 		src, err := os.ReadFile(path) //nolint:gosec // reading the files the test names is the loader's job
 		if err != nil {
-			l.errs = append(l.errs, fmt.Errorf("read %s: %w", l.rel(path), err))
+			l.errs = append(l.errs, fmt.Errorf("read %s: %w", l.name(path), err))
 			continue
 		}
 		file, err := parser.ParseFile(l.fset, display(path), src, mode|parser.SkipObjectResolution)
@@ -498,7 +585,7 @@ func (l *loader) importsUnparsed(files []*ast.File, pos token.Pos) bool {
 	return false
 }
 
-// checkVariants type-checks a matched package as go test builds it: the package, the package with
+// checkVariants type-checks a walked package as go test builds it: the package, the package with
 // its in-package test files, and its external test package against the latter.
 func (l *loader) checkVariants(d *dir) {
 	under, err := l.Import(d.path)
@@ -563,7 +650,7 @@ func reaches(l *loader, pkg *types.Package, target string) bool {
 	return walk(pkg)
 }
 
-// modelOf returns the model of a matched package: its non-test files with the type information of
+// modelOf returns the model of a walked package: its non-test files with the type information of
 // the package as they build it, which go doc shows and a caller imports, its in-package test files
 // with that of the variant they join, and its external test files with their package's.
 func (l *loader) modelOf(d *dir) model.Package {
@@ -694,9 +781,4 @@ func (l *loader) nestedModule(directory string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-func isDir(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.IsDir()
 }

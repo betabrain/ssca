@@ -9,7 +9,7 @@ import (
 func Test_ya9qxgzn_ExportExactlyPinsTopLevelNames(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/exports/bad/...", []string{
+		{"bad", "./testdata/conditions/exports/bad", []string{
 			"ssca: testdata/conditions/exports/bad/api/api.go:2:1: package api: does not export ErrClosed, which is listed [ExportExactly]",
 			"ssca: testdata/conditions/exports/bad/api/api.go:2:1: package api: does not export High, which is listed [ExportExactly]",
 			"ssca: testdata/conditions/exports/bad/api/api.go:12:2: package api: exports Extra, which is not listed [ExportExactly]",
@@ -17,14 +17,14 @@ func Test_ya9qxgzn_ExportExactlyPinsTopLevelNames(t *testing.T) {
 			"ssca: testdata/conditions/exports/bad/api/api.go:22:6: package api: exports Close, which is not listed [ExportExactly]",
 			"ssca: testdata/conditions/exports/bad/api/api.go:28:6: package api: exports Unlisted, which is not listed [ExportExactly]",
 		}},
-		{"good", "./testdata/conditions/exports/good/...", nil},
+		{"good", "./testdata/conditions/exports/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Packages().Must().ExportExactly("Version", "Low", "High", "ErrClosed", "Open", "Store").Check(rec)
@@ -40,7 +40,7 @@ func Test_w6ab7vpa_ExportExactlyPinsDeclaredMembersOfExportedTypes(t *testing.T)
 	// The members fixture embeds exported types alone: Base, the generic List and Pair, and
 	// fmt.Stringer, whose members are pinned where they are declared.
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/members/bad/...", []string{
+		{"bad", "./testdata/conditions/members/bad", []string{
 			"ssca: testdata/conditions/members/bad/shape/shape.go:2:1: package shape: does not export Box.Grow, which is listed [ExportExactly]",
 			"ssca: testdata/conditions/members/bad/shape/shape.go:2:1: package shape: does not export Box.Lid, which is listed [ExportExactly]",
 			"ssca: testdata/conditions/members/bad/shape/shape.go:2:1: package shape: does not export List.Items, which is listed [ExportExactly]",
@@ -48,14 +48,14 @@ func Test_w6ab7vpa_ExportExactlyPinsDeclaredMembersOfExportedTypes(t *testing.T)
 			"ssca: testdata/conditions/members/bad/shape/shape.go:28:15: package shape: exports Box.Shrink, which is not listed [ExportExactly]",
 			"ssca: testdata/conditions/members/bad/shape/shape.go:36:2: package shape: exports Shape.Perimeter, which is not listed [ExportExactly]",
 		}},
-		{"good", "./testdata/conditions/members/good/...", nil},
+		{"good", "./testdata/conditions/members/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Packages().Must().ExportExactly(
@@ -85,7 +85,7 @@ func Test_p5retkcn_ExportExactlyNamesDeclaredMethodsOfEveryReceiverForm(t *testi
 			"func (t (*T)) M() {}\n\n// Pair has two type parameters.\ntype Pair[K comparable, V any] struct{}\n\n" +
 			"// Swap has a receiver with two type arguments.\nfunc (p Pair[K, V]) Swap() {}\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Packages().Must().ExportExactly("T", "T.M", "Pair", "Pair.Swap").Check(rec)
@@ -100,7 +100,7 @@ func Test_kq6xfs75_ExportExactlyPinsMembersPromotedFromUnexportedTypes(t *testin
 	// exported Base; Shape embeds the unexported interface sizer. The list names what each type
 	// declares itself but Box's Label, which shadows inner's and is reported once.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/promoted/...")
+	code := loaded(t, ssca.Module("./testdata/promoted"))
 
 	// Act
 	code.Packages().Must().ExportExactly("Base", "Base.ID", "Base.Level", "Box", "Box.Base", "Shape", "Shape.Area").Check(rec)
@@ -121,7 +121,7 @@ func Test_f15gehks_ExportExactlyPinsMethodsOfEmbeddedUnexportedInterfaces(t *tes
 	// Arrange: testdata/promotediface's S embeds the unexported interface impl, which declares Do
 	// and embeds io.Closer, and U embeds it through inner. The list names the two types alone.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/promotediface/...")
+	code := loaded(t, ssca.Module("./testdata/promotediface"))
 
 	// Act
 	code.Packages().Must().ExportExactly("S", "U").Check(rec)
@@ -141,7 +141,7 @@ func Test_zt04he09_ExportExactlyPinsMembersOfReachedUnexportedTypes(t *testing.T
 	// Wrap wrapper, which gains mixin's method; nothing exported reaches unseen. Keyed reaches key as
 	// its map's key, and Outer hidden through the method it gains from the unexported inner.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/reached/...")
+	code := loaded(t, ssca.Module("./testdata/reached"))
 
 	// Act
 	code.Packages().Must().ExportExactly("New", "Var", "impl.Do", "part.Value", "Holder", "Holder.Item", "Held",
@@ -174,7 +174,7 @@ func Test_w18wjhpd_ExportExactlyReadsThePackageWithoutItsTestFiles(t *testing.T)
 		"export_test.go": "package testonly\n\nfunc (t Thing) Peek() hidden { return t.h }\n\nfunc (inner) Debug() {}\n\n" +
 			"func (Pub) Name() string { return \"pub\" }\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Packages().Must().ExportExactly("Thing", "Pub", "Pub.Name").Check(rec)
@@ -187,7 +187,7 @@ func Test_xx09j5mk_ExportExactlyRejectsInvalidNamesButNotUnexportedTypes(t *test
 	t.Parallel()
 	// Arrange
 	rec := record(t)
-	code := ssca.Load(rec, selectFixture)
+	code := loaded(t, ssca.Module(selectFixture))
 
 	// Act
 	code.Packages().Must().ExportExactly().ExportExactly("load").ExportExactly("Code.packages").
@@ -219,7 +219,7 @@ func Test_k9zmyj3z_ExportExactlyPinsMethodsPromotedFromEmbeddedDefinedTypes(t *t
 		"a.go": "package kinds\n\ntype counter int\n\n// Inc increments.\nfunc (counter) Inc() {}\n\n" +
 			"// S embeds counter.\ntype S struct{ counter }\n\n// P embeds a pointer to counter.\ntype P struct{ *counter }\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Packages().Must().ExportExactly("S", "P").Check(rec)
@@ -240,7 +240,7 @@ func Test_yzyr9kd3_ExportExactlyNamesMethodsOfAliasReceivers(t *testing.T) {
 		"a.go": "package aliasrecv\n\n// T is a type.\ntype T struct{}\n\ntype alias = T\n\n" +
 			"// Close closes T.\nfunc (alias) Close() {}\n\n// Open opens T.\nfunc (*alias) Open() {}\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Packages().Must().ExportExactly("T", "T.Close", "T.Open").Check(rec)
@@ -260,7 +260,7 @@ func Test_rc2sqpvb_ExportExactlyPinsMembersReachedThroughConstraints(t *testing.
 			"type small int8\n\n// Twice doubles.\nfunc (small) Twice() {}\n\n" +
 			"// Box holds a value.\ntype Box[T interface{ ~int | small }] struct{}\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Packages().Must().ExportExactly("Run", "Box").Check(rec)
@@ -282,7 +282,7 @@ func Test_dapg7smb_ExportExactlyPinsTheFieldsOfAnExportedVarsStruct(t *testing.T
 		"a.go": "package config\n\ntype impl struct{ Level int }\n\n// Config is the configuration.\nvar Config struct {\n" +
 			"\tPort int\n\thost string\n\timpl\n}\n\n// Ptr points to one.\nvar Ptr = &struct{ Name string }{}\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Packages().Must().ExportExactly("Config", "Ptr").Check(rec)
@@ -307,7 +307,7 @@ func Test_z40kt9e2_ExportExactlyPinsMembersOfDefinedTypesWhereTheirTypeIsDeclare
 			"type inner struct {\n\tY int\n\timpl\n}\n\n// T3 is defined over inner.\ntype T3 inner\n\n" +
 			"type closer interface{ Close() error }\n\n// C is defined over closer.\ntype C closer\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Packages().Must().ExportExactly("T1", "T1.X", "T1.Do", "T2", "T3", "C").Check(rec)

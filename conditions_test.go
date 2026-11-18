@@ -11,26 +11,26 @@ import (
 // it must report exactly the violations listed, on good nothing.
 
 type fixtureCase struct {
-	name    string
-	pattern string
-	want    []string
+	name   string
+	module string
+	want   []string
 }
 
 func Test_ek55j255_PackagesNotImportReportsForbiddenImports(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/notimport/bad/...", []string{
+		{"bad", "./testdata/conditions/notimport/bad", []string{
 			`ssca: testdata/conditions/notimport/bad/core/core.go:4:2: imports "net/http", which is forbidden [NotImport]`,
 			`ssca: testdata/conditions/notimport/bad/core/core.go:5:2: imports "os", which is forbidden [NotImport]`,
 		}},
-		{"good", "./testdata/conditions/notimport/good/...", nil},
+		{"good", "./testdata/conditions/notimport/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Packages().Must().NotImport("os", "net/...").Check(rec)
@@ -44,19 +44,19 @@ func Test_ek55j255_PackagesNotImportReportsForbiddenImports(t *testing.T) {
 func Test_fhe70bcs_FilesNotImportReportsForbiddenImports(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/notimport/bad/...", []string{
+		{"bad", "./testdata/conditions/notimport/bad", []string{
 			`ssca: testdata/conditions/notimport/bad/core/core.go:4:2: imports "net/http", which is forbidden [NotImport]`,
 			`ssca: testdata/conditions/notimport/bad/core/core.go:5:2: imports "os", which is forbidden [NotImport]`,
 			`ssca: testdata/conditions/notimport/bad/core/core_test.go:4:2: imports "os", which is forbidden [NotImport]`,
 		}},
-		{"good", "./testdata/conditions/notimport/good/...", nil},
+		{"good", "./testdata/conditions/notimport/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Files().Must().NotImport("os", "net/...").Check(rec)
@@ -70,17 +70,17 @@ func Test_fhe70bcs_FilesNotImportReportsForbiddenImports(t *testing.T) {
 func Test_bmqzrpp7_PackagesOnlyImportReportsOtherImports(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/onlyimport/bad/...", []string{
+		{"bad", "./testdata/conditions/onlyimport/bad", []string{
 			`ssca: testdata/conditions/onlyimport/bad/app/app.go:4:2: imports "onlyimport/extra", which is not allowed [OnlyImport]`,
 		}},
-		{"good", "./testdata/conditions/onlyimport/good/...", nil},
+		{"good", "./testdata/conditions/onlyimport/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Packages().Must().OnlyImport("std", "onlyimport/lib/...").Check(rec)
@@ -94,18 +94,18 @@ func Test_bmqzrpp7_PackagesOnlyImportReportsOtherImports(t *testing.T) {
 func Test_gcafm498_FilesOnlyImportReportsOtherImports(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/onlyimport/bad/...", []string{
+		{"bad", "./testdata/conditions/onlyimport/bad", []string{
 			`ssca: testdata/conditions/onlyimport/bad/app/app.go:4:2: imports "onlyimport/extra", which is not allowed [OnlyImport]`,
 			`ssca: testdata/conditions/onlyimport/bad/app/app_test.go:4:2: imports "onlyimport/extra", which is not allowed [OnlyImport]`,
 		}},
-		{"good", "./testdata/conditions/onlyimport/good/...", nil},
+		{"good", "./testdata/conditions/onlyimport/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Files().Must().OnlyImport("std", "onlyimport/lib/...").Check(rec)
@@ -119,17 +119,17 @@ func Test_gcafm498_FilesOnlyImportReportsOtherImports(t *testing.T) {
 func Test_d42sm8ky_PackagesHaveNameMatchingReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/names/bad/...", []string{
+		{"bad", "./testdata/conditions/names/bad", []string{
 			"ssca: testdata/conditions/names/bad/snake/snake.go:1:1: package snake_case: name does not match ^[a-z]+$ [HaveNameMatching]",
 		}},
-		{"good", "./testdata/conditions/names/good/...", nil},
+		{"good", "./testdata/conditions/names/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Packages().Must().HaveNameMatching("^[a-z]+$").Check(rec)
@@ -143,17 +143,17 @@ func Test_d42sm8ky_PackagesHaveNameMatchingReportsOthers(t *testing.T) {
 func Test_hw9em7km_FilesHaveNameMatchingReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/names/bad/...", []string{
+		{"bad", "./testdata/conditions/names/bad", []string{
 			`ssca: testdata/conditions/names/bad/fine/Upper.go:1:1: file Upper.go: name does not match ^[a-z]+(_test)?\.go$ [HaveNameMatching]`,
 		}},
-		{"good", "./testdata/conditions/names/good/...", nil},
+		{"good", "./testdata/conditions/names/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Files().Must().HaveNameMatching(`^[a-z]+(_test)?\.go$`).Check(rec)
@@ -167,18 +167,18 @@ func Test_hw9em7km_FilesHaveNameMatchingReportsOthers(t *testing.T) {
 func Test_x2s6e8mq_FuncsHaveNameMatchingReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/names/bad/...", []string{
+		{"bad", "./testdata/conditions/names/bad", []string{
 			"ssca: testdata/conditions/names/bad/fine/Upper.go:4:6: function Do_it: name does not match ^[A-Za-z]+$ [HaveNameMatching]",
 			"ssca: testdata/conditions/names/bad/fine/Upper.go:13:10: method T.Get_x: name does not match ^[A-Za-z]+$ [HaveNameMatching]",
 		}},
-		{"good", "./testdata/conditions/names/good/...", nil},
+		{"good", "./testdata/conditions/names/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Funcs().Must().HaveNameMatching("^[A-Za-z]+$").Check(rec)
@@ -192,17 +192,17 @@ func Test_x2s6e8mq_FuncsHaveNameMatchingReportsOthers(t *testing.T) {
 func Test_erxnqy6r_TypesHaveNameMatchingReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/names/bad/...", []string{
+		{"bad", "./testdata/conditions/names/bad", []string{
 			"ssca: testdata/conditions/names/bad/fine/Upper.go:15:6: type my_type: name does not match ^[A-Z][A-Za-z]*$ [HaveNameMatching]",
 		}},
-		{"good", "./testdata/conditions/names/good/...", nil},
+		{"good", "./testdata/conditions/names/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Types().Must().HaveNameMatching("^[A-Z][A-Za-z]*$").Check(rec)
@@ -216,20 +216,20 @@ func Test_erxnqy6r_TypesHaveNameMatchingReportsOthers(t *testing.T) {
 func Test_cv0js45a_FuncsHaveDocCommentReportsMissingDocs(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/docs/bad/...", []string{
+		{"bad", "./testdata/conditions/docs/bad", []string{
 			"ssca: testdata/conditions/docs/bad/docs.go:3:6: function Bare: no doc comment [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:6:6: function Wrong: doc comment does not start with Wrong [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:15:13: method Kind.String: doc comment does not start with String [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:39:6: function Directive: no doc comment [HaveDocComment]",
 		}},
-		{"good", "./testdata/conditions/docs/good/...", nil},
+		{"good", "./testdata/conditions/docs/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Funcs().Must().HaveDocComment().Check(rec)
@@ -243,20 +243,20 @@ func Test_cv0js45a_FuncsHaveDocCommentReportsMissingDocs(t *testing.T) {
 func Test_hxky4zfz_TypesHaveDocCommentReportsMissingDocs(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/docs/bad/...", []string{
+		{"bad", "./testdata/conditions/docs/bad", []string{
 			"ssca: testdata/conditions/docs/bad/docs.go:17:6: type Naked: no doc comment [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:23:6: type Other: doc comment does not start with Other [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:28:2: type Loose: no doc comment [HaveDocComment]",
 			"ssca: testdata/conditions/docs/bad/docs.go:35:2: type Square: doc comment does not start with Square [HaveDocComment]",
 		}},
-		{"good", "./testdata/conditions/docs/good/...", nil},
+		{"good", "./testdata/conditions/docs/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Types().Must().HaveDocComment().Check(rec)
@@ -278,7 +278,7 @@ func Test_zksr9ysq_TypesHaveDocCommentReadsTheGroupsDoc(t *testing.T) {
 			"// Shapes have a doc of their own, which starts with neither name.\ntype (\n\tSquare int\n" +
 			"\t// Line is documented itself.\n\tLine int\n)\n\ntype (\n\tLoose int\n)\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Types().Must().HaveDocComment().Check(rec)
@@ -305,7 +305,7 @@ func Test_mfgxvy2g_TypesHaveDocCommentKeepsANameThatIsAnArticle(t *testing.T) {
 			"// An is an article, and the name of this type.\ntype An int\n\n// The is one too.\ntype The int\n\n" +
 			"// The Box has an article before its name.\ntype Box int\n\n// A Bin is another type.\ntype Lid int\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Types().Must().HaveDocComment().Check(rec)
@@ -320,21 +320,21 @@ func Test_mfgxvy2g_TypesHaveDocCommentKeepsANameThatIsAnArticle(t *testing.T) {
 func Test_nw7kr4dd_PackagesNotCallReportsUses(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/calls/bad/...", []string{
+		{"bad", "./testdata/conditions/calls/bad", []string{
 			"ssca: testdata/conditions/calls/bad/core/core.go:11:9: uses time.Now [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:13:5: uses os.Getenv [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:14:3: uses panic [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:17:2: uses (*strings.Builder).Reset [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/dot.go:6:31: uses os.Getenv [NotCall]",
 		}},
-		{"good", "./testdata/conditions/calls/good/...", nil},
+		{"good", "./testdata/conditions/calls/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Packages().Must().NotCall("panic", "time.Now", "os.Getenv", "(*strings.Builder).Reset").Check(rec)
@@ -348,7 +348,7 @@ func Test_nw7kr4dd_PackagesNotCallReportsUses(t *testing.T) {
 func Test_hk7yj2va_FilesNotCallReportsUses(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/calls/bad/...", []string{
+		{"bad", "./testdata/conditions/calls/bad", []string{
 			"ssca: testdata/conditions/calls/bad/core/core.go:11:9: uses time.Now [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:13:5: uses os.Getenv [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/core.go:14:3: uses panic [NotCall]",
@@ -356,14 +356,14 @@ func Test_hk7yj2va_FilesNotCallReportsUses(t *testing.T) {
 			"ssca: testdata/conditions/calls/bad/core/core_test.go:8:34: uses time.Now [NotCall]",
 			"ssca: testdata/conditions/calls/bad/core/dot.go:6:31: uses os.Getenv [NotCall]",
 		}},
-		{"good", "./testdata/conditions/calls/good/...", nil},
+		{"good", "./testdata/conditions/calls/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Files().Must().NotCall("panic", "time.Now", "os.Getenv", "(*strings.Builder).Reset").Check(rec)
@@ -377,7 +377,7 @@ func Test_hk7yj2va_FilesNotCallReportsUses(t *testing.T) {
 func Test_z8ddgqtt_PackagesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/vars/bad/...", []string{
+		{"bad", "./testdata/conditions/vars/bad", []string{
 			"ssca: testdata/conditions/vars/bad/core/core.go:16:5: var word: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/core.go:23:5: var counter: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/core.go:26:2: var cache: not of an allowed kind [HaveNoVarsExcept]",
@@ -386,14 +386,14 @@ func Test_z8ddgqtt_PackagesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
 			"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/more.go:9:5: var posix: not of an allowed kind [HaveNoVarsExcept]",
 		}},
-		{"good", "./testdata/conditions/vars/good/...", nil},
+		{"good", "./testdata/conditions/vars/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Packages().Must().HaveNoVarsExcept(ssca.SentinelError, ssca.Embedded).Check(rec)
@@ -407,7 +407,7 @@ func Test_z8ddgqtt_PackagesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
 func Test_wjqfw16f_FilesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/vars/bad/...", []string{
+		{"bad", "./testdata/conditions/vars/bad", []string{
 			"ssca: testdata/conditions/vars/bad/core/core.go:23:5: var counter: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/core.go:26:2: var cache: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/core.go:27:2: var enabled: not of an allowed kind [HaveNoVarsExcept]",
@@ -416,14 +416,14 @@ func Test_wjqfw16f_FilesHaveNoVarsExceptReportsOtherVars(t *testing.T) {
 			"ssca: testdata/conditions/vars/bad/core/more.go:6:5: var documented: not of an allowed kind [HaveNoVarsExcept]",
 			"ssca: testdata/conditions/vars/bad/core/more.go:9:5: var posix: not of an allowed kind [HaveNoVarsExcept]",
 		}},
-		{"good", "./testdata/conditions/vars/good/...", nil},
+		{"good", "./testdata/conditions/vars/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange: a regexp made by regexp.MustCompilePOSIX is no compiled regexp of GO-09.
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Files().Must().HaveNoVarsExcept(ssca.SentinelError, ssca.CompiledRegexp, ssca.Embedded).Check(rec)
@@ -438,7 +438,7 @@ func Test_dfhq33z0_HaveNoVarsExceptNoKindReportsEveryVar(t *testing.T) {
 	t.Parallel()
 	// Arrange: with no kind allowed, sentinel errors, regexps and embed targets count too.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/conditions/vars/bad/...")
+	code := loaded(t, ssca.Module("./testdata/conditions/vars/bad"))
 
 	// Act
 	code.Files().Must().HaveNoVarsExcept().Check(rec)
@@ -462,13 +462,13 @@ func Test_dfhq33z0_HaveNoVarsExceptNoKindReportsEveryVar(t *testing.T) {
 // exempt is a module with ssca's path: its internal/load declares stdlibs, as ssca's loader does
 // (nehegqjq), and other in its non-test file and fixture in its test file; its package x declares a
 // stdlibs of its own.
-const exempt = "./testdata/exempt/..."
+const exempt = "./testdata/exempt"
 
 func Test_qwf0rfrw_HaveNoVarsExceptExemptsNoVarByName(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
-	code := ssca.Load(rec, exempt)
+	code := loaded(t, ssca.Module(exempt))
 
 	// Act
 	code.Packages().Must().HaveNoVarsExcept().Check(rec)
@@ -485,7 +485,7 @@ func Test_ynfyernh_PackagesAllowingVarAllowsTheNamedVar(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
-	code := ssca.Load(rec, exempt)
+	code := loaded(t, ssca.Module(exempt))
 
 	// Act
 	code.Packages().Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq").Check(rec)
@@ -501,7 +501,7 @@ func Test_rwaxf8yd_FilesAllowingVarAllowsEachNamedVar(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
-	code := ssca.Load(rec, exempt)
+	code := loaded(t, ssca.Module(exempt))
 
 	// Act
 	code.Files().Must().HaveNoVarsExcept().
@@ -517,7 +517,7 @@ func Test_rwaxf8yd_FilesAllowingVarAllowsEachNamedVar(t *testing.T) {
 
 func Test_v6cqpvd5_InvalidAllowancesFailTheRule(t *testing.T) {
 	t.Parallel()
-	code := ssca.Load(t, exempt)
+	code := loaded(t, ssca.Module(exempt))
 	const cache = "10kpm/ssca/internal/load.stdlibs"
 	const reasons = `ssca: Packages().Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "").AllowingVar("10kpm/ssca/internal/load.stdlibs", " \t"): `
 	const names = `ssca: Files().Must().HaveNoVarsExcept().AllowingVar("stdlibs", "r").AllowingVar(".stdlibs", "r").AllowingVar("10kpm/ssca/internal/load", "r").AllowingVar("10kpm/ssca/internal/load.1a", "r").AllowingVar("10kpm/ssca/internal/load._", "r").AllowingVar("10kpm//load.stdlibs", "r").AllowingVar("/abs.stdlibs", "r").AllowingVar("trail/.stdlibs", "r").AllowingVar("a b.stdlibs", "r"): `
@@ -576,7 +576,7 @@ func Test_v6cqpvd5_InvalidAllowancesFailTheRule(t *testing.T) {
 
 func Test_z31c163g_StaleAllowancesFailTheRule(t *testing.T) {
 	t.Parallel()
-	code := ssca.Load(t, exempt)
+	code := loaded(t, ssca.Module(exempt))
 	const packages = `ssca: Packages().That().HaveImportPath("10kpm/ssca/internal/load").Must().HaveNoVarsExcept().AllowingVar("10kpm/ssca/internal/load.stdlibs", "the cache").AllowingVar("10kpm/ssca/internal/load.cache", "renamed").AllowingVar("10kpm/ssca/x.stdlibs", "not selected").AllowingVar("10kpm/ssca/internal/load.fixture", "in a test file"): `
 	cases := []struct {
 		name string
@@ -616,7 +616,7 @@ func Test_yqvvbxnc_HaveNoVarsExceptOneKindReportsTheOthers(t *testing.T) {
 	// Arrange: only compiled regexps are allowed, those of regexp.MustCompile, so sentinel errors,
 	// embed targets and a regexp of regexp.MustCompilePOSIX are reported.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/conditions/vars/bad/...")
+	code := loaded(t, ssca.Module("./testdata/conditions/vars/bad"))
 
 	// Act
 	code.Files().Must().HaveNoVarsExcept(ssca.CompiledRegexp).Check(rec)
@@ -649,7 +649,7 @@ func Test_cbh2g10x_HaveNoVarsExceptReadsSeparatedEmbedDirectives(t *testing.T) {
 			"//go:embed a.txt\n/* a block comment */\nvar Block string\n\n// Other follows Block.\nvar Other string\n\n" +
 			"var (\n\t//go:embed a.txt\n\n\t// Grouped is in a group.\n\tGrouped string\n)\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Packages().Must().HaveNoVarsExcept(ssca.Embedded).Check(rec)
@@ -663,20 +663,20 @@ func Test_cbh2g10x_HaveNoVarsExceptReadsSeparatedEmbedDirectives(t *testing.T) {
 func Test_j8mftq10_PackagesHaveNoInitReportsInitFunctions(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/init/bad/...", []string{
+		{"bad", "./testdata/conditions/init/bad", []string{
 			"ssca: testdata/conditions/init/bad/core/core.go:3:6: declares func init [HaveNoInit]",
 			"ssca: testdata/conditions/init/bad/core/core.go:10:6: declares func init [HaveNoInit]",
 			"ssca: testdata/conditions/init/bad/core/core_test.go:5:6: declares func init [HaveNoInit]",
 			"ssca: testdata/conditions/init/bad/core/x_test.go:9:6: declares func init [HaveNoInit]",
 		}},
-		{"good", "./testdata/conditions/init/good/...", nil},
+		{"good", "./testdata/conditions/init/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Packages().Must().HaveNoInit().Check(rec)
@@ -690,18 +690,18 @@ func Test_j8mftq10_PackagesHaveNoInitReportsInitFunctions(t *testing.T) {
 func Test_k05c7f74_FilesHaveNoInitReportsInitFunctions(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/init/bad/...", []string{
+		{"bad", "./testdata/conditions/init/bad", []string{
 			"ssca: testdata/conditions/init/bad/core/core.go:3:6: declares func init [HaveNoInit]",
 			"ssca: testdata/conditions/init/bad/core/core.go:10:6: declares func init [HaveNoInit]",
 		}},
-		{"good", "./testdata/conditions/init/good/...", nil},
+		{"good", "./testdata/conditions/init/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange: only the non-test files are selected, so the test files' inits must not count.
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Files().That().AreNotTests().Must().HaveNoInit().Check(rec)
@@ -715,20 +715,20 @@ func Test_k05c7f74_FilesHaveNoInitReportsInitFunctions(t *testing.T) {
 func Test_m9ny54z0_TestFilesNotCallReportsUsesInTests(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
-		{"bad", "./testdata/conditions/testcalls/bad/...", []string{
+		{"bad", "./testdata/conditions/testcalls/bad", []string{
 			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:10:2: uses time.Sleep [NotCall]",
 			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:15:7: uses os.Setenv [NotCall]",
 			"ssca: testdata/conditions/testcalls/bad/clock/clock_test.go:19:32: uses os.TempDir [NotCall]",
 			"ssca: testdata/conditions/testcalls/bad/clock/x_test.go:9:6: uses reflect.DeepEqual [NotCall]",
 		}},
-		{"good", "./testdata/conditions/testcalls/good/...", nil},
+		{"good", "./testdata/conditions/testcalls/good", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange: clock.go, a non-test file, uses time.Sleep and os.TempDir on both sides.
 			rec := record(t)
-			code := ssca.Load(rec, tc.pattern)
+			code := loaded(t, ssca.Module(tc.module))
 
 			// Act
 			code.Files().That().AreTests().Must().NotCall("time.Sleep", "os.Setenv", "os.TempDir", "reflect.DeepEqual").Check(rec)
@@ -744,7 +744,7 @@ func Test_m317wean_NotCallRejectsNamesThatCanNeverMatch(t *testing.T) {
 	// Arrange: module calls declares calls/core.Clock, whose method Now has a value receiver. The
 	// first NotCall names each form a use can match; every other one a name no use can match.
 	rec := record(t)
-	code := ssca.Load(rec, "./testdata/conditions/calls/good/...")
+	code := loaded(t, ssca.Module("./testdata/conditions/calls/good"))
 
 	// Act
 	code.Files().Must().
@@ -808,7 +808,7 @@ func Test_x2cjm6xg_NotCallNamesBuiltinsOfUnsafeByTheirPackage(t *testing.T) {
 		"a.go": "package sizes\n\nimport \"unsafe\"\n\n// Size is the size of an int.\nconst Size = unsafe.Sizeof(0)\n\n" +
 			"// Sizeof is not unsafe's.\nfunc Sizeof() int { return 0 }\n\nvar _ = Sizeof()\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Files().Must().NotCall("unsafe.Sizeof").Check(rec)
@@ -829,7 +829,7 @@ func Test_hebwydbe_NotCallNamesAGenericTypesMethodByItsOrigin(t *testing.T) {
 		"a.go": "package generic\n\nimport \"sync/atomic\"\n\n// Load loads.\nfunc Load(p *atomic.Pointer[int]) *int { return p.Load() }\n\n" +
 			"// Value takes the method as a value.\nfunc Value(p *atomic.Pointer[string]) func() *string { return p.Load }\n",
 	})
-	code := ssca.Load(rec, dir)
+	code := loaded(t, ssca.Module(dir))
 
 	// Act
 	code.Packages().Must().NotCall("(*sync/atomic.Pointer[T]).Load").Check(rec)

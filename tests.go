@@ -43,7 +43,7 @@ func (r TestRule) HaveAAAMarkers() TestRule {
 // NotSkip reports each call of Skip, Skipf or SkipNow, on any value of package testing, that a
 // test makes in its body or in a function or method of its module it calls, directly or through
 // others: a skipped test proves nothing, and a helper's skip skips its caller. The module's
-// packages are those the Load holds, the ones it imports but the pattern did not match included. A
+// packages are those the Load holds, the ones it reaches only by an import included. A
 // function used as a value counts as called: a method value of Skip, Skipf or SkipNow (skip :=
 // t.Skip) is a skip where it is taken, and a helper taken as a value is followed, as is the value a
 // package-level var of the module is declared with (var RequireTool = requireTool). A method named

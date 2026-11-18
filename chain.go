@@ -19,8 +19,9 @@ import (
 // chain is a rule under construction over units of type U.
 type chain[U any] struct {
 	module     model.Module
-	imports    types.Importer // resolves the packages a condition's arguments name
-	text       string         // the chain as written, e.g. Packages().That().HaveNameSuffix("core").Must()
+	relative   func(string) string // names a file of the module relative to the directory Load ran in
+	imports    types.Importer      // resolves the packages a condition's arguments name
+	text       string              // the chain as written, e.g. Packages().That().HaveNameSuffix("core").Must()
 	units      []U
 	allowEmpty bool
 	conditions []condition[U]
@@ -48,7 +49,7 @@ type finding struct {
 }
 
 func start[U any](code Code, text string, units []U) chain[U] {
-	return chain[U]{module: code.module, imports: code.importer(), text: text, units: units}
+	return chain[U]{module: code.module, relative: code.relative, imports: code.importer(), text: text, units: units}
 }
 
 // step records a step that changes nothing but the text, such as That() or Must().
@@ -128,7 +129,11 @@ func (c chain[U]) check(t testing.TB) {
 	var violations []violation
 	for _, cond := range c.conditions {
 		for _, f := range cond.judge(c.units) {
-			violations = append(violations, violation{at: c.module.Fset().PositionFor(f.pos, false), text: f.detail + " [" + cond.name + "]"})
+			at := c.module.Fset().PositionFor(f.pos, false)
+			if at.IsValid() {
+				at.Filename = c.relative(at.Filename)
+			}
+			violations = append(violations, violation{at: at, text: f.detail + " [" + cond.name + "]"})
 		}
 	}
 	slices.SortStableFunc(violations, func(a, b violation) int {
