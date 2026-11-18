@@ -45,6 +45,24 @@ a fixture that must not load, to match with `errors.As` and compare its `Problem
 is loaded once per test process and shared by every `Load` of it while its files are unchanged,
 so tests that judge one module each call `Load` and pay for one load (backlog `ewqg47wm`).
 
+`Load` type-checks the module for the host's build configuration, cgo off, unless the test
+declares the configurations it is built for, one `Build(target, tags...)` each; they then
+replace the host's (backlog `xefn5y8g`):
+
+```go
+code, err := ssca.Load(ssca.Build("linux/amd64"), ssca.Build("darwin/arm64", "integration"))
+```
+
+Each configuration is type-checked once, and every rule judges the union: `x_linux.go` and
+`x_darwin.go` are both judged, and a violation in a file both build is reported once. A file
+that no declared configuration builds, by its `//go:build` line or its `_GOOS` or `_GOARCH`
+name, is refused, so no rule passes on code it never saw: `Load` fails, its `LoadError` listing
+`file:1:1: no declared build configuration builds it [Unbuilt]`. Such a refusal is the first of
+ssca's *defaults*, rules `Load` applies to every load; it has no opt-out. The problems of a
+`LoadError`, load errors and refusals alike, are sorted by file, line and column, and with
+several configurations each problem of parsing or type-checking names the configurations that
+found it, `(in darwin/arm64 -tags=integration; linux/amd64)`.
+
 A selection starts on the `Code` and steps down, never up: `Packages()`, then `Files()`, then
 `Funcs()`, `Types()` or `Tests()`, any step skippable, each holding every unit inside the
 selection, test files' included (`core.Funcs().NonTest()` for product code alone). Selectors keep
@@ -86,8 +104,10 @@ The package documentation (`go doc 10kpm/ssca`) describes each.
 
 - `ssca` (the public package) holds the rule chains and the conditions; `internal/model` is the
   plain model of loaded code; `internal/load` is the only part that reads files.
-- Loading uses only the standard library: `go/build` picks the files (cgo off), `go/parser`
-  parses them and `go/types` type-checks them, the standard library from Go's own source.
+- Loading uses only the standard library: `go/build` picks the files for each build
+  configuration (cgo off), `go/parser` parses them and `go/types` type-checks them, the standard
+  library from Go's own source. The targets a `Build` may name are those `go tool dist list`
+  lists for the dev shell's Go, kept as data, since ssca runs no program.
 - Every condition is tested on a pair of small fixture modules under `testdata/conditions/`: one
   that keeps the rule and one that breaks it. A checker that is only shown good code proves
   nothing.
@@ -114,8 +134,9 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   program; functions without a body where no assembly could supply one; import paths that differ
   only in case, told from the paths loaded, as `go` tells them.
 - **The standard library and the loaded modules stay in memory.** The standard library is
-  type-checked once per test process, and each module once while its files are unchanged, and
-  both are shared by every `Load` (decision `nehegqjq`): the one package-level var of ssca besides
+  type-checked once per test process and build configuration, and each module once per
+  configuration while its files are unchanged, and both are shared by every `Load` (decision
+  `nehegqjq`): the one package-level var of ssca besides
   sentinel errors and regexps, by the owner's choice. `HaveNoVarsExcept` reports it like any
   other var; the rules over ssca's vars allow it where they are written, with
   `AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")`.
@@ -125,8 +146,10 @@ behind it is in [`docs/traceability/`](../../docs/traceability/).
   `testdata`) that a walked package imports.
 - **A broken package fails the whole module.** A package anywhere in the module that does not
   parse or type-check fails every `Load` of it, also for a rule that judges other packages.
-- **Only what the host builds.** Files for another operating system, or behind build tags, are
-  invisible to every rule.
+- **What a configuration builds is go/build's reading of it.** A declared target other than the
+  host's takes the experiments Go enables by default for it and no architecture feature level
+  (`amd64.v3` and the like), which `go/build` gives only for the host; a file that imports `C`
+  is left out, cgo being off in every configuration.
 - **What a test phase is.** `HaveOneAct` wants the Act and Assert markers in the body's own block
   and reads the one statement between them; `HaveAssertion` reads the statements after the Assert
   marker in the innermost block, or case clause of a `switch` or `select`, that holds it. An

@@ -61,16 +61,22 @@ func (s Packages) Except(other Packages) Packages {
 }
 
 // Files steps down to every file of the selected packages, their test files included.
-func (s Packages) Files() Files { return Files{descend(s.c, "Files()", filesOf(s.c.units))} }
+func (s Packages) Files() Files { return Files{descend(s.c, "Files()", filesOf)} }
 
 // Funcs steps down to every function and method the selected packages' files declare.
-func (s Packages) Funcs() Funcs { return Funcs{descend(s.c, "Funcs()", funcsOf(filesOf(s.c.units)))} }
+func (s Packages) Funcs() Funcs {
+	return Funcs{descend(s.c, "Funcs()", func(pkgs []model.Package) []funcUnit { return funcsOf(filesOf(pkgs)) })}
+}
 
 // Types steps down to every package-level type the selected packages' files declare.
-func (s Packages) Types() Types { return Types{descend(s.c, "Types()", typesOf(filesOf(s.c.units)))} }
+func (s Packages) Types() Types {
+	return Types{descend(s.c, "Types()", func(pkgs []model.Package) []typeUnit { return typesOf(filesOf(pkgs)) })}
+}
 
 // Tests steps down to every test function and fuzz target of the selected packages.
-func (s Packages) Tests() Tests { return Tests{descend(s.c, "Tests()", testsOf(filesOf(s.c.units)))} }
+func (s Packages) Tests() Tests {
+	return Tests{descend(s.c, "Tests()", func(pkgs []model.Package) []testUnit { return testsOf(filesOf(pkgs)) })}
+}
 
 // AllowEmpty lets the rule pass when the selection is empty. It counts on the selection Must()
 // ends: written before a step down or on an operand of a set operation, it is an invalid argument.

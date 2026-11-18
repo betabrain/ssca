@@ -2,11 +2,15 @@ package ssca
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
+
+	"10kpm/ssca/internal/load"
 )
 
-// Option is an option of Load. Module is the one there is; a Load without one loads the module
-// the test runs in.
+// Option is an option of Load: Module names the module, Build declares a build configuration. A
+// Load without one loads the module the test runs in for the host's build configuration.
 //
 //sumtype:decl
 type Option interface{ option() }
@@ -18,34 +22,85 @@ type Option interface{ option() }
 // file, and a directory with no go.mod at or above it.
 func Module(dir string) Option { return moduleOption{dir: dir} }
 
+// Build declares one build configuration Load type-checks the module for: target, GOOS/GOARCH as
+// go tool dist list lists it ("linux/amd64"), with the build tags, cgo off. The configurations a
+// Load declares replace the host's, which a Load without Build type-checks alone. A target the Go
+// release does not list, one without an architecture ("linux") or an empty one, an empty tag, one
+// holding a character other than ASCII letters, digits, _ and ., a tag listed twice, and a
+// configuration declared twice, its tags in another order included, fail the Load.
+func Build(target string, tags ...string) Option {
+	return buildOption{target: target, tags: slices.Clone(tags)}
+}
+
 // moduleOption is what Module returns.
 type moduleOption struct{ dir string }
 
 func (moduleOption) option() {}
 
-// moduleOf returns the directory the options name the module by, "" for the module the test runs
-// in, or the problems of the options: a nil Option, an empty Module directory, and more than one
-// Module.
-func moduleOf(options []Option) (string, []string) {
+// buildOption is what Build returns.
+type buildOption struct {
+	target string
+	tags   []string
+}
+
+func (buildOption) option() {}
+
+// declaration is what a Load's options declare: the directory they name the module by, "" for the
+// module the test runs in, and the build configurations, none for the host's alone, ordered by
+// their target and tags, so that the configurations declared in any order are one Load's.
+type declaration struct {
+	dir     string
+	configs []load.Config
+	builds  string // the configurations, ordered, as one key
+}
+
+// declare returns what the options declare, or their problems: a nil Option, an empty Module
+// directory, more than one Module, an invalid Build, and two Builds of one configuration.
+func declare(options []Option) (declaration, []string) {
 	var problems, modules []string
-	dir := ""
+	var d declaration
+	type build struct {
+		key    string
+		config load.Config
+	}
+	var builds []build
+	byKey := map[string]string{}
 	for _, option := range options {
-		if option == nil {
+		switch o := option.(type) {
+		case nil:
 			problems = append(problems, "an Option is nil")
-			continue
-		}
-		if m, ok := option.(moduleOption); ok {
-			modules = append(modules, render(m))
-			dir = m.dir
-			if m.dir == "" {
-				problems = append(problems, render(m)+": an empty directory names no module")
+		case moduleOption:
+			modules = append(modules, render(o))
+			d.dir = o.dir
+			if o.dir == "" {
+				problems = append(problems, render(o)+": an empty directory names no module")
 			}
+		case buildOption:
+			config, err := load.NewConfig(o.target, o.tags)
+			if err != nil {
+				problems = append(problems, render(o)+": "+err.Error())
+				continue
+			}
+			key := o.target + " " + strings.Join(slices.Sorted(slices.Values(o.tags)), " ")
+			if first, twice := byKey[key]; twice {
+				problems = append(problems, first+" and "+render(o)+" declare one configuration, and a Load type-checks each once")
+				continue
+			}
+			byKey[key] = render(o)
+			builds = append(builds, build{key: key, config: config})
 		}
 	}
 	if len(modules) > 1 {
 		problems = append(problems, fmt.Sprintf("%d Module options, and a Load loads one module", len(modules)))
 	}
-	return dir, problems
+	slices.SortFunc(builds, func(a, b build) int { return strings.Compare(a.key, b.key) })
+	keys := make([]string, 0, len(builds))
+	for _, b := range builds {
+		d.configs = append(d.configs, b.config)
+		keys = append(keys, b.key)
+	}
+	d.builds = strings.Join(keys, "\n")
+	return d, problems
 }
 
 // rendered renders the options as written.
@@ -62,6 +117,8 @@ func render(option Option) string {
 	switch o := option.(type) {
 	case moduleOption:
 		return "Module(" + strconv.Quote(o.dir) + ")"
+	case buildOption:
+		return call("Build", quoted(append([]string{o.target}, o.tags...))...)
 	case nil:
 		return "nil"
 	default:

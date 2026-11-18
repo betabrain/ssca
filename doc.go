@@ -12,22 +12,25 @@
 //	code.Packages().Except(core).Tests().Must().HaveAAAMarkers().Check(t)
 //
 // Load loads the module the test runs in, or with Module(dir) the module whose root is dir, every
-// package of it with its test files; it takes no test and returns the Code, or a LoadError listing
-// every problem. A chain starts on the loaded Code (Packages, Files, Funcs, Types, Tests) and
-// steps down only, Packages to Files to Funcs, Types or Tests, any step skippable, each step holding
-// every unit inside the selection, test files' included. Selectors keep part of a selection: At and
+// package of it with its test files, for the host's build configuration or for each one a
+// Build(target, tags...) declares, judging the union; it takes no test and returns the Code, or a
+// LoadError listing every problem and every refusal of its defaults, such as a file no declared
+// configuration builds. A chain starts on the loaded Code (Packages, Files, Funcs, Types, Tests)
+// and steps down only, Packages to Files to Funcs, Types or Tests, any step skippable, each step
+// holding every unit inside the selection, test files' included. Selectors keep part of a selection: At and
 // Inside by package path, failing the rule for a path that matches nothing; Test and NonTest,
 // Exported and Unexported; and the name selectors. Or, And and Except combine two selections of one
 // kind and one load. Must() switches to conditions, and Check(t) reports: one t.Errorf per
 // violation, naming its file:line:col. A rule whose selection is empty fails unless the selection
 // Must() ends says AllowEmpty(), because a rule that matches nothing proves nothing.
 //
-// Loading uses only the standard library: go/build picks the files (cgo disabled), go/parser
-// parses them and go/types type-checks them, the standard library from GOROOT's source. The
-// standard library is checked once per process, and each module once while its files are
-// unchanged; both are shared by every Load. A package of a module that go.mod requires is opaque:
-// it is read from nowhere, and what the module takes from it carries no type. Imports from any
-// other module are not supported: a file, a test file included, that imports one, a nested
-// module's included, fails the load, as does an import of an internal package that Go's rule
-// forbids. ssca judges code shape; a test's ID in its name is linkage, which rtm check decides.
+// Loading uses only the standard library: go/build picks the files for each build configuration
+// (cgo disabled), go/parser parses them and go/types type-checks them, the standard library from
+// GOROOT's source. The standard library is checked once per process and configuration, and each
+// module once per configuration while its files are unchanged; both are shared by every Load. A
+// package of a module that go.mod requires is opaque: it is read from nowhere, and what the module
+// takes from it carries no type. Imports from any other module are not supported: a file, a test
+// file included, that imports one, a nested module's included, fails the load, as does an import
+// of an internal package that Go's rule forbids. ssca judges code shape; a test's ID in its name
+// is linkage, which rtm check decides.
 package ssca

@@ -2,9 +2,11 @@ package load
 
 import (
 	"errors"
+	"go/token"
 	"go/types"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"10kpm/ssca/internal/model"
 )
@@ -19,6 +21,12 @@ import (
 //
 // What a load keeps names files by their absolute paths; each Load names them relative to its own
 // working directory, so one load serves a test that changed its directory as well.
+//
+// A module is kept once for each configuration it is loaded for, beside that configuration's
+// standard library, and the loads of one key under every configuration of a shelf parse into one
+// file set, which the shelf keeps under the key: a Load of several configurations returns a module
+// for each whose positions one file set resolves, so that a violation in a file two of them build
+// is told by its position as one.
 
 // moduleKey is what a loaded module is kept under.
 type moduleKey struct {
@@ -26,11 +34,39 @@ type moduleKey struct {
 	fingerprint string // of the files in the directories the walk of the module lists (loader.walk)
 }
 
-// result is what one load of a module gave: the module and its importer, or the problems found.
+// result is what one load of a module for one configuration gave: the module and its importer, or
+// the problems found; and, either way, the files of the directories its walk lists that the
+// configuration's constraints leave out.
 type result struct {
 	module  model.Module
 	imports types.Importer
-	err     error // the problems, joined, naming files by their absolute paths
+	err     error    // the problems, joined, naming files by their absolute paths
+	unbuilt []string // absolute paths
+}
+
+// fileSets holds the file set of each module key, which the loads of that key under every
+// configuration share.
+type fileSets struct {
+	mu   sync.Mutex
+	sets map[moduleKey]*token.FileSet
+}
+
+func newFileSets() *fileSets { return &fileSets{sets: map[moduleKey]*token.FileSet{}} }
+
+// of returns the file set of key, a new one for a key it does not hold yet, and a new one on every
+// call of a nil fileSets.
+func (f *fileSets) of(key moduleKey) *token.FileSet {
+	if f == nil {
+		return token.NewFileSet()
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fset, ok := f.sets[key]
+	if !ok {
+		fset = token.NewFileSet()
+		f.sets[key] = fset
+	}
+	return fset
 }
 
 // loading is the result of one load of a module, published when done is closed.

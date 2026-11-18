@@ -55,13 +55,13 @@ func (s Files) Except(other Files) Files {
 }
 
 // Funcs steps down to every function and method the selected files declare.
-func (s Files) Funcs() Funcs { return Funcs{descend(s.c, "Funcs()", funcsOf(s.c.units))} }
+func (s Files) Funcs() Funcs { return Funcs{descend(s.c, "Funcs()", funcsOf)} }
 
 // Types steps down to every package-level type the selected files declare.
-func (s Files) Types() Types { return Types{descend(s.c, "Types()", typesOf(s.c.units))} }
+func (s Files) Types() Types { return Types{descend(s.c, "Types()", typesOf)} }
 
 // Tests steps down to every test function and fuzz target of the selected files.
-func (s Files) Tests() Tests { return Tests{descend(s.c, "Tests()", testsOf(s.c.units))} }
+func (s Files) Tests() Tests { return Tests{descend(s.c, "Tests()", testsOf)} }
 
 // AllowEmpty lets the rule pass when the selection is empty. It counts on the selection Must()
 // ends: written before a step down or on an operand of a set operation, it is an invalid argument.

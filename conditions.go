@@ -26,8 +26,7 @@ func withImports[U any](c chain[U], name string, raw []string, allowed bool, fil
 	if err != nil {
 		return c.invalid(text, err.Error())
 	}
-	module := c.module
-	return c.with(text, name, func(units []U) []finding {
+	return c.withEach(text, name, func(module model.Module, units []U) []finding {
 		var found []finding
 		for _, unit := range units {
 			for _, file := range files(unit) {
@@ -236,11 +235,16 @@ type varAllowance struct {
 type qualifiedVar struct{ path, name string }
 
 // varsCondition is HaveNoVarsExcept with the kinds it allows and the allowances written after it.
-// It reports each var that neither allows, and each allowance whose var no judged file declares.
+// It reports each var that neither allows, and each allowance whose var no judged file of any
+// configuration declares.
 func varsCondition[U any](allowed map[VarKind]bool, allowances []varAllowance, files func(U) []model.File) condition[U] {
 	return condition[U]{
 		name: "HaveNoVarsExcept",
-		judge: func(units []U) []finding {
+		judge: func(groups []group[U]) []finding {
+			var units []U
+			for _, g := range groups {
+				units = append(units, g.units...)
+			}
 			byName := map[qualifiedVar]bool{}
 			for _, a := range allowances {
 				byName[a.v] = true

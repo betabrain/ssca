@@ -8,6 +8,7 @@ package load
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -22,6 +23,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,64 +37,241 @@ import (
 // dir, relative to the working directory or absolute, which must hold the module's go.mod. It
 // loads every package of the module, in its root and every directory below it but those named
 // testdata or vendor, starting with "." or "_", holding a nested module, or ignored by go.mod,
-// each with its test files. With the module it returns an importer that goes on resolving import
-// paths as the module's files import them, a package the Load did not check included, and the
-// function that names a file of the module, given by its absolute path, relative to the working
-// directory. Its error joins every problem it found, each once, every file named relative to the
-// working directory and every position as the file holds it, whatever //line directives say. A
-// package of a module that go.mod requires is opaque (requires.go). A module is loaded once per
-// process while its files are unchanged, and a load that failed fails again (cache.go).
-func Load(dir string) (model.Module, types.Importer, func(string) string, error) {
-	return loadCached(dir, hostStdlib())
+// each with its test files, once for each of configs, in their order, or for the host's
+// configuration alone when configs is empty. It returns a module for each configuration, whose
+// positions one file set resolves; an importer that goes on resolving import paths as the
+// module's files import them, a package the Load did not check included, under the first
+// configuration that resolves it; and the function that names a file of the module, given by its
+// absolute path, relative to the working directory. Its error joins every problem it found, each
+// once, and every refusal: a file of a directory the walk lists that no configuration builds by
+// its constraints, its //go:build line or its name, is refused at its first line and column. The
+// problems are sorted by file, line and column, those that name no position first, every file
+// named relative to the working directory and every position as the file holds it, whatever
+// //line directives say; with several configurations, each problem that type-checking or parsing
+// found names the configurations that found it after it. A package of a module that go.mod
+// requires is opaque (requires.go). A module is loaded once per process and configuration while
+// its files are unchanged, and a load that failed fails again (cache.go).
+func Load(dir string, configs []Config) ([]model.Module, types.Importer, func(string) string, error) {
+	return stdlibs.load(dir, configs)
+}
+
+// load loads dir for configs as Load does, against the shelf's standard libraries and through the
+// modules and file sets they keep.
+func (s *shelf) load(dir string, configs []Config) ([]model.Module, types.Importer, func(string) string, error) {
+	if len(configs) == 0 {
+		configs = []Config{{}}
+	}
+	stds := make([]*stdlib, len(configs))
+	for i, config := range configs {
+		stds[i] = s.of(config.context())
+	}
+	return loadThrough(dir, configs, stds, s.files, (*stdlib).loaded)
 }
 
 // hostContext is the build configuration of the host, with cgo disabled.
-func hostContext() build.Context {
-	ctxt := build.Default
-	ctxt.CgoEnabled = false
-	return ctxt
-}
+func hostContext() build.Context { return Config{}.context() }
 
 // hostStdlib is the standard library of the host's configuration that every Load shares.
 func hostStdlib() *stdlib { return stdlibs.of(hostContext()) }
 
-// loadCached loads dir as Load does, against std and through the modules std keeps.
+// loadCached loads dir as Load does for the configuration of std alone, against std and through
+// the modules and file sets std keeps.
 func loadCached(dir string, std *stdlib) (model.Module, types.Importer, func(string) string, error) {
-	return loadThrough(dir, std, std.loaded)
+	return loadOne(dir, std, std.files, (*stdlib).loaded)
 }
 
-// loadWith loads dir as Load does, against std, but anew: it neither takes nor keeps a module std
-// keeps, so its packages, files and type information are built anew.
+// loadWith loads dir as Load does for the configuration of std alone, against std, but anew: it
+// neither takes nor keeps a module std keeps, so its file set, packages, files and type
+// information are built anew.
 func loadWith(dir string, std *stdlib) (model.Module, types.Importer, func(string) string, error) {
-	return loadThrough(dir, std, func(_ moduleKey, load func() result) result { return load() })
+	return loadOne(dir, std, nil, func(_ *stdlib, _ moduleKey, load func() result) result { return load() })
 }
 
-// loadThrough finds and walks the module of dir and loads it through cache, which runs load for a
-// key it does not hold. The errors of a load name files by their absolute paths until they are
-// returned, so that one load serves every working directory.
-func loadThrough(dir string, std *stdlib, cache func(key moduleKey, load func() result) result) (model.Module, types.Importer, func(string) string, error) {
+// loadOne loads dir for the configuration of std alone.
+func loadOne(dir string, std *stdlib, files *fileSets, cache cacheFunc) (model.Module, types.Importer, func(string) string, error) {
+	modules, imports, rel, err := loadThrough(dir, []Config{{}}, []*stdlib{std}, files, cache)
+	if err != nil {
+		return model.Module{}, nil, rel, err
+	}
+	return modules[0], imports, rel, nil
+}
+
+// cacheFunc returns the result std keeps under key, running load for a key it does not keep.
+type cacheFunc func(std *stdlib, key moduleKey, load func() result) result
+
+// loadThrough finds and walks the module of dir and loads it for each of configs, against the
+// standard library of each, stds, through cache, the configurations' loads at once, each parsing
+// into the file set files keeps for the module's key. The errors of a load name files by their
+// absolute paths until they are returned, so that one load serves every working directory.
+func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, cache cacheFunc) ([]model.Module, types.Importer, func(string) string, error) {
 	wd, err := os.Getwd()
 	if err != nil {
-		return model.Module{}, nil, nil, fmt.Errorf("working directory: %w", err)
+		return nil, nil, nil, fmt.Errorf("working directory: %w", err)
 	}
 	rel := relativeTo(wd)
 	root, goMod, err := findRoot(wd, dir, rel)
 	if err != nil {
-		return model.Module{}, nil, rel, err
+		return nil, nil, rel, err
 	}
-	l := newLoader(root, std)
-	if goModErr := l.readGoMod(goMod); goModErr != nil {
-		return model.Module{}, nil, rel, relative(goModErr, root, rel)
+	walker := newLoader(root, stds[0], nil)
+	if goModErr := walker.readGoMod(goMod); goModErr != nil {
+		return nil, nil, rel, relative(goModErr, root, rel)
 	}
-	dirs, fingerprint, err := l.walk()
+	dirs, fingerprint, err := walker.walk()
 	if err != nil {
-		return model.Module{}, nil, rel, relative(err, root, rel)
+		return nil, nil, rel, relative(err, root, rel)
 	}
-	r := cache(moduleKey{root: root, fingerprint: fingerprint}, func() result { return l.loadDirs(dirs) })
-	if r.err != nil {
-		return model.Module{}, nil, rel, relative(r.err, root, rel)
+	key := moduleKey{root: root, fingerprint: fingerprint}
+	fset := files.of(key)
+	results := make([]result, len(stds))
+	var wg sync.WaitGroup
+	for i, std := range stds {
+		wg.Go(func() {
+			results[i] = cache(std, key, func() result {
+				l := newLoader(root, std, fset)
+				if goModErr := l.readGoMod(goMod); goModErr != nil {
+					return result{err: goModErr}
+				}
+				return l.loadDirs(dirs)
+			})
+		})
 	}
-	return r.module, r.imports, rel, nil
+	wg.Wait()
+	modules, imports, err := gather(configs, results)
+	if err != nil {
+		return nil, nil, rel, sorted(relative(err, root, rel))
+	}
+	return modules, imports, rel, nil
+}
+
+// gather returns the modules and an importer of the results, one for each of configs, or every
+// problem they found and every file none of them builds.
+func gather(configs []Config, results []result) ([]model.Module, types.Importer, error) {
+	var problems []string
+	found := map[string][]string{} // the configurations that found each problem, by its text
+	modules := make([]model.Module, 0, len(results))
+	var imports firstOf
+	for i, r := range results {
+		if r.err == nil {
+			modules = append(modules, r.module)
+			imports = append(imports, r.imports)
+			continue
+		}
+		for _, problem := range split(r.err) {
+			if _, seen := found[problem]; !seen {
+				problems = append(problems, problem)
+			}
+			found[problem] = append(found[problem], configs[i].name())
+		}
+	}
+	if len(configs) > 1 {
+		for i, problem := range problems {
+			problems[i] = problem + " (in " + strings.Join(found[problem], "; ") + ")"
+		}
+	}
+	for _, path := range unbuiltByAll(results) {
+		problems = append(problems, filepath.ToSlash(path)+":1:1: no declared build configuration builds it [Unbuilt]")
+	}
+	if len(problems) == 0 {
+		return modules, imports, nil
+	}
+	return nil, nil, joinTexts(problems)
+}
+
+// joinTexts joins problems, each an error of its own.
+func joinTexts(problems []string) error {
+	errs := make([]error, len(problems))
+	for i, problem := range problems {
+		errs[i] = errors.New(problem)
+	}
+	return errors.Join(errs...)
+}
+
+// split returns the text of each problem err joins.
+func split(err error) []string {
+	var joined interface{ Unwrap() []error }
+	if !errors.As(err, &joined) {
+		return []string{err.Error()}
+	}
+	var out []string
+	for _, problem := range joined.Unwrap() {
+		out = append(out, problem.Error())
+	}
+	return out
+}
+
+// unbuiltByAll returns the files that every result's configuration leaves out, in path order.
+func unbuiltByAll(results []result) []string {
+	counts := map[string]int{}
+	for _, r := range results {
+		for _, path := range r.unbuilt {
+			counts[path]++
+		}
+	}
+	var out []string
+	for path, n := range counts {
+		if n == len(results) {
+			out = append(out, path)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// position reads the file, line and column a problem starts with, "file:line:col: ", and matches
+// no problem that names no position.
+var position = regexp.MustCompile(`^([^\s:][^:]*):([0-9]+):([0-9]+): `)
+
+// sorted returns the problems err joins sorted by file, line and column as they are named, those
+// that name no position first, each keeping the order it was found in otherwise.
+func sorted(err error) error {
+	problems := split(err)
+	slices.SortStableFunc(problems, func(a, b string) int {
+		ma, mb := position.FindStringSubmatch(a), position.FindStringSubmatch(b)
+		switch {
+		case ma == nil || mb == nil:
+			return cmp.Compare(boolRank(ma != nil), boolRank(mb != nil))
+		default:
+			return cmp.Or(cmp.Compare(ma[1], mb[1]), cmp.Compare(atoi(ma[2]), atoi(mb[2])), cmp.Compare(atoi(ma[3]), atoi(mb[3])))
+		}
+	})
+	return joinTexts(problems)
+}
+
+// boolRank ranks false before true.
+func boolRank(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// atoi reads a line or column the position pattern matched.
+func atoi(digits string) int {
+	n, err := strconv.Atoi(digits)
+	if err != nil {
+		return 0 // the pattern matched digits alone; only an overflow is left, which no file holds
+	}
+	return n
+}
+
+// firstOf resolves an import path through the first of its importers that resolves it, one for
+// each configuration of a Load in its order.
+type firstOf []types.Importer
+
+// Import implements types.Importer: the first importer's error when none resolves path.
+func (f firstOf) Import(path string) (*types.Package, error) {
+	var first error
+	for _, importer := range f {
+		pkg, err := importer.Import(path)
+		if err == nil {
+			return pkg, nil
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	return nil, first
 }
 
 // findRoot returns the absolute path of the root of the module dir names, as Load reads dir, and
@@ -171,9 +350,11 @@ func relativeTo(wd string) func(string) string {
 	}
 }
 
-func newLoader(root string, std *stdlib) *loader {
+// newLoader returns the loader of the module whose root is root for the configuration of std,
+// parsing into fset.
+func newLoader(root string, std *stdlib, fset *token.FileSet) *loader {
 	return &loader{
-		fset: token.NewFileSet(), root: root, ctxt: hostContext(), std: std, checked: map[string]*types.Package{},
+		fset: fset, root: root, ctxt: std.build, std: std, checked: map[string]*types.Package{},
 		variants: map[string]*types.Package{}, busy: map[string]bool{}, standard: map[string]bool{},
 		dirs: map[string]*dir{}, opaque: map[token.Pos]bool{},
 	}
@@ -183,9 +364,9 @@ func newLoader(root string, std *stdlib) *loader {
 func (l *loader) loadDirs(dirs []string) result {
 	module, err := l.load(dirs)
 	if err != nil {
-		return result{err: err}
+		return result{err: err, unbuilt: l.unbuilt}
 	}
-	return result{module: module, imports: &importer{l: l}}
+	return result{module: module, imports: &importer{l: l}, unbuilt: l.unbuilt}
 }
 
 // loader holds the state of one load of a module and of its importer, which std keeps with the
@@ -205,6 +386,7 @@ type loader struct {
 	requires []string                  // the module paths go.mod requires
 	ignores  []string                  // the directory paths go.mod ignores, as written
 	opaque   map[token.Pos]bool        // the import paths, by position, of the module's imports of a required module
+	unbuilt  []string                  // the files of the walked directories the configuration's constraints leave out
 	errs     []error
 }
 
@@ -372,7 +554,7 @@ func (l *loader) inModule(path string) bool {
 func (l *loader) load(dirs []string) (model.Module, error) {
 	var walked []*dir
 	for _, directory := range dirs {
-		d, found := l.parseDir(l.importPath(directory), directory)
+		d, found := l.parseDir(l.importPath(directory), directory, true)
 		if found {
 			walked = append(walked, d)
 		}
@@ -430,12 +612,16 @@ func (l *loader) joined() error {
 }
 
 // parseDir picks and parses the files of a module directory once; found is false when the
-// directory holds no Go package.
-func (l *loader) parseDir(path, directory string) (*dir, bool) {
+// directory holds no Go package. For a directory the walk lists, walked, it records the files the
+// configuration's constraints leave out.
+func (l *loader) parseDir(path, directory string, walked bool) (*dir, bool) {
 	if d, ok := l.dirs[path]; ok {
 		return d, true
 	}
 	pkg, err := l.ctxt.ImportDir(directory, 0)
+	if walked && pkg != nil {
+		l.unbuilt = append(l.unbuilt, l.leftOut(directory, pkg.IgnoredGoFiles)...)
+	}
 	var noGo *build.NoGoError
 	if errors.As(err, &noGo) {
 		return nil, false
@@ -458,6 +644,20 @@ func (l *loader) parseDir(path, directory string) (*dir, bool) {
 	}
 	l.dirs[path] = d
 	return d, true
+}
+
+// leftOut returns the absolute paths of the files of directory, of those go/build ignored, that
+// the configuration's constraints leave out, by a //go:build line or the file's name: go/build also
+// ignores a file that imports C, cgo being disabled, and a file of package documentation, which
+// match the constraints and are no file a configuration leaves out.
+func (l *loader) leftOut(directory string, ignored []string) []string {
+	var out []string
+	for _, name := range ignored {
+		if match, err := l.ctxt.MatchFile(directory, name); err == nil && !match {
+			out = append(out, filepath.Join(directory, name))
+		}
+	}
+	return out
 }
 
 // checkInternal records each import of file, a file of the package importer, that Go's rule for
@@ -753,7 +953,7 @@ func (l *loader) checkModule(path string) (*types.Package, error) {
 	if goMod, nested := l.nestedModule(directory); nested {
 		return nil, fmt.Errorf("%s is in the nested module %s; ssca loads no other module", path, goMod)
 	}
-	d, found := l.parseDir(path, directory)
+	d, found := l.parseDir(path, directory, false)
 	if !found {
 		return nil, fmt.Errorf("no package %s in module %s", path, l.path)
 	}

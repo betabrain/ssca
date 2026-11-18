@@ -69,8 +69,8 @@ func nameProblem(values []string) string {
 }
 
 // withPaths adds At, below false, or Inside, below true: the packages whose import path is one of
-// the paths, or lies below one for Inside. Each path that matches no package of the selection is
-// unmatched. No path, a malformed one and a pattern ending in /... are invalid arguments.
+// the paths, or lies below one for Inside. Each path that matches no package of the selection, of
+// any configuration, is unmatched. No path, a malformed one and a pattern ending in /... are invalid arguments.
 func withPaths(c chain[model.Package], method string, paths []string, below bool) chain[model.Package] {
 	text := call(method, quoted(paths)...)
 	if len(paths) == 0 {
@@ -96,7 +96,7 @@ func withPaths(c chain[model.Package], method string, paths []string, below bool
 	unmatched := slices.Clone(c.unmatched)
 	for _, path := range paths {
 		found := false
-		for _, pkg := range c.units {
+		for _, pkg := range c.units() {
 			found = found || keep(pkg, path)
 		}
 		if !found {

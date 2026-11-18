@@ -113,7 +113,7 @@ func Test_wbfm9ts6_LoadKeepsTheModuleBesideTheHostsStandardLibrary(t *testing.T)
 	}
 
 	// Act
-	_, _, _, err = Load(stringsModule)
+	_, _, _, err = Load(stringsModule, nil)
 	// Assert
 	if err != nil {
 		t.Fatalf("load: %v", err)

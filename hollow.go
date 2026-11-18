@@ -60,11 +60,10 @@ func dispatched(fn *types.Func, funcs map[token.Pos]helper) []helper {
 	return out
 }
 
-// withAssertion adds HaveAssertion over the tests of the chain's module: the Assert phase and the
-// returns of assertFindings, and the escapes of escapeFindings.
+// withAssertion adds HaveAssertion over the tests of each configuration's module: the Assert phase
+// and the returns of assertFindings, and the escapes of escapeFindings.
 func withAssertion(c chain[testUnit]) chain[testUnit] {
-	module := c.module
-	return c.with("HaveAssertion()", "HaveAssertion", func(units []testUnit) []finding {
+	return c.withEach("HaveAssertion()", "HaveAssertion", func(module model.Module, units []testUnit) []finding {
 		return append(assertFindings(units), escapeFindings(module, units)...)
 	})
 }

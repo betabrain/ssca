@@ -22,45 +22,26 @@ type skipAllowance struct {
 
 // withNotSkip adds NotSkip.
 func withNotSkip(c chain[testUnit]) chain[testUnit] {
-	c = c.add("NotSkip()", skipCondition(c.module, nil))
+	c = c.add("NotSkip()", skipCondition(nil))
 	c.afterSkip = true
 	return c
 }
 
-// skipCondition is NotSkip over the tests of module with the allowances written after it. It
-// reports each skip a test reaches in a function no allowance names, and each allowance whose
-// function no test reaches with a skip.
-func skipCondition(module model.Module, allowances []skipAllowance) condition[testUnit] {
+// skipCondition is NotSkip with the allowances written after it, over the tests of each build
+// configuration's module. It reports each skip a test reaches in a function no allowance names, and
+// each allowance whose function no test of any configuration reaches with a skip.
+func skipCondition(allowances []skipAllowance) condition[testUnit] {
 	return condition[testUnit]{
 		name: "NotSkip",
-		judge: func(units []testUnit) []finding {
+		judge: func(groups []group[testUnit]) []finding {
 			allowed := map[string]bool{}
 			for _, a := range allowances {
 				allowed[a.name] = true
 			}
 			seen := map[string]bool{}
-			reached := map[token.Pos]bool{}
-			bodies := bodiesOf(module)
 			var found []finding
-			for _, u := range units {
-				test, _ := u.file.Info().Defs[u.decl.Name].(*types.Func)
-				for _, s := range skipsOf(u, bodies) {
-					reached[s.pos] = true
-					if allowed[s.in] {
-						seen[s.in] = true
-						continue
-					}
-					detail := u.label() + " skips"
-					if s.in != funcName(test) {
-						detail += " in " + s.in
-					}
-					found = append(found, finding{s.pos, detail})
-				}
-			}
-			for _, s := range skipsWritten(binaryFiles(module, units)) {
-				if !reached[s.pos] && !allowed[s.in] {
-					found = append(found, finding{s.pos, "a skip in " + s.in + " that no judged test is followed into: a call that is not followed, such as one the standard library makes through an interface, can reach it"})
-				}
+			for _, g := range groups {
+				found = append(found, skipFindings(g.module, g.units, allowed, seen)...)
 			}
 			for _, a := range allowances {
 				if !seen[a.name] {
@@ -70,9 +51,39 @@ func skipCondition(module model.Module, allowances []skipAllowance) condition[te
 			return found
 		},
 		allowSkip: func(a skipAllowance) condition[testUnit] {
-			return skipCondition(module, append(slices.Clone(allowances), a))
+			return skipCondition(append(slices.Clone(allowances), a))
 		},
 	}
+}
+
+// skipFindings reports, over the tests of one configuration's module, each skip a test reaches in
+// a function allowed does not name, and every other skip written in the code their binaries hold;
+// it records in seen each allowed function a test reaches with a skip.
+func skipFindings(module model.Module, units []testUnit, allowed, seen map[string]bool) []finding {
+	reached := map[token.Pos]bool{}
+	bodies := bodiesOf(module)
+	var found []finding
+	for _, u := range units {
+		test, _ := u.file.Info().Defs[u.decl.Name].(*types.Func)
+		for _, s := range skipsOf(u, bodies) {
+			reached[s.pos] = true
+			if allowed[s.in] {
+				seen[s.in] = true
+				continue
+			}
+			detail := u.label() + " skips"
+			if s.in != funcName(test) {
+				detail += " in " + s.in
+			}
+			found = append(found, finding{s.pos, detail})
+		}
+	}
+	for _, s := range skipsWritten(binaryFiles(module, units)) {
+		if !reached[s.pos] && !allowed[s.in] {
+			found = append(found, finding{s.pos, "a skip in " + s.in + " that no judged test is followed into: a call that is not followed, such as one the standard library makes through an interface, can reach it"})
+		}
+	}
+	return found
 }
 
 // bodies are the functions and methods with a body of every package of a module, the imported ones

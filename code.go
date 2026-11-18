@@ -13,11 +13,13 @@ import (
 	"10kpm/ssca/internal/model"
 )
 
-// Code is a loaded module: every package of it, with their test files. Its zero value holds no
-// package, so every selection on it is empty. Nothing a selection, a rule or Check does writes
-// into it, so one Code serves any number of tests at once.
+// Code is a loaded module: every package of it, with their test files, as each build
+// configuration the Load declared builds them. Its zero value holds no package, so every selection
+// on it is empty. Nothing a selection, a rule or Check does writes into it, so one Code serves any
+// number of tests at once.
 type Code struct {
-	module  model.Module
+	modules []model.Module      // one for each build configuration, in the order of their target and tags
+	builds  string              // the configurations the Load declared, as one key; "" for the host's
 	imports types.Importer      // resolves the packages NotCall's names name; nil in the zero Code
 	rel     func(string) string // names a file of the module relative to the directory Load ran in; nil in the zero Code
 }
@@ -27,33 +29,49 @@ type Code struct {
 // module whose root is dir. It loads every package of the module, in its root and every directory
 // below it but those named testdata or vendor, starting with "." or "_", holding a nested module,
 // or named by go.mod's ignore directives, each with its non-test, in-package test and external
-// test files, for the host's build configuration with cgo disabled. Load takes no test: it returns
-// the Code, or the zero Code and a LoadError, which errors.As matches, listing every problem, when
-// the options are invalid, no module is found, a module holds no package, its code does not parse
-// or type-check, or it imports what go build or go test would not: a package of a module that
-// go.mod does not require, a nested module's included, a package of cmd, the go command's own
-// module, an internal package Go's rule forbids, a malformed import path, a program from another
-// directory, or, from an in-package test file, a package that imports the package under test. It
-// fails as go build does on a function without a body in a package of Go files alone, on an import
-// of a required package that its file uses nothing of, and on two import paths that differ only in
-// case. A package of a module that go.mod requires is opaque: Load reads none of its files, and
-// what the module takes from it carries no type, so no condition can name it; nor do the members a
-// type of the module gains from an opaque type it embeds, nor the names a file takes from one it
+// test files, for each build configuration a Build option declares, or, without one, for the
+// host's configuration alone, cgo disabled in every one: each configuration is type-checked once,
+// and every rule judges the union, a violation in a file two configurations build reported once.
+// Load takes no test: it returns the Code, or the zero Code and a LoadError, which errors.As
+// matches, listing every problem, when the options are invalid, no module is found, a module holds
+// no package, its code does not parse or type-check, or it imports what go build or go test would
+// not: a package of a module that go.mod does not require, a nested module's included, a package
+// of cmd, the go command's own module, an internal package Go's rule forbids, a malformed import
+// path, a program from another directory, or, from an in-package test file, a package that imports
+// the package under test. It fails as go build does on a function without a body in a package of
+// Go files alone, on an import of a required package that its file uses nothing of, and on two
+// import paths that differ only in case. Load also refuses what would let a rule pass on code it
+// never saw, each refusal a problem of the LoadError, file:line:col: detail [Rule]: a file of the
+// module that no declared configuration builds, by its //go:build line or its _GOOS or _GOARCH
+// name, a test file included, is refused at its first line ([Unbuilt]); a file that a
+// configuration leaves out only because it imports C is not loaded either, cgo being disabled. A
+// package of a module that go.mod requires is opaque: Load reads none of its files, and what the
+// module takes from it carries no type, so no condition can name it; nor do the members a type of
+// the module gains from an opaque type it embeds, nor the names a file takes from one it
 // dot-imports. Positions and file names are the files' own, whatever //line directives they hold,
-// relative to the directory the test runs in. A module is loaded once per test process while its
-// files are unchanged, by size, mode and modification time, and shared by every Load of it, a
-// failed load included.
+// relative to the directory the test runs in; the problems are sorted by them, and with several
+// configurations each problem of parsing or type-checking names the configurations that found it.
+// A module is loaded once per test process and configuration while its files are unchanged, by
+// size, mode and modification time, and shared by every Load of it, a failed load included.
 func Load(options ...Option) (Code, error) {
 	call := "Load(" + strings.Join(rendered(options), ", ") + ")"
-	dir, problems := moduleOf(options)
+	d, problems := declare(options)
 	if len(problems) > 0 {
 		return Code{}, LoadError{call: call, problems: problems}
 	}
-	module, imports, rel, err := load.Load(dir)
+	modules, imports, rel, err := load.Load(d.dir, d.configs)
 	if err != nil {
 		return Code{}, LoadError{call: call, problems: problemsOf(err)}
 	}
-	return Code{module: module, imports: imports, rel: rel}, nil
+	return Code{modules: modules, builds: d.builds, imports: imports, rel: rel}, nil
+}
+
+// fset resolves the positions of every configuration's syntax trees; nil for the zero Code.
+func (c Code) fset() *token.FileSet {
+	if len(c.modules) == 0 {
+		return nil
+	}
+	return c.modules[0].Fset()
 }
 
 // relative names a file of the module, by its absolute path, relative to the directory Load ran
@@ -82,31 +100,31 @@ var errNoPackage = errors.New("the zero Code holds no package")
 // Import implements types.Importer.
 func (noPackages) Import(string) (*types.Package, error) { return nil, errNoPackage }
 
-// Packages starts a rule on every loaded package.
+// Packages starts a rule on every loaded package, of every build configuration.
 func (c Code) Packages() Packages {
-	return Packages{start(c, "Packages()", c.module.Packages())}
+	return Packages{start(c, "Packages()", func(pkgs []model.Package) []model.Package { return pkgs })}
 }
 
 // Files starts a rule on every loaded file, test files included.
 func (c Code) Files() Files {
-	return Files{start(c, "Files()", filesOf(c.module.Packages()))}
+	return Files{start(c, "Files()", filesOf)}
 }
 
 // Funcs starts a rule on every function and method of every loaded file, test files included: a
 // TestXxx is a function of its file as well as a test. NonTest() keeps those of the non-test files.
 func (c Code) Funcs() Funcs {
-	return Funcs{start(c, "Funcs()", funcsOf(filesOf(c.module.Packages())))}
+	return Funcs{start(c, "Funcs()", func(pkgs []model.Package) []funcUnit { return funcsOf(filesOf(pkgs)) })}
 }
 
 // Types starts a rule on every package-level type of every loaded file, test files included.
 func (c Code) Types() Types {
-	return Types{start(c, "Types()", typesOf(filesOf(c.module.Packages())))}
+	return Types{start(c, "Types()", func(pkgs []model.Package) []typeUnit { return typesOf(filesOf(pkgs)) })}
 }
 
 // Tests starts a rule on every test function and fuzz target: TestXxx(*testing.T) and
 // FuzzXxx(*testing.F) in a test file.
 func (c Code) Tests() Tests {
-	return Tests{start(c, "Tests()", testsOf(filesOf(c.module.Packages())))}
+	return Tests{start(c, "Tests()", func(pkgs []model.Package) []testUnit { return testsOf(filesOf(pkgs)) })}
 }
 
 // The units rules are about, and what a step down finds inside them.

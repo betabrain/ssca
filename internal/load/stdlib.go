@@ -18,21 +18,23 @@ import (
 )
 
 // stdlibs is the standard library of every build configuration a Load of this process asked for,
-// with the modules loaded against it (cache.go), shared by every Load. It is ssca's one
-// package-level var besides sentinel errors and compiled regexps, by the owner's choice (decision
-// nehegqjq): it holds what was read from GOROOT, which does not change while a process runs, and
-// each module loaded under a fingerprint of its files, which a Load takes again only while its
-// files have not changed. The rules over ssca's vars allow it by this name and this package's
+// with the modules loaded against it and their file sets (cache.go), shared by every Load. It is
+// ssca's one package-level var besides sentinel errors and compiled regexps, by the owner's
+// choice (decision nehegqjq): it holds what was read from GOROOT, which does not change while a
+// process runs, and each module loaded under a fingerprint of its files, which a Load takes again
+// only while its files have not changed. The rules over ssca's vars allow it by this name and this package's
 // path, AllowingVar("10kpm/ssca/internal/load.stdlibs", "decision nehegqjq").
 var stdlibs = newShelf() //nolint:gochecknoglobals // the process-wide standard-library cache, the one exception (decision nehegqjq)
 
 // maxOpen bounds the files the standard library of one configuration holds open at once.
 const maxOpen = 32
 
-// shelf holds the standard library of each build configuration.
+// shelf holds the standard library of each build configuration, and the file sets the loads of
+// one module under every configuration share (cache.go).
 type shelf struct {
-	mu   sync.Mutex
-	libs map[configuration]*stdlib
+	mu    sync.Mutex
+	libs  map[configuration]*stdlib
+	files *fileSets
 }
 
 // configuration is what decides which files of GOROOT build and how; cgo is always off.
@@ -40,7 +42,7 @@ type configuration struct {
 	goroot, goos, goarch, releaseTags, toolTags, buildTags string
 }
 
-func newShelf() *shelf { return &shelf{libs: map[configuration]*stdlib{}} }
+func newShelf() *shelf { return &shelf{libs: map[configuration]*stdlib{}, files: newFileSets()} }
 
 // of returns the standard library of ctxt's configuration, read from ctxt.GOROOT.
 func (s *shelf) of(ctxt build.Context) *stdlib {
@@ -53,6 +55,7 @@ func (s *shelf) of(ctxt build.Context) *stdlib {
 	lib, ok := s.libs[key]
 	if !ok {
 		lib = newStdlib(ctxt, os.DirFS(ctxt.GOROOT))
+		lib.files = s.files
 		s.libs[key] = lib
 	}
 	return lib
@@ -64,11 +67,15 @@ func (s *shelf) of(ctxt build.Context) *stdlib {
 // GOROOT vendors. Every file it reads comes through fsys, GOROOT as a file system, and its
 // positions are in a file set of its own. It also keeps the modules loaded against it (cache.go).
 // It is safe for concurrent use: each package and each module is checked once, by the first Load
-// that needs it, while the others wait for the result.
+// that needs it, while the others wait for the result. The file set of a module's load is not its
+// own: the loads of one module under every configuration of a shelf share one (cache.go), so that
+// their positions resolve through it alike.
 type stdlib struct {
 	goroot string // GOROOT's path, as go/build and the positions name it
 	fsys   fs.FS
-	ctxt   build.Context // reads GOROOT through fsys, and lists no _test.go file
+	build  build.Context // the configuration as given, which picks the files of the modules loaded against it
+	ctxt   build.Context // the configuration reading GOROOT through fsys, listing no _test.go file
+	files  *fileSets     // the modules' file sets, which its shelf's other configurations share
 	fset   *token.FileSet
 	sizes  types.Sizes
 	open   chan struct{} // one token per file or directory held open
@@ -104,9 +111,10 @@ func newStdlib(ctxt build.Context, fsys fs.FS) *stdlib {
 	s := &stdlib{
 		goroot: ctxt.GOROOT, fsys: fsys, fset: token.NewFileSet(), sizes: types.SizesFor("gc", ctxt.GOARCH),
 		open: make(chan struct{}, maxOpen), pkgs: map[string]*future{}, lookup: map[lookup]found{},
-		modules: map[moduleKey]*loading{},
+		modules: map[moduleKey]*loading{}, files: newFileSets(),
 	}
 	ctxt.CgoEnabled = false
+	s.build = ctxt
 	ctxt.IsDir = s.isDir
 	ctxt.HasSubdir = hasSubdir
 	ctxt.ReadDir = s.readDir

@@ -16,7 +16,8 @@ type export struct {
 	pos  token.Pos
 }
 
-// withExports adds ExportExactly: the exports of each selected package are exactly names.
+// withExports adds ExportExactly: the exports of each selected package, in the union of the
+// configurations that build it, are exactly names.
 func withExports(c chain[model.Package], names []string) chain[model.Package] {
 	text := call("ExportExactly", quoted(names)...)
 	if len(names) == 0 {
@@ -34,23 +35,42 @@ func withExports(c chain[model.Package], names []string) chain[model.Package] {
 	}
 	return c.with(text, "ExportExactly", func(units []model.Package) []finding {
 		var found []finding
-		for _, pkg := range units {
-			label := "package " + pkg.Name() + ": "
+		for _, variants := range byPath(units) {
+			label := "package " + variants[0].Name() + ": "
 			declared := map[string]bool{}
-			for _, e := range exportsOf(pkg) {
-				declared[e.name] = true
-				if !listed[e.name] {
-					found = append(found, finding{e.pos, label + "exports " + e.name + ", which is not listed"})
+			for _, pkg := range variants {
+				for _, e := range exportsOf(pkg) {
+					declared[e.name] = true
+					if !listed[e.name] {
+						found = append(found, finding{e.pos, label + "exports " + e.name + ", which is not listed"})
+					}
 				}
 			}
 			for _, name := range names {
 				if !declared[name] {
-					found = append(found, finding{packagePos(pkg), label + "does not export " + name + ", which is listed"})
+					found = append(found, finding{packagePos(variants[0]), label + "does not export " + name + ", which is listed"})
 				}
 			}
 		}
 		return found
 	})
+}
+
+// byPath returns the packages by import path, in the order of their first, each path with the
+// package of every configuration that builds it: their surface is the union of what each exports.
+func byPath(pkgs []model.Package) [][]model.Package {
+	var out [][]model.Package
+	index := map[string]int{}
+	for _, pkg := range pkgs {
+		i, ok := index[pkg.Path()]
+		if !ok {
+			i = len(out)
+			index[pkg.Path()] = i
+			out = append(out, nil)
+		}
+		out[i] = append(out[i], pkg)
+	}
+	return out
 }
 
 // validExport reports whether name is an exported identifier, or an identifier and an exported one
