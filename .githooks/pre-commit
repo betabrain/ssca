@@ -11,7 +11,7 @@ IFS='
 '
 for file in $(git diff --cached --name-only --diff-filter=ACMR -- '*.go'); do
 	# The pipeline's status is gofmt's: it fails on a file it cannot parse, and lists one it would
-	# change (decision eae1czrh of the 10kpm repository).
+	# change, as the 10kpm repository decided.
 	if ! unformatted="$(git show ":$file" | gofmt -l)"; then
 		echo "pre-commit: $file does not parse (gofmt -l $file)" >&2
 		status=1

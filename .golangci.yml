@@ -52,8 +52,8 @@ linters:
       require-explanation: true
       require-specific: true
   exclusions:
-    # No file is exempted by a header saying it is generated (decision cee174a7 of the 10kpm
-    # repository): strict would still trust "// Code generated ... DO NOT EDIT.", which anyone can
+    # No file is exempted by a header saying it is generated, as the 10kpm repository decided:
+    # strict would still trust "// Code generated ... DO NOT EDIT.", which anyone can
     # write. A generated file that must be exempted is named by a rule below, with its record.
     generated: disable
     rules:

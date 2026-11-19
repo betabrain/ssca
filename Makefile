@@ -4,7 +4,7 @@
 
 .PHONY: tree go hooks green id spec
 
-# make runs the gates as this file says, or not at all (decision eae1czrh of the 10kpm repository).
+# make runs the gates as this file says, or not at all, as the 10kpm repository decided.
 # It stops before running anything when its flags would let a failing gate pass: -i ignores a
 # failing command, -k keeps going past one, -t, -n and -q run nothing, and -e lets the environment
 # replace this file's variables. It stops when a variable is set on its command line or in
@@ -24,7 +24,7 @@ $(error make reads no MAKEFILES here, which would run before this file: $(MAKEFI
 endif
 
 # The gates' go environment, pinned so that neither the host nor the caller's environment changes what
-# is built, tested or linted (decisions bhmxk4z1, eae1czrh of the 10kpm repository). go never
+# is built, tested or linted, as the 10kpm repository decided. go never
 # downloads another toolchain: every gate runs on the dev shell's, with or without direnv. GOFLAGS is
 # empty and GOENV off, so no flag comes from the environment or a go env file; GOWORK is off, so no
 # go.work in a directory above joins another module to this one.
@@ -82,8 +82,8 @@ override TREE_PASS_IGNORED := awk '$$0 != "$(SPEC_PDF)"'
 
 # ─── Gates ─────────────────────────────────────────────────────────────────────
 
-# The tree the gates read and the tree git commits are one (decision wwppmdkc of the 10kpm
-# repository): the gates check the working tree and git commits the index, so make green fails
+# The tree the gates read and the tree git commits are one, as the 10kpm repository decided: the
+# gates check the working tree and git commits the index, so make green fails
 # while a file is untracked or ignored. Stage a new file (git add) before running it.
 tree:
 	@untracked="$$($(TREE_GIT) ls-files --others --exclude-standard --directory)" || exit 1; \
