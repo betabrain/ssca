@@ -6,10 +6,10 @@ test calls `time.Sleep`", "every test marks its Arrange, Act and Assert phases",
 exports exactly these names". Each such rule is an ordinary `go test` test, so it runs with every
 other test and fails the build like one.
 
-Why it exists: the repository's rules (`rules/go.md`, `rules/testing.md`) say how code must be
-written so that it stays testable. A rule only a reviewer remembers is soon broken. ssca turns
-those rules into tests, and it is held to them itself: its own tests apply every rule it offers
-to its own code.
+Why it exists: the rules of the 10kpm repository, where ssca was built (its `rules/go.md` and
+`rules/testing.md`), say how code must be written so that it stays testable. A rule only a
+reviewer remembers is soon broken. ssca turns those rules into tests, and it is held to them
+itself: its own tests apply every rule it offers to its own code.
 
 ## Using it
 
@@ -20,7 +20,7 @@ A test loads a whole module, selects the units to judge, states conditions and c
 ```go
 func Test_fg1ny721_CorePackagesArePure(t *testing.T) {
 	t.Parallel()
-	// Arrange: rtm's core packages
+	// Arrange: the core packages of rtm, a module beside this one in the 10kpm repository
 	code, err := ssca.Load(ssca.Module("../rtm"))
 	if err != nil {
 		t.Fatal(err)
@@ -95,8 +95,8 @@ load. A file or directory whose name starts with `_` or `.`, which go build igno
 directory without a `.go` file are not judged.
 
 Every test of the module, as `Tests()` selects it, in every package and under every declared
-configuration, is held to the shape of a test (`rules/testing.md`, GO-32) by fixed defaults as
-well (backlog `ecpe3kh3`): one test out of shape fails every `Load` of its module.
+configuration, is held to the shape of a test (10kpm's `rules/testing.md`, GO-32) by fixed
+defaults as well (backlog `ecpe3kh3`): one test out of shape fails every `Load` of its module.
 
 | Refuses | Where | Rule |
 |---|---|---|
@@ -196,9 +196,9 @@ selection matches nothing fails unless it says `AllowEmpty()` on the selection `
 rule that matches nothing proves nothing. `At` and `Inside` also fail for each path that matches no
 package, so a package renamed or removed fails the rule instead of falling out of it; the name
 selectors are filters and fail nothing. The
-test above is a much shortened form of one in [`code/checks`](../checks/), where the repository
-applies ssca's rules to every module: there the core packages are read from the decisions in
-`rtm/`, and what they may import is an allowlist (decision `wprzh17j`).
+test above is a much shortened form of one in the 10kpm repository's `code/checks`, which applies
+ssca's rules to every module there: its core packages are read from the decisions in its `rtm/`,
+and what they may import is an allowlist (decision `wprzh17j`).
 
 What it offers today:
 
@@ -337,12 +337,13 @@ The package documentation (`go doc 10kpm/ssca`) describes each.
   only the condition fires. A default is tested on a fixture module that breaks it, whose
   `LoadError` the test compares line by line, beside one that loads. A checker that is only shown
   good code proves nothing.
-- A test's ID in its name is not ssca's concern: that is linkage, which rtm checks (backlog
-  entry `v9a6z443`: one owner per rule).
+- A test's ID in its name is not ssca's concern: that is linkage, which 10kpm's rtm checks
+  (backlog entry `v9a6z443`: one owner per rule).
 
-Its requirements and decisions are in [`rtm/`](../../rtm/) under the area `ssca`
-(`go run ./cmd/rtm areas ../..` from [`code/rtm`](../rtm/) lists them). The traceability design
-behind it is in [`docs/traceability/`](../../docs/traceability/).
+ssca's requirements and decisions, and the criteria its test IDs (`Test_<id>_`) name, are kept in
+the 10kpm repository's `rtm/`, under the area `ssca`, until they move here (10kpm backlog
+`kwy5ynvb`); the traceability design behind them is in its `docs/traceability/`. The backlog
+entries and decisions this file names are 10kpm's as well.
 
 ## Limits
 
