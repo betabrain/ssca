@@ -1,0 +1,23 @@
+#!/bin/sh
+# Refuses a commit while a staged Go file is not gofmt-clean or does not parse: the check make go
+# starts with, on the staged content rather than the working tree's, and fast enough for every
+# commit. It changes no file. vet, lint and the tests are make green's.
+command -v gofmt >/dev/null 2>&1 || {
+	echo "pre-commit: gofmt not on PATH; commit inside the dev shell (nix develop)" >&2
+	exit 1
+}
+status=0
+IFS='
+'
+for file in $(git diff --cached --name-only --diff-filter=ACMR -- '*.go'); do
+	# The pipeline's status is gofmt's: it fails on a file it cannot parse, and lists one it would
+	# change (decision eae1czrh of the 10kpm repository).
+	if ! unformatted="$(git show ":$file" | gofmt -l)"; then
+		echo "pre-commit: $file does not parse (gofmt -l $file)" >&2
+		status=1
+	elif [ -n "$unformatted" ]; then
+		echo "pre-commit: $file is not gofmt-clean (gofmt -w $file)" >&2
+		status=1
+	fi
+done
+exit $status

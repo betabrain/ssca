@@ -1,0 +1,112 @@
+# Gates and workflow helpers. Run inside the dev shell (`nix develop -c make green`, or direnv).
+# The gates are those of the 10kpm repository, where ssca was built, for the one module at this
+# repository's root.
+
+.PHONY: tree go hooks green
+
+# make runs the gates as this file says, or not at all (decision eae1czrh of the 10kpm repository).
+# It stops before running anything when its flags would let a failing gate pass: -i ignores a
+# failing command, -k keeps going past one, -t, -n and -q run nothing, and -e lets the environment
+# replace this file's variables. It stops when a variable is set on its command line or in
+# MAKEFLAGS, or when MAKEFILES names a file read before this one, since either could replace the
+# pins below. Every variable here is assigned with override besides, so that a later plain
+# assignment changes nothing. No test of this repository runs make: in 10kpm, code/checks ran make
+# green with stand-ins for go, gofmt and golangci-lint and held what it ran to the decided commands,
+# flags and environment; here review holds this file to them.
+ifneq ($(strip $(foreach f,i k t n q e,$(findstring $(f),$(filter-out --%,$(firstword -$(MAKEFLAGS)))))),)
+$(error make takes none of -i, -k, -t, -n, -q and -e here, which would let a failing gate pass; MAKEFLAGS is "$(MAKEFLAGS)")
+endif
+ifneq ($(strip $(MAKEOVERRIDES) $(-*-command-variables-*-)),)
+$(error make takes no variable on its command line or in MAKEFLAGS here, which would replace a pinned one: $(or $(strip $(MAKEOVERRIDES)),$(-*-command-variables-*-)))
+endif
+ifneq ($(strip $(MAKEFILES)),)
+$(error make reads no MAKEFILES here, which would run before this file: $(MAKEFILES))
+endif
+
+# The gates' go environment, pinned so that neither the host nor the caller's environment changes what
+# is built, tested or linted (decisions bhmxk4z1, eae1czrh of the 10kpm repository). go never
+# downloads another toolchain: every gate runs on the dev shell's, with or without direnv. GOFLAGS is
+# empty and GOENV off, so no flag comes from the environment or a go env file; GOWORK is off, so no
+# go.work in a directory above joins another module to this one.
+override export GOTOOLCHAIN := local
+override export GOFLAGS :=
+override export GOENV := off
+override export GOWORK := off
+
+# CGO_ENABLED by the host's OS, never by whether a C compiler happens to be on PATH: on darwin -race
+# needs no cgo (since Go 1.20), on linux go test -race refuses CGO_ENABLED=0. GOOS and GOARCH are the
+# host's, as uname names them, so that the caller's GOOS or GOARCH builds nothing for another
+# platform. Any other OS or machine stops here.
+override HOST_OS := $(shell uname -s | tr A-Z a-z)
+override HOST_MACHINE := $(shell uname -m)
+override CGO_ENABLED_darwin := 0
+override CGO_ENABLED_linux := 1
+override GOARCH_arm64 := arm64
+override GOARCH_aarch64 := arm64
+override GOARCH_x86_64 := amd64
+override export CGO_ENABLED := $(CGO_ENABLED_$(HOST_OS))
+override export GOOS := $(HOST_OS)
+override export GOARCH := $(GOARCH_$(HOST_MACHINE))
+ifeq ($(CGO_ENABLED),)
+$(error no CGO_ENABLED for host OS "$(HOST_OS)"; define CGO_ENABLED_$(HOST_OS))
+endif
+ifeq ($(GOARCH),)
+$(error no GOARCH for host machine "$(HOST_MACHINE)"; define GOARCH_$(HOST_MACHINE))
+endif
+
+# The gate's go test flags, 10kpm's. -count=1 so that the test cache never replays a pass: ssca's
+# tests load the fixture modules under testdata/ and the module itself, and a gate's pass is a run,
+# not a replay. -timeout limits each test binary, one package's tests together: 5m is about ten
+# times the slowest package today (about 30 s under -race); go has no limit per test function.
+override GO_TEST_FLAGS := -race -shuffle=on -count=1 -timeout=5m
+
+# git as the tree check runs it: with no global or system configuration, so that only this
+# repository's own ignore files decide what is ignored, on every machine alike.
+override TREE_GIT := GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git
+
+# Paths the tree check passes over: a directory at the root whose name starts with a dot, which
+# holds the dev environment's own state (.git, direnv's .direnv, an editor's) and which go's ./...,
+# golangci-lint and ssca skip, and a .DS_Store, the Finder's folder metadata, anywhere. A dot file
+# at the root (.golangci.yml, .envrc) is checked.
+override TREE_PASS := awk '!/^\.[^\/]+\// && !/(^|\/)\.DS_Store$$/'
+
+# ─── Gates ─────────────────────────────────────────────────────────────────────
+
+# The tree the gates read and the tree git commits are one (decision wwppmdkc of the 10kpm
+# repository): the gates check the working tree and git commits the index, so make green fails
+# while a file is untracked or ignored. Stage a new file (git add) before running it.
+tree:
+	@untracked="$$($(TREE_GIT) ls-files --others --exclude-standard --directory)" || exit 1; \
+		untracked="$$(printf '%s\n' "$$untracked" | $(TREE_PASS))"; \
+		test -z "$$untracked" || { echo "$$untracked"; echo "tree: untracked files; stage new files (git add) before make green" >&2; exit 1; }
+	@ignored="$$($(TREE_GIT) ls-files --others --ignored --exclude-standard --directory)" || exit 1; \
+		ignored="$$(printf '%s\n' "$$ignored" | $(TREE_PASS))"; \
+		test -z "$$ignored" || { echo "$$ignored"; echo "tree: ignored files the gates would read but git would not commit" >&2; exit 1; }
+
+# Run after changing Go source: gofmt, vet, golangci-lint, the cgo-free build and the tests, the tests
+# with GO_TEST_FLAGS. gofmt fails the gate when it lists a file and when it fails itself, as it does
+# on a file it cannot parse.
+go:
+	@unformatted="$$(gofmt -l .)" || { echo "go: gofmt failed" >&2; exit 1; }; \
+		test -z "$$unformatted" || { echo "$$unformatted"; echo "go: not gofmt-clean" >&2; exit 1; }
+	@go vet ./... && golangci-lint run ./... && CGO_ENABLED=0 go build ./... && go test $(GO_TEST_FLAGS) ./...
+
+# ─── Workflow helpers ──────────────────────────────────────────────────────────
+
+# hooks once per clone: git takes no hook directory from the repository by itself, so this points
+# core.hooksPath at .githooks, whose pre-commit checks that the staged Go files are gofmt-clean.
+hooks:
+	@git config core.hooksPath .githooks
+
+# HOOKS_PATHS are the values of core.hooksPath that point at this repository's .githooks: the
+# relative form make hooks writes, and the absolute forms, of this checkout and of the main one that
+# holds the git directory, that creating a git worktree writes in its place.
+override HOOKS_PATHS = .githooks $(shell git rev-parse --show-toplevel 2>/dev/null)/.githooks \
+	$(dir $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)).githooks
+
+# green after changing implementation. Every gate must pass, and the hooks must be set up.
+green:
+	@hooks="$$(git config core.hooksPath)"; for p in $(HOOKS_PATHS); do test "$$hooks" = "$$p" && exit 0; done; \
+		echo "green: core.hooksPath is $${hooks:-unset}, not .githooks; run make hooks" >&2; exit 1
+	@$(MAKE) --no-print-directory tree go
+	@echo "green: every gate passes"

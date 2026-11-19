@@ -1,0 +1,9 @@
+# What git leaves out of the repository. The gates check the working tree and git commits the index,
+# so make green fails while a file is ignored, but a .DS_Store and what lies in a directory at the
+# root whose name starts with a dot (decision wwppmdkc of the 10kpm repository).
+
+# The dev shell's direnv cache, at the root only.
+/.direnv/
+
+# The Finder's folder metadata, anywhere.
+.DS_Store
