@@ -24,7 +24,7 @@ import (
 // process runs, and each module loaded under a fingerprint of its files, which a Load takes again
 // only while its files have not changed. Every Load of ssca opts out of the PackageVar default for
 // it by this name and this package's path, OptOut(PackageVar,
-// "10kpm/ssca/internal/load.stdlibs", "decision nehegqjq").
+// "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq").
 var stdlibs = newShelf() //nolint:gochecknoglobals // the process-wide standard-library cache, the one exception (decision nehegqjq)
 
 // maxOpen bounds the files the standard library of one configuration holds open at once.

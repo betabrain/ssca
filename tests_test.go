@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {

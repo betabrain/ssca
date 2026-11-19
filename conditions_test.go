@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // Every condition runs on the pair of fixture modules testdata/conditions/<name>/{good,bad}: on bad
@@ -539,26 +539,26 @@ func Test_qwf0rfrw_LoadExemptsNoPackageLevelVarByName(t *testing.T) {
 
 	// Assert
 	wantProblems(t, err, []string{
-		"testdata/exempt/internal/load/load.go:4:5: declares var 10kpm/ssca/internal/load.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
-		"testdata/exempt/internal/load/load.go:6:5: declares var 10kpm/ssca/internal/load.other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
-		"testdata/exempt/internal/load/load_test.go:3:5: declares var 10kpm/ssca/internal/load.fixture, a package-level var of a test file [PackageVar]",
-		"testdata/exempt/x/x.go:4:5: declares var 10kpm/ssca/x.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+		"testdata/exempt/internal/load/load.go:4:5: declares var d9s.ch/golang-stack/ssca/internal/load.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+		"testdata/exempt/internal/load/load.go:6:5: declares var d9s.ch/golang-stack/ssca/internal/load.other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+		"testdata/exempt/internal/load/load_test.go:3:5: declares var d9s.ch/golang-stack/ssca/internal/load.fixture, a package-level var of a test file [PackageVar]",
+		"testdata/exempt/x/x.go:4:5: declares var d9s.ch/golang-stack/ssca/x.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
 	})
 }
 
 func Test_ynfyernh_OptOutOfPackageVarExcusesTheNamedVar(t *testing.T) {
 	t.Parallel()
 	// Arrange: the opt-out names internal/load's stdlibs alone.
-	cache := ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")
+	cache := ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq")
 
 	// Act
 	_, err := ssca.Load(ssca.Module(exempt), cache)
 
 	// Assert
 	wantProblems(t, err, []string{
-		"testdata/exempt/internal/load/load.go:6:5: declares var 10kpm/ssca/internal/load.other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
-		"testdata/exempt/internal/load/load_test.go:3:5: declares var 10kpm/ssca/internal/load.fixture, a package-level var of a test file [PackageVar]",
-		"testdata/exempt/x/x.go:4:5: declares var 10kpm/ssca/x.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+		"testdata/exempt/internal/load/load.go:6:5: declares var d9s.ch/golang-stack/ssca/internal/load.other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+		"testdata/exempt/internal/load/load_test.go:3:5: declares var d9s.ch/golang-stack/ssca/internal/load.fixture, a package-level var of a test file [PackageVar]",
+		"testdata/exempt/x/x.go:4:5: declares var d9s.ch/golang-stack/ssca/x.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
 	})
 }
 
@@ -649,19 +649,19 @@ func Test_z31c163g_StaleOptOutsFailTheLoad(t *testing.T) {
 	}{
 		{"judged", []ssca.Option{
 			ssca.Module(exempt),
-			ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.stdlibs", "the cache"),
-			ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.cache", "renamed"),
-			ssca.OptOut(ssca.PackageVar, "10kpm/ssca/x.other", "elsewhere"),
-			ssca.OptOut(ssca.Init, "10kpm/ssca/internal/load.init", "none"),
-			ssca.OptOut(ssca.Skip, "10kpm/ssca/x.Run", "no skip"),
+			ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "the cache"),
+			ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.cache", "renamed"),
+			ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/x.other", "elsewhere"),
+			ssca.OptOut(ssca.Init, "d9s.ch/golang-stack/ssca/internal/load.init", "none"),
+			ssca.OptOut(ssca.Skip, "d9s.ch/golang-stack/ssca/x.Run", "no skip"),
 		}, []string{
-			`OptOut(PackageVar, "10kpm/ssca/internal/load.cache", "renamed"): stale: Load refuses nothing of PackageVar in 10kpm/ssca/internal/load.cache`,
-			`OptOut(PackageVar, "10kpm/ssca/x.other", "elsewhere"): stale: Load refuses nothing of PackageVar in 10kpm/ssca/x.other`,
-			`OptOut(Init, "10kpm/ssca/internal/load.init", "none"): stale: Load refuses nothing of Init in 10kpm/ssca/internal/load.init`,
-			`OptOut(Skip, "10kpm/ssca/x.Run", "no skip"): stale: Load refuses nothing of Skip in 10kpm/ssca/x.Run`,
-			"testdata/exempt/internal/load/load.go:6:5: declares var 10kpm/ssca/internal/load.other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
-			"testdata/exempt/internal/load/load_test.go:3:5: declares var 10kpm/ssca/internal/load.fixture, a package-level var of a test file [PackageVar]",
-			"testdata/exempt/x/x.go:4:5: declares var 10kpm/ssca/x.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+			`OptOut(PackageVar, "d9s.ch/golang-stack/ssca/internal/load.cache", "renamed"): stale: Load refuses nothing of PackageVar in d9s.ch/golang-stack/ssca/internal/load.cache`,
+			`OptOut(PackageVar, "d9s.ch/golang-stack/ssca/x.other", "elsewhere"): stale: Load refuses nothing of PackageVar in d9s.ch/golang-stack/ssca/x.other`,
+			`OptOut(Init, "d9s.ch/golang-stack/ssca/internal/load.init", "none"): stale: Load refuses nothing of Init in d9s.ch/golang-stack/ssca/internal/load.init`,
+			`OptOut(Skip, "d9s.ch/golang-stack/ssca/x.Run", "no skip"): stale: Load refuses nothing of Skip in d9s.ch/golang-stack/ssca/x.Run`,
+			"testdata/exempt/internal/load/load.go:6:5: declares var d9s.ch/golang-stack/ssca/internal/load.other, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+			"testdata/exempt/internal/load/load_test.go:3:5: declares var d9s.ch/golang-stack/ssca/internal/load.fixture, a package-level var of a test file [PackageVar]",
+			"testdata/exempt/x/x.go:4:5: declares var d9s.ch/golang-stack/ssca/x.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
 		}},
 		{"not judged, the module not type-checking", []ssca.Option{
 			ssca.Module("testdata/load/typeerrors"), ssca.OptOut(ssca.PackageVar, "typeerrors.c", "no such var"),

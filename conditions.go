@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The conditions shared by several unit kinds. Each takes the chain, the condition's arguments

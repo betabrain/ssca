@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"10kpm/ssca/internal/load"
+	"d9s.ch/golang-stack/ssca/internal/load"
 )
 
 // Option is an option of Load: Module names the module, Build declares a build configuration,

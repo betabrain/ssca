@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // The loader tests list what Load loaded by a condition that every file breaks:

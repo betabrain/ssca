@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 func Test_p19b16vs_EmptySelectionFailsUnlessAllowed(t *testing.T) {
@@ -433,8 +433,8 @@ func Test_nn8b61by_CheckFailuresPointAtTheCaller(t *testing.T) {
 		t.Fatal("no failure reported")
 	}
 	for i, caller := range rec.callers {
-		if caller != "10kpm/ssca_test.checkEach" {
-			t.Errorf("failure %q is reported at %s, want 10kpm/ssca_test.checkEach", rec.errors[i], caller)
+		if caller != "d9s.ch/golang-stack/ssca_test.checkEach" {
+			t.Errorf("failure %q is reported at %s, want d9s.ch/golang-stack/ssca_test.checkEach", rec.errors[i], caller)
 		}
 	}
 }

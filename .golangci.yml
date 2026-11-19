@@ -65,9 +65,9 @@ formatters:
   enable: [gofmt, goimports, gofumpt]
   settings:
     # Imports in three groups (10kpm's rules/go.md §3): standard library, third-party, this module.
-    # 10kpm/... has no dot in its first element, so both tools would take it for the standard
-    # library without being told otherwise.
+    # d9s.ch/golang-stack/ssca has a dot in its first element, so both tools would take it for a
+    # third-party path without being told that it is this module's own.
     goimports:
-      local-prefixes: [10kpm]
+      local-prefixes: [d9s.ch/golang-stack/ssca]
     gofumpt:
-      module-path: 10kpm
+      module-path: d9s.ch/golang-stack/ssca

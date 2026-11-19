@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // The type selectors run on testdata/kinds, whose package kinds/shapes declares Reader, which

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The modules loaded against one standard library (decision nehegqjq). A loaded module is kept

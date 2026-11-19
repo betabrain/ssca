@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // Cycles between sibling areas, read from the grants the references use: a reference from inside

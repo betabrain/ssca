@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // The opt-out of a generator script's refusal (backlog cnfh94z7): a file behind //go:build ignore,

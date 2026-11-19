@@ -4,7 +4,7 @@ import (
 	"runtime"
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // The build configurations a Load declares (backlog xefn5y8g): each type-checked on its own, the

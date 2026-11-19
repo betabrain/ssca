@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"slices"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // marker is a phase marker comment: // Arrange, // Act or // Assert, optionally followed by a note.

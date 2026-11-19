@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strconv"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The conditions on who imports the selected packages: the reverse of NotImport and OnlyImport,

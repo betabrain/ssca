@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // The reverse import conditions run on testdata/conditions/importedby: its package domain is

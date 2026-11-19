@@ -7,7 +7,7 @@ import (
 	"go/types"
 	"strings"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // export is one name a package exports: a top-level name, or Type.Member.

@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 func Test_ya9qxgzn_ExportExactlyPinsTopLevelNames(t *testing.T) {

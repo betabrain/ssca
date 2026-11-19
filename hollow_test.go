@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // Hollow tests that round 3 of the self-checking loop review passed (backlog p2y26eva, finding 9),

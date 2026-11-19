@@ -5,7 +5,7 @@ import (
 	"go/token"
 	"go/types"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The part of a package's exported surface that its declarations do not show by name: the

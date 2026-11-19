@@ -6,7 +6,7 @@ import (
 	"go/types"
 	"slices"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The skip default (backlog p2gq65hw): a skip in a test, or in a function of its module that the

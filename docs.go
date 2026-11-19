@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // errNoDoc and errDocStart are what a doc comment can lack.

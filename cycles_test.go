@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // The sibling cycles run on testdata/areas/cycles, whose areas a, b and c each hold two packages:

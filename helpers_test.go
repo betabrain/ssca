@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // recorder is a testing.TB that keeps what ssca reports instead of failing the test, so that a
@@ -78,7 +78,7 @@ func loaded(t testing.TB, options ...ssca.Option) ssca.Code {
 // cacheOptOut is ssca's one opt-out of its own defaults: internal/load's stdlibs, the standard
 // library and the modules loaded against it, the one package-level var decision nehegqjq allows.
 func cacheOptOut() ssca.Option {
-	return ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")
+	return ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq")
 }
 
 // own loads ssca itself, with its one opt-out, and fails the test on an error.

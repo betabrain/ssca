@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // The fixed refusals of what could circumvent ssca's rules (backlog w4bt9vx2): each is a problem of

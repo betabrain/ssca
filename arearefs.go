@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The reference check of an area rule: every package of the module in an area, and every

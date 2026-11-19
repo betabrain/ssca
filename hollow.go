@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strconv"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // What else can leave a test hollow (backlog p2y26eva, round 3, finding 9; v9a6z443, round 4 of

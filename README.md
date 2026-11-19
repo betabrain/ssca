@@ -153,7 +153,7 @@ its `Default` constant as its rule and the scope an opt-out of it names:
 backlog entry that allows it, and every other refusal of the rule stands:
 
 ```go
-code, err := ssca.Load(ssca.OptOut(ssca.PackageVar, "10kpm/ssca/internal/load.stdlibs", "decision nehegqjq"))
+code, err := ssca.Load(ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq"))
 ```
 
 An external test package is named by its path, the directory's with `_test`. An opt-out that
@@ -322,7 +322,7 @@ code.Areas(domain, persistence, http, cmd).Check(t)
   given to the rule, a surface holding a declaration outside its area, and a parent's surface
   holding a nested area's declaration off that area's surfaces fail the rule.
 
-The package documentation (`go doc 10kpm/ssca`) describes each.
+The package documentation (`go doc d9s.ch/golang-stack/ssca`) describes each.
 
 ## Inside
 
@@ -367,7 +367,7 @@ entries and decisions this file names are 10kpm's as well.
   `nehegqjq`): the one package-level var of ssca besides
   sentinel errors and regexps, by the owner's choice. The `[PackageVar]` default refuses it like
   any other var; every `Load` of ssca opts out of it where it is written, with
-  `OptOut(PackageVar, "10kpm/ssca/internal/load.stdlibs", "decision nehegqjq")`.
+  `OptOut(PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq")`.
 - **A change is told by size, mode and modification time.** Every `Load` walks the module and
   reads those of each file; a rewrite that keeps all three, within the file system's granularity,
   gets the earlier load. So does a change to a package in a directory the walk skips (`_x`,

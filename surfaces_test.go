@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // Closedness, ImplementedBy and internal/ run on testdata/areas: closed, whose area api offers

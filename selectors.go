@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The selectors every kind shares: the name selectors, and the package paths of At and Inside.

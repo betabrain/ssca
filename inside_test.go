@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // BeInside runs on testdata/conditions/inside: a handler type and a Handle function in inside/http

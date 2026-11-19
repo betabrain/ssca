@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The checks of a surface beyond the references: it is closed, the interfaces it holds are

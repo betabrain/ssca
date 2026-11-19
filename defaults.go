@@ -6,8 +6,8 @@ import (
 	"go/types"
 	"strconv"
 
-	"10kpm/ssca/internal/load"
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/load"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The defaults a Load can opt out of (backlog p2gq65hw), judged with the fixed test-shape default

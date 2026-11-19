@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"10kpm/ssca/internal/load"
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/load"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // Code is a loaded module: every package of it, with their test files, as each build

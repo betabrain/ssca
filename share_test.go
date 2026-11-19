@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // A loaded Code is shared: by the tests that judge one module, at once, and by every Load of the

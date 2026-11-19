@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // The phase types of every unit kind (Packages and PackageRule, Files and FileRule, ...) wrap one

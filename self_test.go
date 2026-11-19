@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // ssca applied to itself: the rules of its decisions, checked on its own module. The fixture tests
@@ -18,7 +18,7 @@ func Test_z3ydpykt_OnlyTheLoaderTouchesTheFileSystem(t *testing.T) {
 	code := own(t)
 
 	// Act
-	rule := code.Packages().At("10kpm/ssca", "10kpm/ssca/internal/model").
+	rule := code.Packages().At("d9s.ch/golang-stack/ssca", "d9s.ch/golang-stack/ssca/internal/model").
 		Must().NotImport("os", "io/fs", "os/exec", "go/build", "net/...")
 
 	// Assert
@@ -54,7 +54,7 @@ func Test_bq1eqvdm_LoadOfSscaRefusesNothingButTheCacheItOptsOutOf(t *testing.T) 
 	}{
 		{"with its opt-out", []ssca.Option{cacheOptOut()}, nil},
 		{"without it", nil, []string{
-			"internal/load/stdlib.go:28:5: declares var 10kpm/ssca/internal/load.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
+			"internal/load/stdlib.go:28:5: declares var d9s.ch/golang-stack/ssca/internal/load.stdlibs, a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]",
 		}},
 	}
 	for _, tc := range cases {
@@ -140,7 +140,7 @@ func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	}
 
 	// Act
-	rule := code.Packages().At("10kpm/ssca").Must().ExportExactly(surface...)
+	rule := code.Packages().At("d9s.ch/golang-stack/ssca").Must().ExportExactly(surface...)
 
 	// Assert
 	rule.Check(t)
@@ -164,7 +164,7 @@ func Test_y38xrfqx_OwnCodeImportsOnlyTheStandardLibrary(t *testing.T) {
 	code := own(t)
 
 	// Act
-	rule := code.Files().Must().OnlyImport("std", "10kpm/ssca/...")
+	rule := code.Files().Must().OnlyImport("std", "d9s.ch/golang-stack/ssca/...")
 
 	// Assert
 	rule.Check(t)
@@ -188,12 +188,12 @@ func Test_fhw1480x_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *tes
 		pkg     string
 		allowed []string
 	}{
-		{"10kpm/ssca/internal/model", []string{"go/ast", "go/token", "go/types", "maps", "slices"}},
-		{"10kpm/ssca", []string{
+		{"d9s.ch/golang-stack/ssca/internal/model", []string{"go/ast", "go/token", "go/types", "maps", "slices"}},
+		{"d9s.ch/golang-stack/ssca", []string{
 			"cmp", "errors", "fmt", "go/ast", "go/token", "go/types", "path", "regexp", "slices", "strconv", "strings",
-			"testing", "unicode", "10kpm/ssca/internal/load", "10kpm/ssca/internal/model",
+			"testing", "unicode", "d9s.ch/golang-stack/ssca/internal/load", "d9s.ch/golang-stack/ssca/internal/model",
 		}},
-		{"10kpm/ssca/internal/load", []string{"std", "10kpm/ssca/internal/model"}},
+		{"d9s.ch/golang-stack/ssca/internal/load", []string{"std", "d9s.ch/golang-stack/ssca/internal/model"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.pkg, func(t *testing.T) {
@@ -213,11 +213,11 @@ func Test_fhw1480x_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *tes
 func Test_cpzc07bh_OwnTestFilesImportOnlyTheStandardLibraryAndThePublicPackage(t *testing.T) {
 	t.Parallel()
 	// Arrange: internal/load's in-package tests import the standard library alone, as every other
-	// test file of ssca does besides 10kpm/ssca (nehegqjq).
+	// test file of ssca does besides d9s.ch/golang-stack/ssca (nehegqjq).
 	code := own(t)
 
 	// Act
-	rule := code.Files().Test().Must().OnlyImport("std", "10kpm/ssca").NotImport("reflect", "unsafe")
+	rule := code.Files().Test().Must().OnlyImport("std", "d9s.ch/golang-stack/ssca").NotImport("reflect", "unsafe")
 
 	// Assert
 	rule.Check(t)
@@ -271,7 +271,7 @@ func Test_zcjk9ags_ModelSurfaceIsTheDecidedOne(t *testing.T) {
 	}
 
 	// Act
-	rule := code.Packages().At("10kpm/ssca/internal/model").Must().ExportExactly(surface...)
+	rule := code.Packages().At("d9s.ch/golang-stack/ssca/internal/model").Must().ExportExactly(surface...)
 
 	// Assert
 	rule.Check(t)
@@ -283,7 +283,7 @@ func Test_tr5dhmbk_LoaderSurfaceIsTheDecidedOne(t *testing.T) {
 	code := own(t)
 
 	// Act
-	rule := code.Packages().At("10kpm/ssca/internal/load").Must().ExportExactly("Load", "Config", "NewConfig", "Refusal", "Refusal.Text", "Refusal.Rule", "Refusal.Scope",
+	rule := code.Packages().At("d9s.ch/golang-stack/ssca/internal/load").Must().ExportExactly("Load", "Config", "NewConfig", "Refusal", "Refusal.Text", "Refusal.Rule", "Refusal.Scope",
 		"OptOut", "OptOut.Rule", "OptOut.Scope", "OptOut.Paths", "OptOut.Text")
 
 	// Assert
@@ -356,8 +356,8 @@ func Test_t3ry8s5z_TheModelImportsNeitherTheLoaderNorThePublicPackage(t *testing
 	code := own(t)
 
 	// Act
-	rule := code.Packages().At("10kpm/ssca", "10kpm/ssca/internal/load").
-		Must().NotBeImportedBy(code.Packages().At("10kpm/ssca/internal/model"))
+	rule := code.Packages().At("d9s.ch/golang-stack/ssca", "d9s.ch/golang-stack/ssca/internal/load").
+		Must().NotBeImportedBy(code.Packages().At("d9s.ch/golang-stack/ssca/internal/model"))
 
 	// Assert
 	rule.Check(t)
@@ -369,7 +369,7 @@ func Test_v4vh3q9q_OnlyThePublicPackageImportsTheLoader(t *testing.T) {
 	code := own(t)
 
 	// Act
-	rule := code.Packages().At("10kpm/ssca/internal/load").Must().OnlyBeImportedBy(code.Packages().At("10kpm/ssca"))
+	rule := code.Packages().At("d9s.ch/golang-stack/ssca/internal/load").Must().OnlyBeImportedBy(code.Packages().At("d9s.ch/golang-stack/ssca"))
 
 	// Assert
 	rule.Check(t)
@@ -416,7 +416,7 @@ func Test_rzhgxkst_OnlyTheConfigurationsContextReadsTheDefaultBuildContext(t *te
 	// Arrange: go/build.Default holds what go/build read from the environment, GOROOT and
 	// CGO_ENABLED among it; the loader's Config.context, the one place it enters, turns cgo off.
 	code := own(t)
-	context := code.Packages().At("10kpm/ssca/internal/load").Funcs().NonTest().NameMatches("^context$")
+	context := code.Packages().At("d9s.ch/golang-stack/ssca/internal/load").Funcs().NonTest().NameMatches("^context$")
 
 	// Act
 	rule := code.Funcs().NonTest().Except(context).Must().NotReference("go/build.Default")
@@ -431,7 +431,7 @@ func Test_x6m4wdqn_OwnConstructorsLieInTheInternalPackages(t *testing.T) {
 	code := own(t)
 
 	// Act
-	rule := code.Funcs().NonTest().Exported().NameStartsWith("New").Must().BeInside("10kpm/ssca/internal")
+	rule := code.Funcs().NonTest().Exported().NameStartsWith("New").Must().BeInside("d9s.ch/golang-stack/ssca/internal")
 
 	// Assert
 	rule.Check(t)
@@ -443,7 +443,7 @@ func Test_v7csag6b_OwnErrorTypesLieInThePublicPackage(t *testing.T) {
 	code := own(t)
 
 	// Act
-	rule := code.Types().NonTest().Implementing("error").Must().BeInside("10kpm/ssca")
+	rule := code.Types().NonTest().Implementing("error").Must().BeInside("d9s.ch/golang-stack/ssca")
 
 	// Assert
 	rule.Check(t)
@@ -467,7 +467,7 @@ func Test_mhhaew6f_ModelTypesAreNeitherErrorsNorStringers(t *testing.T) {
 	code := own(t)
 
 	// Act
-	rule := code.Packages().At("10kpm/ssca/internal/model").Types().Must().NotImplement("error").NotImplement("fmt.Stringer")
+	rule := code.Packages().At("d9s.ch/golang-stack/ssca/internal/model").Types().Must().NotImplement("error").NotImplement("fmt.Stringer")
 
 	// Assert
 	rule.Check(t)

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // Areas and their surfaces (backlog wrna39d1): an area is a named selection of packages, and the

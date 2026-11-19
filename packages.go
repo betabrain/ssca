@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // Packages is the selection of a rule over packages, before Must().

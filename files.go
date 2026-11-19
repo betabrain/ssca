@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // Files is the selection of a rule over files, before Must().

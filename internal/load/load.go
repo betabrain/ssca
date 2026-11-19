@@ -30,7 +30,7 @@ import (
 	"strings"
 	"sync"
 
-	"10kpm/ssca/internal/model"
+	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // Load loads a whole module: with dir "", the module the working directory lies in, found by

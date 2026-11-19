@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"10kpm/ssca/internal/load"
+	"d9s.ch/golang-stack/ssca/internal/load"
 )
 
 // Default is a default of Load that a Load can opt out of for a scope, with OptOut (backlog

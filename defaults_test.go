@@ -3,7 +3,7 @@ package ssca_test
 import (
 	"testing"
 
-	"10kpm/ssca"
+	"d9s.ch/golang-stack/ssca"
 )
 
 // The defaults a Load can opt out of (backlog p2gq65hw), each on a module the test writes: refused
