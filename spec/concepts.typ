@@ -52,7 +52,8 @@ func Test_a1b2c3d4e5_CorePackagesArePure(t *testing.T) {
   the name selectors are filters and fail nothing.
 
 #figure(
-  image("diagrams/load.svg", width: 100%),
+  // At most the page's width and nearly its height: the sequence diagram is taller than wide.
+  image("diagrams/load.svg", width: 100%, height: 23cm, fit: "contain"),
   caption: [How ssca loads a module and checks a rule.],
 )
 

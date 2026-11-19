@@ -1,0 +1,53 @@
+# How ssca loads a module and checks a rule. make spec renders it to load.svg.
+# d2's sequence diagrams have no autonumber, no note over two actors and no alt/else or loop frame:
+# - each message carries its step number at the start of its label;
+# - the note over the test function and package ssca sits on the test function;
+# - long labels are broken into lines, so that the diagram fits the page's width;
+# - alt, else and loop are groups, each labelled with its keyword and its condition.
+# A dashed message is a reply.
+shape: sequence_diagram
+
+# Labels larger than d2's default, so that they stay legible once the diagram is scaled to the page.
+**.style.font-size: 28
+(** -> **)[*].style.font-size: 28
+
+T: test function
+S: package ssca
+L: internal/load
+G: go/build, go/parser, go/types
+M: internal/model
+
+T -> S: "1 ssca.Load(Module(\"../other\"),\nBuild(\"linux/amd64\"), OptOut(...))"
+S -> S: "2 check the options: a malformed one fails\nbefore anything is read"
+S -> L: "3 load the module for each declared\nconfiguration, the host's by default"
+L -> L: "4 find go.mod at or above the directory, read\nthe module path and what it requires"
+L -> L: "5 walk the directories, skipping testdata,\nvendor, dot and underscore names, nested\nmodules, ignore directives"
+
+alt: "alt: the module's root and the fingerprint of\nits files are kept for the configuration" {
+  L -> L: "6 take the kept load:\nparse and type-check nothing"
+}
+else: "else" {
+  each directory: "loop: each directory" {
+    L -> G: "7 ImportDir with the configuration's GOOS,\nGOARCH and tags, cgo off, picks the files"
+    L -> G: "8 ParseFile keeps the comments"
+  }
+  each package: "loop: each package" {
+    L -> G: "9 type-check the package, then with its test\nfiles, then its external test package"
+    G -> L: "10 an import of the module is checked\nfrom source, with bodies"
+    G -> L: "11 an import of the standard library is\nchecked from GOROOT's source, without bodies,\nonce per process"
+    G -> L: "12 an import of a module go.mod requires\nresolves to an empty, opaque package"
+  }
+  L -> L: "13 judge the defaults and keep\ntheir refusals with the load"
+}
+
+L -> M: "14 NewModule with packages, files, type\ninformation and the standard imports"
+L -> S: "15 each configuration's module, its problems\nand the refusals of the defaults" {style.stroke-dash: 3}
+S -> S: "16 leave out the refusals the opt-outs name,\nand a stale opt-out is a problem"
+S -> T: "17 Code, or the zero Code and a LoadError\nlisting every problem" {style.stroke-dash: 3}
+
+T -> S: "18 code.Packages().At(...)\n.Must().NotImport(...)"
+T.note: "every step returns a new value\nand nothing is judged yet"
+T -> S: "19 rule.Check(t)"
+S -> S: "20 refuse invalid arguments, a rule without a\ncondition, an unmatched At or Inside, an empty\nselection"
+S -> M: "21 each condition judges the selected units"
+S -> T: "22 one t.Errorf per violation,\nsorted by file, line and column" {style.stroke-dash: 3}

@@ -1,0 +1,15 @@
+# The rule chain: load, choose, select, state the conditions, check; or declare areas and surfaces
+# and check the references into them. make spec renders it to chain.svg.
+direction: right
+
+load: "ssca.Load(opts...)\nModule() Build()\nOptOut()\nparse, type-check\na whole module and\nrefuse what the\ndefaults rule out"
+units: "choose the units\nPackages() Files()\nFuncs() Types()\nTests()"
+select: "select: At() Inside()\nName...() Test() ...\nstep down: Files()\nFuncs() Tests() ...\ncombine: Or()\nAnd() Except()"
+must: "Must() ...\nstate the conditions"
+check: "Check(t)\none t.Errorf per\nviolation, at\nfile:line:col"
+areas: "Area(name, pkgs,\nsurfaces...)\nSurface() For()\nPublic()\ndeclare areas\nand surfaces"
+areascheck: "Areas(...)\nAllowCycle()\nCheck(t)\nreferences only\nthrough granted\nsurfaces"
+
+load -> units -> select -> must -> check
+units -> must
+select -> areas -> areascheck
