@@ -41,3 +41,4 @@ Each record says what was decided, why, and what follows; the criteria a decisio
 #include "adr-0016-areas-and-surfaces.typ"
 #include "adr-0017-proven-on-fixtures-and-itself.typ"
 #include "adr-0018-spec-and-test-ids.typ"
+#include "adr-0019-api-over-an-engine.typ"

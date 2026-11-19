@@ -496,7 +496,7 @@ Architecture is stated as areas, named selections of packages that nest as a tre
 
 #ac("a3kcs6p7s8")[No test file of ssca uses time.Sleep, os.Setenv, os.TempDir or reflect.DeepEqual.]
 
-#ac("fsm97vxvz4")[Each package of ssca imports only its listed packages: d9s.ch\/golang-stack\/ssca\/internal\/model only go\/ast, go\/token, go\/types, maps and slices; d9s.ch\/golang-stack\/ssca only cmp, errors, fmt, go\/ast, go\/token, go\/types, path, regexp, slices, strconv, strings, testing, unicode, d9s.ch\/golang-stack\/ssca\/internal\/load and d9s.ch\/golang-stack\/ssca\/internal\/model; d9s.ch\/golang-stack\/ssca\/internal\/load only the standard library and d9s.ch\/golang-stack\/ssca\/internal\/model.]
+#ac("fsm97vxvz4")[Each package of ssca imports only its listed packages: d9s.ch\/golang-stack\/ssca\/internal\/model only go\/ast, go\/token, go\/types, maps and slices; d9s.ch\/golang-stack\/ssca only cmp, errors, fmt, go\/ast, go\/token, go\/types, path, regexp, slices, strconv, strings, testing, unicode, the engine's packages d9s.ch\/golang-stack\/ssca\/internal\/engine\/chain, d9s.ch\/golang-stack\/ssca\/internal\/engine\/rules and d9s.ch\/golang-stack\/ssca\/internal\/engine\/arch, d9s.ch\/golang-stack\/ssca\/internal\/load and d9s.ch\/golang-stack\/ssca\/internal\/model, a list #acref("sx7qd01vk4") narrows; d9s.ch\/golang-stack\/ssca\/internal\/load only the standard library and d9s.ch\/golang-stack\/ssca\/internal\/model; the engine's packages as #acref("rpc6qdqykp") lists them.]
 
 #ac("nr4cz98y40")[ssca's test files import only standard-library packages other than reflect and unsafe, and d9s.ch\/golang-stack\/ssca: they test through the public API, except the in-package tests of internal\/load, which give the loader a GOROOT file system to count (#adr("0004")).]
 
@@ -527,3 +527,20 @@ Architecture is stated as areas, named selections of packages that nest as a tre
 #ac("c31mhbkypg")[Every type of ssca's non-test files that implements error lies in d9s.ch\/golang-stack\/ssca, and every one whose name ends in Error implements error.]
 
 #ac("wyby9psrnb")[No type of d9s.ch\/golang-stack\/ssca\/internal\/model implements error or fmt.Stringer: the model holds plain values.]
+
+
+== #adr("0019") · The public package holds the API alone, over an engine of nested areas <crit-adr-0019>
+
+#ac("cgjcahjq3f")[ssca holds its own packages to its areas with Areas, and the rule passes: api, the package d9s.ch\/golang-stack\/ssca, with no surface; engine, the packages inside d9s.ch\/golang-stack\/ssca\/internal\/engine, with a surface api of them for api; nested in engine, chain, the package d9s.ch\/golang-stack\/ssca\/internal\/engine\/chain, with a surface chain of it for api, rules and arch; rules, the package d9s.ch\/golang-stack\/ssca\/internal\/engine\/rules, with a surface rules of it for api and arch; arch, the package d9s.ch\/golang-stack\/ssca\/internal\/engine\/arch, with a surface arch of it for api; load, the package d9s.ch\/golang-stack\/ssca\/internal\/load, with a surface loader of it for api; and model, the package d9s.ch\/golang-stack\/ssca\/internal\/model, with a surface model of it that is public.]
+
+#ac("theag559my")[Every package of ssca lies in an area of #acref("cgjcahjq3f"): the module holds the packages d9s.ch\/golang-stack\/ssca, d9s.ch\/golang-stack\/ssca\/internal\/engine\/chain, d9s.ch\/golang-stack\/ssca\/internal\/engine\/rules, d9s.ch\/golang-stack\/ssca\/internal\/engine\/arch, d9s.ch\/golang-stack\/ssca\/internal\/load and d9s.ch\/golang-stack\/ssca\/internal\/model, and no other.]
+
+#ac("zv0qc6ttty")[No two sibling areas of ssca reach each other: with every surface of #acref("cgjcahjq3f") public, so that no grant refuses a reference, the Areas rule over those areas still passes, allowing no cycle.]
+
+#ac("sx7qd01vk4")[The package d9s.ch\/golang-stack\/ssca imports only testing, which its Check methods take, and what it delegates to: d9s.ch\/golang-stack\/ssca\/internal\/engine\/chain, d9s.ch\/golang-stack\/ssca\/internal\/engine\/rules, d9s.ch\/golang-stack\/ssca\/internal\/engine\/arch, d9s.ch\/golang-stack\/ssca\/internal\/load and d9s.ch\/golang-stack\/ssca\/internal\/model.]
+
+#ac("q8n7z26703")[Every unexported function and method of the non-test files of d9s.ch\/golang-stack\/ssca is a method named engine, which hands the engine the value its type holds, and which seals Option and Selection: the public package declares no helper.]
+
+#ac("sb4wmv433h")[Each package of the engine is imported only by the non-test files of the packages its surface is granted to: d9s.ch\/golang-stack\/ssca\/internal\/engine\/chain by d9s.ch\/golang-stack\/ssca, d9s.ch\/golang-stack\/ssca\/internal\/engine\/rules and d9s.ch\/golang-stack\/ssca\/internal\/engine\/arch; d9s.ch\/golang-stack\/ssca\/internal\/engine\/rules by d9s.ch\/golang-stack\/ssca and d9s.ch\/golang-stack\/ssca\/internal\/engine\/arch; d9s.ch\/golang-stack\/ssca\/internal\/engine\/arch by d9s.ch\/golang-stack\/ssca alone.]
+
+#ac("rpc6qdqykp")[The engine's packages import only the standard library but os, io\/fs, os\/exec, go\/build and net\/..., each other and d9s.ch\/golang-stack\/ssca\/internal\/model: neither the loader nor the public package, so that judging a loaded module touches no file system.]

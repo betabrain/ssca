@@ -46,7 +46,7 @@ the decisions that govern them, whose criteria carry the tests.
   [#adr("0006")],
   [Rule evaluation is pure \ (quality)],
   [Only loading touches the file system; judging a loaded module is a function of the module.],
-  [#adr("0001")],
+  [#adr("0001"), #adr("0019")],
   [ssca is cgo-free \ (constraint)],
   [It builds with `CGO_ENABLED=0`.],
   [#adr("0001"), #adr("0002")],
