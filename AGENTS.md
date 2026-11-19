@@ -30,6 +30,33 @@ This is spec to code, never code to spec: a criterion is never derived from what
 test happens to do. Story work is three commits, in order: the spec, the failing tests, the
 implementation.
 
+## Backlog
+
+`spec/` is the decided side; `backlog/` is the undecided side: what is not yet clear
+enough to specify.
+
+- **An entry** is one file, `backlog/<id> <Title>.md`, one matter each, its id drawn by `make id`
+  and never changed or reused. Its tags say what kind of matter it is: `idea`, `defect` (code
+  contradicts a criterion, named), `gap` (the spec is silent on a case that occurs), `debt`,
+  `risk`, `spike` (a question only a prototype answers) or `question`; free tags may be added.
+- **Its format:** the title, then `State`, `Tags` and `Raised` (a date), and the sections Problem
+  (one paragraph: what is wrong or worth doing, and for whom), Notes (facts, findings, options),
+  Cases (what happens in each condition, as settled), Decisions, Open Points and Outcome.
+- **States:** `open` → `ready` → `adopted`, or `dropped`. Ready: the problem, scope, cases, facts
+  and terms are settled and the owner confirmed the shape. Adopted: written into `spec/` as
+  criteria and ADRs, which its Outcome names; dropped: its Outcome says why. Adopted and dropped
+  entries are locked; a matter raised about one is a new entry.
+- **Facts are the agent's job, decisions the owner's.** What the spec, the code and the history
+  say is looked up, never asked. A decision is recorded as it is made, rejected options included:
+  `- YYYY-MM-DD: <decision and why> — owner.`
+- **Open Points** are a nested list, nesting meaning "depends on", each node marked: *settled*
+  (by the owner, a verified fact or a spike), *fact* (to be looked up), *follows* (from its
+  parent's recommended answer, open to veto), *hinge* (the owner's call), *spike* (a prototype
+  running) or *withdrawn* (moot, kept with the reason).
+- **Spec to code.** An entry turns into criteria and ADRs only once it is ready and the owner has
+  confirmed it; the Workflow above then runs from its first step, and the commit that writes the
+  spec sets the entry `adopted`.
+
 ## Commit protocol
 
 1. Messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). They
