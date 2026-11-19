@@ -191,7 +191,8 @@ func Test_fsm97vxvz4_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *t
 		{"d9s.ch/golang-stack/ssca/internal/model", []string{"go/ast", "go/token", "go/types", "maps", "slices"}},
 		{"d9s.ch/golang-stack/ssca", []string{
 			"cmp", "errors", "fmt", "go/ast", "go/token", "go/types", "path", "regexp", "slices", "strconv", "strings",
-			"testing", "unicode", "d9s.ch/golang-stack/ssca/internal/load", "d9s.ch/golang-stack/ssca/internal/model",
+			"testing", "unicode", "d9s.ch/golang-stack/ssca/internal/engine/chain", "d9s.ch/golang-stack/ssca/internal/engine/rules",
+			"d9s.ch/golang-stack/ssca/internal/engine/arch", "d9s.ch/golang-stack/ssca/internal/load", "d9s.ch/golang-stack/ssca/internal/model",
 		}},
 		{"d9s.ch/golang-stack/ssca/internal/load", []string{"std", "d9s.ch/golang-stack/ssca/internal/model"}},
 	}
@@ -468,6 +469,133 @@ func Test_wyby9psrnb_ModelTypesAreNeitherErrorsNorStringers(t *testing.T) {
 
 	// Act
 	rule := code.Packages().At("d9s.ch/golang-stack/ssca/internal/model").Types().Must().NotImplement("error").NotImplement("fmt.Stringer")
+
+	// Assert
+	rule.Check(t)
+}
+
+// ssca's own areas (spec ADR-0019): the public package over the engine, whose packages are areas
+// nested in it, the loader and the model.
+
+const (
+	sscaPath   = "d9s.ch/golang-stack/ssca"
+	enginePath = sscaPath + "/internal/engine"
+	loaderPath = sscaPath + "/internal/load"
+	modelPath  = sscaPath + "/internal/model"
+)
+
+// ownAreas declares ssca's areas with their surfaces, each granted by grant to the areas named;
+// the model's surface is public.
+func ownAreas(code ssca.Code, grant func(s ssca.AreaSurface, names ...string) ssca.AreaSurface) []ssca.Area {
+	at := func(path string) ssca.Packages { return code.Packages().At(path) }
+	return []ssca.Area{
+		code.Area("api", at(sscaPath)),
+		code.Area("engine", code.Packages().Inside(enginePath), grant(ssca.Surface("api", code.Packages().Inside(enginePath)), "api")),
+		code.Area("chain", at(enginePath+"/chain"), grant(ssca.Surface("chain", at(enginePath+"/chain")), "api", "rules", "arch")),
+		code.Area("rules", at(enginePath+"/rules"), grant(ssca.Surface("rules", at(enginePath+"/rules")), "api", "arch")),
+		code.Area("arch", at(enginePath+"/arch"), grant(ssca.Surface("arch", at(enginePath+"/arch")), "api")),
+		code.Area("load", at(loaderPath), grant(ssca.Surface("loader", at(loaderPath)), "api")),
+		code.Area("model", at(modelPath), ssca.Surface("model", at(modelPath)).Public()),
+	}
+}
+
+func Test_cgjcahjq3f_OwnAreasHoldEveryReferenceToTheirSurfaces(t *testing.T) {
+	t.Parallel()
+	// Arrange: the grants the decision states.
+	code := own(t)
+	areas := ownAreas(code, ssca.AreaSurface.For)
+
+	// Act
+	rule := code.Areas(areas...)
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_theag559my_EveryOwnPackageLiesInAnArea(t *testing.T) {
+	t.Parallel()
+	// Arrange: no package is named "", so the condition reports every package the areas leave out.
+	code := own(t)
+	declared := code.Packages().At(sscaPath, enginePath+"/chain", enginePath+"/rules", enginePath+"/arch", loaderPath, modelPath)
+
+	// Act
+	rule := code.Packages().Except(declared).AllowEmpty().Must().MatchName("^$")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_zv0qc6ttty_NoTwoOwnSiblingAreasReachEachOther(t *testing.T) {
+	t.Parallel()
+	// Arrange: every surface public, so that the rule refuses no reference by its grants and only
+	// a cycle, or a package in no area, fails it.
+	code := own(t)
+	areas := ownAreas(code, func(s ssca.AreaSurface, _ ...string) ssca.AreaSurface { return s.Public() })
+
+	// Act
+	rule := code.Areas(areas...)
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_sx7qd01vk4_ThePublicPackageImportsOnlyWhatItDelegatesTo(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Packages().At(sscaPath).Must().OnlyImport("testing", enginePath+"/chain", enginePath+"/rules", enginePath+"/arch", loaderPath, modelPath)
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_q8n7z26703_ThePublicPackageDeclaresNoHelper(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Packages().At(sscaPath).Funcs().NonTest().Unexported().Must().MatchName("^engine$")
+
+	// Assert
+	rule.Check(t)
+}
+
+func Test_sb4wmv433h_EachEnginePackageIsImportedByItsGranteesAlone(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		pkg       string
+		importers []string
+	}{
+		{enginePath + "/chain", []string{sscaPath, enginePath + "/rules", enginePath + "/arch"}},
+		{enginePath + "/rules", []string{sscaPath, enginePath + "/arch"}},
+		{enginePath + "/arch", []string{sscaPath}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.pkg, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			code := own(t)
+
+			// Act
+			rule := code.Packages().At(tc.pkg).Must().OnlyBeImportedBy(code.Packages().At(tc.importers...))
+
+			// Assert
+			rule.Check(t)
+		})
+	}
+}
+
+func Test_rpc6qdqykp_TheEngineImportsNeitherTheFileSystemNorTheLoader(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	code := own(t)
+
+	// Act
+	rule := code.Packages().Inside(enginePath).Must().OnlyImport("std", enginePath+"/...", modelPath).
+		NotImport("os", "io/fs", "os/exec", "go/build", "net/...")
 
 	// Assert
 	rule.Check(t)
