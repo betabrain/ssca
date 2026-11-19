@@ -1,0 +1,39 @@
+sequenceDiagram
+  autonumber
+  participant T as test function
+  participant S as package ssca
+  participant L as internal/load
+  participant G as go/build, go/parser, go/types
+  participant M as internal/model
+
+  T->>S: ssca.Load(Module("../other"), Build("linux/amd64"), OptOut(...))
+  S->>S: check the options: a malformed one fails before anything is read
+  S->>L: load the module for each declared configuration, the host's by default
+  L->>L: find go.mod at or above the directory, read the module path and what it requires
+  L->>L: walk the directories, skipping testdata, vendor, dot and underscore names, nested modules, ignore directives
+  alt the module's root and the fingerprint of its files are kept for the configuration
+    L->>L: take the kept load: parse and type-check nothing
+  else
+    loop each directory
+      L->>G: ImportDir with the configuration's GOOS, GOARCH and tags, cgo off, picks the files
+      L->>G: ParseFile keeps the comments
+    end
+    loop each package
+      L->>G: type-check the package, then with its test files, then its external test package
+      G->>L: an import of the module is checked from source, with bodies
+      G->>L: an import of the standard library is checked from GOROOT's source, without bodies, once per process
+      G->>L: an import of a module go.mod requires resolves to an empty, opaque package
+    end
+    L->>L: judge the defaults and keep their refusals with the load
+  end
+  L->>M: NewModule with packages, files, type information and the standard imports
+  L-->>S: each configuration's module, its problems and the refusals of the defaults
+  S->>S: leave out the refusals the opt-outs name, and a stale opt-out is a problem
+  S-->>T: Code, or the zero Code and a LoadError listing every problem
+
+  T->>S: code.Packages().At(...).Must().NotImport(...)
+  Note over T,S: every step returns a new value and nothing is judged yet
+  T->>S: rule.Check(t)
+  S->>S: refuse invalid arguments, a rule without a condition, an unmatched At or Inside, an empty selection
+  S->>M: each condition judges the selected units
+  S-->>T: one t.Errorf per violation, sorted by file, line and column
