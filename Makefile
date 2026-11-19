@@ -71,8 +71,8 @@ override TREE_GIT := GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git
 override TREE_PASS := awk '!/^\.[^\/]+\// && !/(^|\/)\.DS_Store$$/'
 
 # The spec's sources, its rendered diagrams and the PDF make spec compiles from them.
-override SPEC_MMD := $(wildcard spec/diagrams/*.mmd)
-override SPEC_SVG := $(SPEC_MMD:.mmd=.svg)
+override SPEC_D2 := $(wildcard spec/diagrams/*.d2)
+override SPEC_SVG := $(SPEC_D2:.d2=.svg)
 override SPEC_TYP := $(wildcard spec/*.typ)
 override SPEC_PDF := spec/ssca-spec.pdf
 
@@ -152,16 +152,30 @@ id:
 		rest=$$(LC_ALL=C tr -dc '0123456789abcdefghjkmnpqrstvwxyz' </dev/urandom | head -c 9); \
 		echo "$$first$$rest"
 
-# spec renders each diagram whose mermaid source is newer than its SVG, with mmdc and text labels so
-# that typst draws them, and compiles spec/main.typ to the PDF with typst's own fonts alone, so that
-# the PDF does not depend on the fonts a machine has. The SVGs are committed; the PDF is not.
+# spec renders each diagram whose d2 source is newer than its SVG, with the dev shell's d2, and
+# compiles spec/main.typ to the PDF with typst's own fonts alone, so that the PDF does not depend on
+# the fonts a machine has. The SVGs are committed; the PDF is not (spec ADR-0018).
 spec: $(SPEC_PDF)
 
 $(SPEC_PDF): $(SPEC_TYP) $(SPEC_SVG)
 	typst compile --ignore-system-fonts spec/main.typ $@
 
-spec/diagrams/%.svg: spec/diagrams/%.mmd spec/diagrams/mermaid.json
-	mmdc -q -c spec/diagrams/mermaid.json -i $< -o $@
+# d2 runs with no environment but PATH and HOME, so that the caller's D2_* variables, which d2 reads
+# in place of its flags, change nothing. elk lays out the rule chain closest to its reading order (a
+# sequence diagram ignores the layout engine). Theme 1 is for light mode and theme 200 for a viewer
+# in dark mode, as GitHub shows the README's diagram. The fonts are the spec's, Libertinus Serif,
+# from the directory the dev shell names in SSCA_SPEC_FONTS (flake.nix): typst sets an SVG's text in
+# its own font, and the labels fit only when d2 measured them in the same one.
+override SPEC_D2_FLAGS := --layout=elk --theme=1 --dark-theme=200 --pad=8
+
+spec/diagrams/%.svg: spec/diagrams/%.d2
+	@test -d "$$SSCA_SPEC_FONTS" || { echo "spec: SSCA_SPEC_FONTS names no directory; run make spec in the dev shell (nix develop)" >&2; exit 1; }
+	env -i PATH="$$PATH" HOME="$$HOME" d2 $(SPEC_D2_FLAGS) \
+		--font-regular="$$SSCA_SPEC_FONTS/LibertinusSerif-Regular.ttf" \
+		--font-italic="$$SSCA_SPEC_FONTS/LibertinusSerif-Italic.ttf" \
+		--font-bold="$$SSCA_SPEC_FONTS/LibertinusSerif-Bold.ttf" \
+		--font-semibold="$$SSCA_SPEC_FONTS/LibertinusSerif-Semibold.ttf" \
+		$< $@
 
 # green after changing implementation. Every gate must pass, the pairing of tests and criteria
 # among them, and the hooks must be set up.

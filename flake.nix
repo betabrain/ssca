@@ -22,13 +22,17 @@
             # base
             pkgs.gnumake
             pkgs.git
-            # spec: make spec compiles spec/main.typ to a PDF. mermaid-cli (mmdc), which renders
-            # spec/diagrams/*.mmd to the SVGs committed beside them, is not here: nixpkgs builds it
-            # with a headless Chrome only on Linux, and on aarch64-darwin it looks for a Chrome that
-            # puppeteer would download at run time. make spec calls mmdc only for a diagram whose
-            # source is newer than its SVG, from PATH outside this shell.
+            # spec: make spec renders spec/diagrams/*.d2 to the SVGs committed beside them with d2,
+            # which needs no browser on any system listed above, and compiles spec/main.typ to a
+            # PDF with typst. mermaid-cli was left out: nixpkgs builds it with a headless Chrome
+            # only on Linux (spec ADR-0018).
+            pkgs.d2
             pkgs.typst
           ];
+          # The spec's font, Libertinus Serif, for d2: typst draws an SVG's text in its own font and
+          # ignores the fonts the SVG embeds, so d2 lays out its labels in the font typst then sets
+          # them in. make spec passes d2 the files of this directory.
+          SSCA_SPEC_FONTS = "${pkgs.libertinus}/share/fonts/truetype";
         };
       });
     };
