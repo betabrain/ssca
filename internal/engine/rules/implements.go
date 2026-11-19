@@ -1,71 +1,74 @@
-package ssca
+package rules
 
 import (
 	"fmt"
 	"go/types"
+
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 )
 
 // The selectors and conditions on what a type is: an interface, one that implements an
 // interface, one that embeds a type. A type is named as NotReference names one, by its package's
 // path and its name ("io.Reader"), or by its name alone when it is predeclared ("error").
 
-// namedType is a type an argument names, resolved: its object, as the load's importer resolves
+// NamedType is a type an argument names, resolved: its object, as the load's importer resolves
 // it, and its name, path.Name, or the name alone for a predeclared type.
-type namedType struct {
-	obj  *types.TypeName
-	name string
+type NamedType struct {
+	Obj  *types.TypeName
+	Name string
 }
 
 // resolveType resolves the name of a type, importing its package; iface requires an interface
 // type. An empty name, a name no package declares as a type, and for iface a type that is no
 // interface are what is wrong with it.
-func resolveType(imports types.Importer, name string, iface bool) (namedType, string) {
+func resolveType(imports types.Importer, name string, iface bool) (NamedType, string) {
 	if name == "" {
-		return namedType{}, "an empty name"
+		return NamedType{}, "an empty name"
 	}
 	var obj *types.TypeName
-	path, member, found := cutLastDot(name)
+	path, member, found := CutLastDot(name)
 	if !found {
 		universal, ok := types.Universe.Lookup(name).(*types.TypeName)
 		if !ok {
-			return namedType{}, fmt.Sprintf("invalid name %q: %s is no predeclared type, and a type is named with its package's path", name, name)
+			return NamedType{}, fmt.Sprintf("invalid name %q: %s is no predeclared type, and a type is named with its package's path", name, name)
 		}
 		obj = universal
 	} else {
 		pkg, err := imports.Import(path)
 		if err != nil {
-			return namedType{}, fmt.Sprintf("invalid name %q: %v", name, err)
+			return NamedType{}, fmt.Sprintf("invalid name %q: %v", name, err)
 		}
 		declared, ok := pkg.Scope().Lookup(member).(*types.TypeName)
 		if !ok {
-			return namedType{}, fmt.Sprintf("invalid name %q: package %s declares no type %s", name, path, member)
+			return NamedType{}, fmt.Sprintf("invalid name %q: package %s declares no type %s", name, path, member)
 		}
 		obj = declared
 	}
 	if iface && !types.IsInterface(obj.Type()) {
-		return namedType{}, fmt.Sprintf("invalid name %q: %s is no interface type", name, name)
+		return NamedType{}, fmt.Sprintf("invalid name %q: %s is no interface type", name, name)
 	}
-	return namedType{obj: obj, name: name}, ""
+	return NamedType{Obj: obj, Name: name}, ""
 }
 
-// implementer tells whether a type implements an interface. The interface is the one the
+// Implementer tells whether a type implements an interface. The interface is the one the
 // type's package sees: its own declaration, or the one of the package it imports, directly or
 // not, by the interface's path, so that its methods' signatures name the types the type's own do;
 // the load's otherwise, for a package that does not import it, whose type can still implement an
 // interface whose methods name no type of it. It keeps what it found for each package.
-type implementer struct {
-	iface namedType
+type Implementer struct {
+	iface NamedType
 	seen  map[*types.Package]*types.Interface
 }
 
-func newImplementer(iface namedType) implementer {
-	return implementer{iface: iface, seen: map[*types.Package]*types.Interface{}}
+// NewImplementer returns the reader of what implements the interface iface.
+func NewImplementer(iface NamedType) Implementer {
+	return Implementer{iface: iface, seen: map[*types.Package]*types.Interface{}}
 }
 
-// implements reports whether the type unit u declares implements the interface, by value or
+// Implements reports whether the type unit u declares implements the interface, by value or
 // through its pointer; a generic type as instantiated with its own type parameters.
-func (m implementer) implements(u typeUnit) bool {
-	obj := typeObject(u)
+func (m Implementer) Implements(u chain.TypeUnit) bool {
+	obj := TypeObject(u)
 	if obj == nil {
 		return false
 	}
@@ -79,9 +82,9 @@ func (m implementer) implements(u typeUnit) bool {
 }
 
 // interfaceFor returns the interface as the package pkg sees it.
-func (m implementer) interfaceFor(pkg *types.Package) *types.Interface {
-	own, _ := m.iface.obj.Type().Underlying().(*types.Interface)
-	declaring := m.iface.obj.Pkg()
+func (m Implementer) interfaceFor(pkg *types.Package) *types.Interface {
+	own, _ := m.iface.Obj.Type().Underlying().(*types.Interface)
+	declaring := m.iface.Obj.Pkg()
 	if declaring == nil || pkg == nil {
 		return own
 	}
@@ -90,7 +93,7 @@ func (m implementer) interfaceFor(pkg *types.Package) *types.Interface {
 	}
 	iface := own
 	if seen := importedAs(pkg, declaring.Path(), map[*types.Package]bool{}); seen != nil {
-		if obj, ok := seen.Scope().Lookup(m.iface.obj.Name()).(*types.TypeName); ok {
+		if obj, ok := seen.Scope().Lookup(m.iface.Obj.Name()).(*types.TypeName); ok {
 			if found, ok := obj.Type().Underlying().(*types.Interface); ok {
 				iface = found
 			}
@@ -136,16 +139,16 @@ func ownInstance(t types.Type) types.Type {
 	return instance
 }
 
-// typeObject returns the object a type unit declares; nil where its file holds no type
+// TypeObject returns the object a type unit declares; nil where its file holds no type
 // information for it.
-func typeObject(u typeUnit) *types.TypeName {
-	obj, _ := u.file.Info().Defs[u.spec.Name].(*types.TypeName)
+func TypeObject(u chain.TypeUnit) *types.TypeName {
+	obj, _ := u.File.Info().Defs[u.Spec.Name].(*types.TypeName)
 	return obj
 }
 
-// isInterface reports whether a type unit declares an interface type, a constraint included.
-func isInterface(u typeUnit) bool {
-	obj := typeObject(u)
+// IsInterface reports whether a type unit declares an interface type, a constraint included.
+func IsInterface(u chain.TypeUnit) bool {
+	obj := TypeObject(u)
 	return obj != nil && types.IsInterface(obj.Type())
 }
 
@@ -153,8 +156,8 @@ func isInterface(u typeUnit) bool {
 // named key, or a pointer to it, or an interface type that embeds it; a field promoted from
 // another embedded type does not count. A type is told by its name, path.Name or a predeclared
 // type's name alone, so that a generic type's instances count as the type.
-func embeds(u typeUnit, key string) bool {
-	obj := typeObject(u)
+func embeds(u chain.TypeUnit, key string) bool {
+	obj := TypeObject(u)
 	if obj == nil {
 		return false
 	}
@@ -194,45 +197,45 @@ func embeddedKey(t types.Type) string {
 	}
 }
 
-// withImplementing adds Implementing (keep true) or NotImplementing (keep false).
-func withImplementing(c chain[typeUnit], method, name string, keep bool) chain[typeUnit] {
-	text := call(method, quoted([]string{name})...)
-	iface, problem := resolveType(c.imports, name, true)
+// WithImplementing adds Implementing (keep true) or NotImplementing (keep false).
+func WithImplementing(c chain.Chain[chain.TypeUnit], method, name string, keep bool) chain.Chain[chain.TypeUnit] {
+	text := chain.Call(method, chain.Quoted([]string{name})...)
+	iface, problem := resolveType(c.Imports, name, true)
 	if problem != "" {
-		return c.invalid(text, problem)
+		return c.Invalid(text, problem)
 	}
-	m := newImplementer(iface)
-	return c.narrow(text, func(u typeUnit) bool { return m.implements(u) == keep })
+	m := NewImplementer(iface)
+	return c.Narrow(text, func(u chain.TypeUnit) bool { return m.Implements(u) == keep })
 }
 
-// withEmbedding adds Embedding (keep true) or NotEmbedding (keep false).
-func withEmbedding(c chain[typeUnit], method, name string, keep bool) chain[typeUnit] {
-	text := call(method, quoted([]string{name})...)
-	embedded, problem := resolveType(c.imports, name, false)
+// WithEmbedding adds Embedding (keep true) or NotEmbedding (keep false).
+func WithEmbedding(c chain.Chain[chain.TypeUnit], method, name string, keep bool) chain.Chain[chain.TypeUnit] {
+	text := chain.Call(method, chain.Quoted([]string{name})...)
+	embedded, problem := resolveType(c.Imports, name, false)
 	if problem != "" {
-		return c.invalid(text, problem)
+		return c.Invalid(text, problem)
 	}
-	key := embeddedKey(embedded.obj.Type())
-	return c.narrow(text, func(u typeUnit) bool { return embeds(u, key) == keep })
+	key := embeddedKey(embedded.Obj.Type())
+	return c.Narrow(text, func(u chain.TypeUnit) bool { return embeds(u, key) == keep })
 }
 
-// withImplement adds Implement (want true) or NotImplement (want false): each type that does not
+// WithImplement adds Implement (want true) or NotImplement (want false): each type that does not
 // implement the interface, or, for NotImplement, that does.
-func withImplement(c chain[typeUnit], method, name string, want bool) chain[typeUnit] {
-	text := call(method, quoted([]string{name})...)
-	iface, problem := resolveType(c.imports, name, true)
+func WithImplement(c chain.Chain[chain.TypeUnit], method, name string, want bool) chain.Chain[chain.TypeUnit] {
+	text := chain.Call(method, chain.Quoted([]string{name})...)
+	iface, problem := resolveType(c.Imports, name, true)
 	if problem != "" {
-		return c.invalid(text, problem)
+		return c.Invalid(text, problem)
 	}
-	return c.with(text, method, func(units []typeUnit) []finding {
-		m := newImplementer(iface)
-		var found []finding
+	return c.With(text, method, func(units []chain.TypeUnit) []chain.Finding {
+		m := NewImplementer(iface)
+		var found []chain.Finding
 		for _, u := range units {
-			switch implements := m.implements(u); {
+			switch implements := m.Implements(u); {
 			case want && !implements:
-				found = append(found, finding{u.spec.Name.Pos(), "type " + u.spec.Name.Name + ": does not implement " + name})
+				found = append(found, chain.Finding{Pos: u.Spec.Name.Pos(), Detail: "type " + u.Spec.Name.Name + ": does not implement " + name})
 			case !want && implements:
-				found = append(found, finding{u.spec.Name.Pos(), "type " + u.spec.Name.Name + ": implements " + name})
+				found = append(found, chain.Finding{Pos: u.Spec.Name.Pos(), Detail: "type " + u.Spec.Name.Name + ": implements " + name})
 			}
 		}
 		return found

@@ -1,4 +1,4 @@
-package ssca
+package rules
 
 import (
 	"errors"
@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -18,15 +18,15 @@ import (
 // and how to reach what it judges from a unit: the files of a package or a file itself, the name
 // of a package, file, function or type.
 
-// withImports adds NotImport (allowed false) or OnlyImport (allowed true).
-func withImports[U any](c chain[U], name string, raw []string, allowed bool, files func(U) []model.File) chain[U] {
-	text := call(name, quoted(raw)...)
+// WithImports adds NotImport (allowed false) or OnlyImport (allowed true).
+func WithImports[U any](c chain.Chain[U], name string, raw []string, allowed bool, files func(U) []model.File) chain.Chain[U] {
+	text := chain.Call(name, chain.Quoted(raw)...)
 	patterns, err := parsePatterns(raw)
 	if err != nil {
-		return c.invalid(text, err.Error())
+		return c.Invalid(text, err.Error())
 	}
-	return c.withEach(text, name, func(module model.Module, units []U) []finding {
-		var found []finding
+	return c.WithEach(text, name, func(module model.Module, units []U) []chain.Finding {
+		var found []chain.Finding
 		for _, unit := range units {
 			for _, file := range files(unit) {
 				for _, spec := range file.Syntax().Imports {
@@ -38,35 +38,35 @@ func withImports[U any](c chain[U], name string, raw []string, allowed bool, fil
 	})
 }
 
-func judgeImport(module model.Module, spec *ast.ImportSpec, patterns []pattern, allowed bool) []finding {
+func judgeImport(module model.Module, spec *ast.ImportSpec, patterns []pattern, allowed bool) []chain.Finding {
 	path, err := strconv.Unquote(spec.Path.Value)
 	if err != nil {
-		return []finding{{spec.Pos(), fmt.Sprintf("import %s cannot be read: %v", spec.Path.Value, err)}}
+		return []chain.Finding{{Pos: spec.Pos(), Detail: fmt.Sprintf("import %s cannot be read: %v", spec.Path.Value, err)}}
 	}
 	hit := matchesAny(patterns, path, module.IsStandard(path))
 	switch {
 	case allowed && !hit:
-		return []finding{{spec.Pos(), fmt.Sprintf("imports %q, which is not allowed", path)}}
+		return []chain.Finding{{Pos: spec.Pos(), Detail: fmt.Sprintf("imports %q, which is not allowed", path)}}
 	case !allowed && hit:
-		return []finding{{spec.Pos(), fmt.Sprintf("imports %q, which is forbidden", path)}}
+		return []chain.Finding{{Pos: spec.Pos(), Detail: fmt.Sprintf("imports %q, which is forbidden", path)}}
 	default:
 		return nil
 	}
 }
 
-// withNotCall adds NotCall: every use of a named builtin, function or method, resolved by type, in
+// WithNotCall adds NotCall: every use of a named builtin, function or method, resolved by type, in
 // the regions of each unit.
-func withNotCall[U any](c chain[U], names []string, regions func(U) []region) chain[U] {
-	text := call("NotCall", quoted(names)...)
-	forbidden, problem := resolveNames(names, func(name string) (string, error) { return useName(c.imports, name) })
+func WithNotCall[U any](c chain.Chain[U], names []string, regions func(U) []Region) chain.Chain[U] {
+	text := chain.Call("NotCall", chain.Quoted(names)...)
+	forbidden, problem := resolveNames(names, func(name string) (string, error) { return useName(c.Imports, name) })
 	if problem != "" {
-		return c.invalid(text, problem)
+		return c.Invalid(text, problem)
 	}
-	return c.with(text, "NotCall", func(units []U) []finding {
-		var found []finding
+	return c.With(text, "NotCall", func(units []U) []chain.Finding {
+		var found []chain.Finding
 		for _, unit := range units {
 			for _, r := range regions(unit) {
-				found = append(found, usesIn(r, forbidden, usedName)...)
+				found = append(found, usesIn(r, forbidden, UsedName)...)
 			}
 		}
 		return found
@@ -97,37 +97,37 @@ func resolveNames(names []string, resolve func(string) (string, error)) (map[str
 	return forbidden, ""
 }
 
-// region is a piece of code a condition reads uses in: a syntax node, a file or a declaration, and
+// Region is a piece of code a condition reads uses in: a syntax node, a file or a declaration, and
 // the type information of its file.
-type region struct {
+type Region struct {
 	node ast.Node
 	info *types.Info
 }
 
 // fileRegions returns each file as a region.
-func fileRegions(files []model.File) []region {
-	regions := make([]region, 0, len(files))
+func fileRegions(files []model.File) []Region {
+	regions := make([]Region, 0, len(files))
 	for _, file := range files {
-		regions = append(regions, region{node: file.Syntax(), info: file.Info()})
+		regions = append(regions, Region{node: file.Syntax(), info: file.Info()})
 	}
 	return regions
 }
 
 // usesIn finds every use in a region of an object whose name, as nameOf names it, is forbidden,
 // a qualified one at its qualifier.
-func usesIn(r region, forbidden map[string]bool, nameOf func(types.Object) string) []finding {
-	var found []finding
+func usesIn(r Region, forbidden map[string]bool, nameOf func(types.Object) string) []chain.Finding {
+	var found []chain.Finding
 	selected := map[*ast.Ident]bool{}
 	ast.Inspect(r.node, func(node ast.Node) bool {
 		switch n := node.(type) {
 		case *ast.SelectorExpr:
 			selected[n.Sel] = true
 			if name := nameOf(r.info.Uses[n.Sel]); forbidden[name] {
-				found = append(found, finding{n.Pos(), "uses " + name})
+				found = append(found, chain.Finding{Pos: n.Pos(), Detail: "uses " + name})
 			}
 		case *ast.Ident:
 			if name := nameOf(r.info.Uses[n]); !selected[n] && forbidden[name] {
-				found = append(found, finding{n.Pos(), "uses " + name})
+				found = append(found, chain.Finding{Pos: n.Pos(), Detail: "uses " + name})
 			}
 		}
 		return true
@@ -135,10 +135,10 @@ func usesIn(r region, forbidden map[string]bool, nameOf func(types.Object) strin
 	return found
 }
 
-// usedName is how NotCall names a used object: a builtin by its name, one of package unsafe with
+// UsedName is how NotCall names a used object: a builtin by its name, one of package unsafe with
 // its package ("unsafe.Sizeof"), a function or method by its full name ("time.Now",
 // "(*strings.Builder).Reset", "(*sync/atomic.Pointer[T]).Load"); "" for anything else.
-func usedName(obj types.Object) string {
+func UsedName(obj types.Object) string {
 	switch o := obj.(type) {
 	case *types.Builtin:
 		if o.Pkg() != nil {
@@ -164,10 +164,10 @@ func useName(imports types.Importer, name string) (string, error) {
 		}
 		receiver := strings.TrimPrefix(name[1:end], "*")
 		receiver, _, _ = strings.Cut(receiver, "[")
-		path, typeName, _ := cutLastDot(receiver)
+		path, typeName, _ := CutLastDot(receiver)
 		return methodName(imports, path, typeName, name[end+2:])
 	}
-	path, member, found := cutLastDot(name)
+	path, member, found := CutLastDot(name)
 	if !found {
 		if _, ok := types.Universe.Lookup(name).(*types.Builtin); ok {
 			return name, nil
@@ -176,14 +176,14 @@ func useName(imports types.Importer, name string) (string, error) {
 	}
 	pkg, err := imports.Import(path)
 	if err != nil {
-		if outer, typeName, ok := cutLastDot(path); ok && declaresType(imports, outer, typeName) {
+		if outer, typeName, ok := CutLastDot(path); ok && declaresType(imports, outer, typeName) {
 			return methodName(imports, outer, typeName, member)
 		}
 		return "", err
 	}
 	switch obj := pkg.Scope().Lookup(member).(type) {
 	case *types.Func, *types.Builtin:
-		return usedName(obj), nil
+		return UsedName(obj), nil
 	default:
 		return "", fmt.Errorf("package %s declares no function %s", path, member)
 	}
@@ -208,7 +208,7 @@ func methodName(imports types.Importer, path, typeName, method string) (string, 
 	if !ok {
 		return "", fmt.Errorf("type %s.%s has no method %s", path, typeName, method)
 	}
-	return usedName(fn), nil
+	return UsedName(fn), nil
 }
 
 // declaresType reports whether the package path, as imports resolves it, declares a type typeName.
@@ -221,9 +221,9 @@ func declaresType(imports types.Importer, path, typeName string) bool {
 	return ok
 }
 
-// cutLastDot splits a qualified name at its last dot after the last slash: "math/rand.Int" into
+// CutLastDot splits a qualified name at its last dot after the last slash: "math/rand.Int" into
 // "math/rand" and "Int".
-func cutLastDot(name string) (before, after string, found bool) {
+func CutLastDot(name string) (before, after string, found bool) {
 	i := strings.LastIndex(name, ".")
 	if i < 0 || strings.Contains(name[i:], "/") {
 		return name, "", false
@@ -237,30 +237,11 @@ type qualifiedVar struct{ path, name string }
 // parseVarName reads a var named as path.name: an import path, none of whose elements is empty,
 // "." or "..", and a Go identifier other than the blank one.
 func parseVarName(name string) (qualifiedVar, bool) {
-	path, ident, found := cutLastDot(name)
-	if !found || !validPath(path) || !token.IsIdentifier(ident) || ident == "_" {
+	path, ident, found := CutLastDot(name)
+	if !found || !chain.ValidPath(path) || !token.IsIdentifier(ident) || ident == "_" {
 		return qualifiedVar{}, false
 	}
 	return qualifiedVar{path: path, name: ident}, true
-}
-
-// validPath reports whether path is an import path: not empty, and none of its elements empty, "."
-// or "..", or holding a character that may not appear in one.
-func validPath(path string) bool {
-	if path == "" {
-		return false
-	}
-	for _, elem := range strings.Split(path, "/") {
-		if elem == "" || elem == "." || elem == ".." || strings.ContainsFunc(elem, notPathRune) {
-			return false
-		}
-	}
-	return true
-}
-
-// notPathRune reports whether r may not appear in an element of an import path.
-func notPathRune(r rune) bool {
-	return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-._~+", r)
 }
 
 // embedTargets returns the var specs of a file that a //go:embed directive precedes as go build
@@ -303,19 +284,19 @@ func embedBetween(file *ast.File, from, to token.Pos) bool {
 	return false
 }
 
-// withMatchName adds MatchName; named returns a unit's label, name and position.
-func withMatchName[U any](c chain[U], expr string, named func(U) (label, name string, pos token.Pos)) chain[U] {
-	text := call("MatchName", quoted([]string{expr})...)
+// WithMatchName adds MatchName; named returns a unit's label, name and position.
+func WithMatchName[U any](c chain.Chain[U], expr string, named func(U) (label, name string, pos token.Pos)) chain.Chain[U] {
+	text := chain.Call("MatchName", chain.Quoted([]string{expr})...)
 	re, err := regexp.Compile(expr)
 	if err != nil {
-		return c.invalid(text, "invalid regexp: "+err.Error())
+		return c.Invalid(text, "invalid regexp: "+err.Error())
 	}
-	return c.with(text, "MatchName", func(units []U) []finding {
-		var found []finding
+	return c.With(text, "MatchName", func(units []U) []chain.Finding {
+		var found []chain.Finding
 		for _, unit := range units {
 			label, name, pos := named(unit)
 			if !re.MatchString(name) {
-				found = append(found, finding{pos, label + ": name does not match " + expr})
+				found = append(found, chain.Finding{Pos: pos, Detail: label + ": name does not match " + expr})
 			}
 		}
 		return found

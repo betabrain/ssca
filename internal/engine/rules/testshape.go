@@ -1,4 +1,4 @@
-package ssca
+package rules
 
 import (
 	"cmp"
@@ -8,13 +8,12 @@ import (
 	"regexp"
 	"slices"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // marker is a phase marker comment: // Arrange, // Act or // Assert, optionally followed by a note.
 var marker = regexp.MustCompile(`^//\s*(Arrange|Act|Assert)\b`)
-
-func (u testUnit) label() string { return "test " + u.decl.Name.Name }
 
 // shapeRefusals is the fixed test-shape default (spec ADR-0013), which Load hands the loader to
 // judge each configuration's module with: every test Tests() selects in the module's packages, its
@@ -22,10 +21,10 @@ func (u testUnit) label() string { return "test " + u.decl.Name.Name }
 // ([Assertion]). Each refusal is file:line:col: detail [Rule], the file named as its syntax tree
 // names it, by its absolute path.
 func shapeRefusals(module model.Module) []string {
-	units := testsOf(filesOf(module.Packages()))
+	units := chain.TestsOf(chain.FilesOf(module.Packages()))
 	rules := []struct {
 		name  string
-		found []finding
+		found []chain.Finding
 	}{
 		{"AAAMarkers", aaaFindings(units)},
 		{"OneAct", actFindings(units)},
@@ -34,7 +33,7 @@ func shapeRefusals(module model.Module) []string {
 	var refused []string
 	for _, rule := range rules {
 		for _, f := range rule.found {
-			refused = append(refused, module.Fset().PositionFor(f.pos, false).String()+": "+f.detail+" ["+rule.name+"]")
+			refused = append(refused, module.Fset().PositionFor(f.Pos, false).String()+": "+f.Detail+" ["+rule.name+"]")
 		}
 	}
 	return refused
@@ -46,14 +45,14 @@ func phases() []string { return []string{"Arrange", "Act", "Assert"} }
 // aaaFindings judges the markers of each test (GO-32): a test without a case literal holds each
 // phase once and in order in its body; a test with case literals holds every marker inside them,
 // each outermost literal each phase once and in order.
-func aaaFindings(units []testUnit) []finding {
-	var found []finding
+func aaaFindings(units []chain.TestUnit) []chain.Finding {
+	var found []chain.Finding
 	helpers := map[string]helpers{}
 	for _, u := range units {
-		h, ok := helpers[u.pkg.Path()]
+		h, ok := helpers[u.Pkg.Path()]
 		if !ok {
-			h = helpersOf(u.pkg)
-			helpers[u.pkg.Path()] = h
+			h = helpersOf(u.Pkg)
+			helpers[u.Pkg.Path()] = h
 		}
 		found = append(found, aaaOf(u, h)...)
 	}
@@ -277,9 +276,9 @@ func testingCall(info *types.Info, call *ast.CallExpr) string {
 	}
 	recv := info.TypeOf(sel.X)
 	switch {
-	case sel.Sel.Name == "Run" && recv != nil && isTestingPointer(recv, "T"):
+	case sel.Sel.Name == "Run" && recv != nil && chain.IsTestingPointer(recv, "T"):
 		return "t.Run"
-	case sel.Sel.Name == "Fuzz" && recv != nil && isTestingPointer(recv, "F"):
+	case sel.Sel.Name == "Fuzz" && recv != nil && chain.IsTestingPointer(recv, "F"):
 		return "f.Fuzz"
 	default:
 		return ""
@@ -303,22 +302,22 @@ func (c caseLiteral) holds(pos token.Pos) bool {
 	return pos > c.lit.Body.Lbrace && pos < c.lit.Body.Rbrace
 }
 
-func aaaOf(u testUnit, h helpers) []finding {
+func aaaOf(u chain.TestUnit, h helpers) []chain.Finding {
 	marks := marksOf(u)
 	cases := caseLiterals(u, h)
 	if len(cases) == 0 {
-		return judgePhases(u, marks, u.decl.Name.Pos(), "")
+		return judgePhases(u, marks, u.Decl.Name.Pos(), "")
 	}
-	var outside []finding
+	var outside []chain.Finding
 	for _, m := range marks {
 		if !slices.ContainsFunc(cases, func(c caseLiteral) bool { return c.holds(m.pos) }) {
-			outside = append(outside, finding{m.pos, u.label() + ": // " + m.phase + " outside the " + cases[0].via + " literal"})
+			outside = append(outside, chain.Finding{Pos: m.pos, Detail: u.Label() + ": // " + m.phase + " outside the " + cases[0].via + " literal"})
 		}
 	}
 	if len(outside) > 0 {
 		return outside
 	}
-	var found []finding
+	var found []chain.Finding
 	for _, c := range cases {
 		inside := slices.DeleteFunc(slices.Clone(marks), func(m mark) bool { return !c.holds(m.pos) })
 		found = append(found, judgePhases(u, inside, c.lit.Pos(), " in the "+c.via+" literal")...)
@@ -327,10 +326,10 @@ func aaaOf(u testUnit, h helpers) []finding {
 }
 
 // marksOf returns the markers in a test's body, in source order.
-func marksOf(u testUnit) []mark {
-	body := u.decl.Body
+func marksOf(u chain.TestUnit) []mark {
+	body := u.Decl.Body
 	var marks []mark
-	for _, group := range u.file.Syntax().Comments {
+	for _, group := range u.File.Syntax().Comments {
 		for _, comment := range group.List {
 			if comment.Pos() < body.Lbrace || comment.Pos() > body.Rbrace {
 				continue
@@ -345,20 +344,20 @@ func marksOf(u testUnit) []mark {
 
 // judgePhases judges the markers of one body: each phase once, then in order. A missing phase is
 // reported at missingAt, its message ending in where.
-func judgePhases(u testUnit, marks []mark, missingAt token.Pos, where string) []finding {
+func judgePhases(u chain.TestUnit, marks []mark, missingAt token.Pos, where string) []chain.Finding {
 	at := map[string][]token.Pos{}
 	for _, m := range marks {
 		at[m.phase] = append(at[m.phase], m.pos)
 	}
-	var found []finding
+	var found []chain.Finding
 	order := phases()
 	for _, phase := range order {
 		switch len(at[phase]) {
 		case 0:
-			found = append(found, finding{missingAt, u.label() + ": no // " + phase + " marker" + where})
+			found = append(found, chain.Finding{Pos: missingAt, Detail: u.Label() + ": no // " + phase + " marker" + where})
 		case 1:
 		default:
-			found = append(found, finding{at[phase][1], u.label() + ": // " + phase + " more than once"})
+			found = append(found, chain.Finding{Pos: at[phase][1], Detail: u.Label() + ": // " + phase + " more than once"})
 		}
 	}
 	if len(found) > 0 {
@@ -367,7 +366,7 @@ func judgePhases(u testUnit, marks []mark, missingAt token.Pos, where string) []
 	for i := range len(order) - 1 {
 		earlier, later := order[i], order[i+1]
 		if at[earlier][0] > at[later][0] {
-			found = append(found, finding{at[earlier][0], u.label() + ": // " + earlier + " after // " + later})
+			found = append(found, chain.Finding{Pos: at[earlier][0], Detail: u.Label() + ": // " + earlier + " after // " + later})
 		}
 	}
 	return found
@@ -376,10 +375,10 @@ func judgePhases(u testUnit, marks []mark, missingAt token.Pos, where string) []
 // caseLiterals finds the outermost function literals the test passes to t.Run (on a *testing.T) or
 // f.Fuzz (on a *testing.F), or to a helper of its package that runs them as cases, in source
 // order; a literal inside one of them belongs to it.
-func caseLiterals(u testUnit, h helpers) []caseLiteral {
-	info := u.file.Info()
+func caseLiterals(u chain.TestUnit, h helpers) []caseLiteral {
+	info := u.File.Info()
 	var cases []caseLiteral
-	ast.Inspect(u.decl.Body, func(node ast.Node) bool {
+	ast.Inspect(u.Decl.Body, func(node ast.Node) bool {
 		call, ok := node.(*ast.CallExpr)
 		if !ok {
 			return true

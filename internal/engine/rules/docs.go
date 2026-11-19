@@ -1,4 +1,4 @@
-package ssca
+package rules
 
 import (
 	"errors"
@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -49,17 +50,17 @@ func docRefusals(module model.Module) []scoped {
 // funcDocRefusals refuses an exported function or method without a doc comment that starts with
 // its name.
 func funcDocRefusals(pkg model.Package, file model.File, fn *ast.FuncDecl) []scoped {
-	u := funcUnit{pkg: pkg, file: file, decl: fn, info: file.Info()}
-	if !isExportedFunc(u) {
+	u := chain.FuncUnit{Pkg: pkg, File: file, Decl: fn, Info: file.Info()}
+	if !chain.IsExportedFunc(u) {
 		return nil
 	}
 	kind := "function"
 	scope := pkg.Path() + "." + fn.Name.Name
-	if base := receiverBase(u.info, fn); base != "" {
+	if base := chain.ReceiverBase(u.Info, fn); base != "" {
 		kind = "method"
 		scope = pkg.Path() + "." + base + "." + fn.Name.Name
 	}
-	if obj, ok := u.info.Defs[fn.Name].(*types.Func); ok && funcName(obj) != "" {
+	if obj, ok := u.Info.Defs[fn.Name].(*types.Func); ok && funcName(obj) != "" {
 		scope = funcName(obj)
 	}
 	return docRefusal(fn.Name, kind, scope, judgeDoc(fn.Doc, fn.Name.Name))

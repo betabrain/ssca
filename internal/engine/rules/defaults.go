@@ -1,4 +1,4 @@
-package ssca
+package rules
 
 import (
 	"go/ast"
@@ -6,7 +6,7 @@ import (
 	"go/types"
 	"strconv"
 
-	"d9s.ch/golang-stack/ssca/internal/load"
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -23,15 +23,15 @@ type scoped struct {
 	scope  string
 }
 
-// defaultRefusals is the judge Load hands the loader: the refusals of the fixed test shape
+// refusals is the judge Load hands the loader: the refusals of the fixed test shape
 // (shapeRefusals) and those of every opt-out-able default over the packages the load walked, each
 // file:line:col: detail [Rule], the file named as its syntax tree names it, by its absolute path.
-func defaultRefusals(module model.Module) []load.Refusal {
-	var out []load.Refusal
+func refusals[R LoaderRefusal](module model.Module) []R {
+	var out []R
 	for _, text := range shapeRefusals(module) {
-		out = append(out, load.Refusal{Text: text})
+		out = append(out, R{Text: text})
 	}
-	units := testsOf(filesOf(module.Packages()))
+	units := chain.TestsOf(chain.FilesOf(module.Packages()))
 	statements := statementRefusals(module)
 	rules := []struct {
 		rule  Default
@@ -51,7 +51,7 @@ func defaultRefusals(module model.Module) []load.Refusal {
 	for _, r := range rules {
 		for _, s := range r.found {
 			text := module.Fset().PositionFor(s.pos, false).String() + ": " + s.detail + " [" + r.rule.String() + "]"
-			out = append(out, load.Refusal{Text: text, Rule: r.rule.String(), Scope: s.scope})
+			out = append(out, R{Text: text, Rule: r.rule.String(), Scope: s.scope})
 		}
 	}
 	return out
@@ -114,7 +114,7 @@ func statementRefusals(module model.Module) map[token.Token][]scoped {
 func inTest(file model.File, stack []ast.Node) bool {
 	for _, node := range stack {
 		if fn, ok := node.(*ast.FuncDecl); ok {
-			return file.IsTest() && isTest(file, fn)
+			return file.IsTest() && chain.IsTest(file, fn)
 		}
 	}
 	return false
@@ -200,7 +200,7 @@ func allowedValue(info *types.Info, spec *ast.ValueSpec, i int) bool {
 	default:
 		return false
 	}
-	switch usedName(info.Uses[callee]) {
+	switch UsedName(info.Uses[callee]) {
 	case "errors.New", "fmt.Errorf", "regexp.MustCompile":
 		return true
 	default:

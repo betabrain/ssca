@@ -1,28 +1,16 @@
 package ssca
 
 import (
-	"errors"
-	"go/ast"
-	"go/token"
-	"go/types"
-	"path"
-	"strings"
-	"unicode"
-
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
+	"d9s.ch/golang-stack/ssca/internal/engine/rules"
 	"d9s.ch/golang-stack/ssca/internal/load"
-	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // Code is a loaded module: every package of it, with their test files, as each build
 // configuration the Load declared builds them. Its zero value holds no package, so every selection
 // on it is empty. Nothing a selection, a rule or Check does writes into it, so one Code serves any
 // number of tests at once.
-type Code struct {
-	modules []model.Module      // one for each build configuration, in the order of their target and tags
-	builds  string              // the configurations the Load declared, as one key; "" for the host's
-	imports types.Importer      // resolves the packages NotCall's names name; nil in the zero Code
-	rel     func(string) string // names a file of the module relative to the directory Load ran in; nil in the zero Code
-}
+type Code struct{ c chain.Code }
 
 // Load loads a whole module: by default the module the test runs in, found by walking up from the
 // directory the test runs in to the nearest directory that holds a go.mod; with Module(dir), the
@@ -107,279 +95,26 @@ type Code struct {
 // size, mode and modification time, and shared by every Load of it, a failed load included,
 // whatever opt-outs each Load names.
 func Load(options ...Option) (Code, error) {
-	call := "Load(" + strings.Join(rendered(options), ", ") + ")"
-	d, problems := declare(options)
-	if len(problems) > 0 {
-		return Code{}, LoadError{call: call, problems: problems}
+	code, failure := rules.Load(options, Option.engine, load.NewConfig, load.Load)
+	if failure.Failed() {
+		return Code{}, LoadError{failure}
 	}
-	modules, imports, rel, err := load.Load(d.dir, d.configs, defaultRefusals, d.optOuts)
-	if err != nil {
-		return Code{}, LoadError{call: call, problems: problemsOf(err)}
-	}
-	return Code{modules: modules, builds: d.builds, imports: imports, rel: rel}, nil
+	return Code{code}, nil
 }
-
-// fset resolves the positions of every configuration's syntax trees; nil for the zero Code.
-func (c Code) fset() *token.FileSet {
-	if len(c.modules) == 0 {
-		return nil
-	}
-	return c.modules[0].Fset()
-}
-
-// relative names a file of the module, by its absolute path, relative to the directory Load ran
-// in; the zero Code names it as it is.
-func (c Code) relative(name string) string {
-	if c.rel == nil {
-		return name
-	}
-	return c.rel(name)
-}
-
-// importer resolves import paths for NotCall; the zero Code resolves none.
-func (c Code) importer() types.Importer {
-	if c.imports == nil {
-		return noPackages{}
-	}
-	return c.imports
-}
-
-// noPackages is the importer of the zero Code.
-type noPackages struct{}
-
-// errNoPackage is what the zero Code answers every import with.
-var errNoPackage = errors.New("the zero Code holds no package")
-
-// Import implements types.Importer.
-func (noPackages) Import(string) (*types.Package, error) { return nil, errNoPackage }
 
 // Packages starts a rule on every loaded package, of every build configuration.
-func (c Code) Packages() Packages {
-	return Packages{start(c, "Packages()", func(pkgs []model.Package) []model.Package { return pkgs })}
-}
+func (c Code) Packages() Packages { return Packages{chain.Packages(c.c)} }
 
 // Files starts a rule on every loaded file, test files included.
-func (c Code) Files() Files {
-	return Files{start(c, "Files()", filesOf)}
-}
+func (c Code) Files() Files { return Files{chain.Files(c.c)} }
 
 // Funcs starts a rule on every function and method of every loaded file, test files included: a
 // TestXxx is a function of its file as well as a test. NonTest() keeps those of the non-test files.
-func (c Code) Funcs() Funcs {
-	return Funcs{start(c, "Funcs()", func(pkgs []model.Package) []funcUnit { return funcsOf(filesOf(pkgs)) })}
-}
+func (c Code) Funcs() Funcs { return Funcs{chain.Funcs(c.c)} }
 
 // Types starts a rule on every package-level type of every loaded file, test files included.
-func (c Code) Types() Types {
-	return Types{start(c, "Types()", func(pkgs []model.Package) []typeUnit { return typesOf(filesOf(pkgs)) })}
-}
+func (c Code) Types() Types { return Types{chain.Types(c.c)} }
 
 // Tests starts a rule on every test function and fuzz target: TestXxx(*testing.T) and
 // FuzzXxx(*testing.F) in a test file.
-func (c Code) Tests() Tests {
-	return Tests{start(c, "Tests()", func(pkgs []model.Package) []testUnit { return testsOf(filesOf(pkgs)) })}
-}
-
-// The units rules are about, and what a step down finds inside them.
-
-type fileUnit struct {
-	pkg  model.Package
-	file model.File
-}
-
-type funcUnit struct {
-	pkg  model.Package
-	file model.File
-	decl *ast.FuncDecl
-	info *types.Info // of the function's file
-}
-
-type typeUnit struct {
-	pkg  model.Package
-	file model.File
-	gen  *ast.GenDecl
-	spec *ast.TypeSpec
-}
-
-type testUnit struct {
-	pkg  model.Package
-	file model.File
-	decl *ast.FuncDecl
-}
-
-// filesOf returns every file of the packages, test files included.
-func filesOf(pkgs []model.Package) []fileUnit {
-	var units []fileUnit
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files() {
-			units = append(units, fileUnit{pkg: pkg, file: file})
-		}
-	}
-	return units
-}
-
-// funcsOf returns every function and method the files declare.
-func funcsOf(files []fileUnit) []funcUnit {
-	var units []funcUnit
-	for _, u := range files {
-		for _, decl := range u.file.Syntax().Decls {
-			if fn, ok := decl.(*ast.FuncDecl); ok {
-				units = append(units, funcUnit{pkg: u.pkg, file: u.file, decl: fn, info: u.file.Info()})
-			}
-		}
-	}
-	return units
-}
-
-// typesOf returns every package-level type the files declare.
-func typesOf(files []fileUnit) []typeUnit {
-	var units []typeUnit
-	for _, u := range files {
-		for _, decl := range u.file.Syntax().Decls {
-			gen, ok := decl.(*ast.GenDecl)
-			if !ok || gen.Tok != token.TYPE {
-				continue
-			}
-			for _, spec := range gen.Specs {
-				if ts, ok := spec.(*ast.TypeSpec); ok {
-					units = append(units, typeUnit{pkg: u.pkg, file: u.file, gen: gen, spec: ts})
-				}
-			}
-		}
-	}
-	return units
-}
-
-// testsOf returns every test function and fuzz target of the files.
-func testsOf(files []fileUnit) []testUnit {
-	var units []testUnit
-	for _, u := range files {
-		if !u.file.IsTest() {
-			continue
-		}
-		for _, decl := range u.file.Syntax().Decls {
-			if fn, ok := decl.(*ast.FuncDecl); ok && isTest(u.file, fn) {
-				units = append(units, testUnit{pkg: u.pkg, file: u.file, decl: fn})
-			}
-		}
-	}
-	return units
-}
-
-func nonTestFiles(pkg model.Package) []model.File {
-	var files []model.File
-	for _, file := range pkg.Files() {
-		if !file.IsTest() {
-			files = append(files, file)
-		}
-	}
-	return files
-}
-
-// packagePos is where a package is reported: the package clause of its first non-test file, or of
-// its first file when it has only test files.
-func packagePos(pkg model.Package) token.Pos {
-	files := nonTestFiles(pkg)
-	if len(files) == 0 {
-		files = pkg.Files()
-	}
-	if len(files) == 0 {
-		return token.NoPos
-	}
-	return files[0].Syntax().Package
-}
-
-func fileBase(file model.File) string { return path.Base(file.Name()) }
-
-// funcLabel names a function as a report does: "function Run" or "method Engine.Start".
-func funcLabel(info *types.Info, fn *ast.FuncDecl) string {
-	if base := receiverBase(info, fn); base != "" {
-		return "method " + base + "." + fn.Name.Name
-	}
-	return "function " + fn.Name.Name
-}
-
-// receiverBase is the name of the type a method's receiver has, without pointer and type
-// parameters, the type an alias names when the receiver is written by one; "" for a function. It
-// is the receiver as written when info holds no type for the method.
-func receiverBase(info *types.Info, fn *ast.FuncDecl) string {
-	if fn.Recv == nil || len(fn.Recv.List) == 0 {
-		return ""
-	}
-	if method, ok := info.Defs[fn.Name].(*types.Func); ok && method.Signature().Recv() != nil {
-		if named, ok := embeddedNamed(method.Signature().Recv().Type()); ok {
-			return named.Obj().Name()
-		}
-	}
-	return writtenReceiver(fn)
-}
-
-// writtenReceiver is the name of a method's receiver type as written, without pointer and type
-// parameters.
-func writtenReceiver(fn *ast.FuncDecl) string {
-	if fn.Recv == nil || len(fn.Recv.List) == 0 {
-		return ""
-	}
-	expr := fn.Recv.List[0].Type
-	for {
-		switch e := expr.(type) {
-		case *ast.StarExpr:
-			expr = e.X
-		case *ast.IndexExpr:
-			expr = e.X
-		case *ast.IndexListExpr:
-			expr = e.X
-		case *ast.ParenExpr:
-			expr = e.X
-		case *ast.Ident:
-			return e.Name
-		default:
-			return "?"
-		}
-	}
-}
-
-// isTest reports whether fn is a test go test runs, a test function or a fuzz target: TestXxx with
-// one *testing.T parameter or FuzzXxx with one *testing.F, Xxx not starting with a lower-case
-// letter, no receiver, no result.
-func isTest(file model.File, fn *ast.FuncDecl) bool {
-	if fn.Recv != nil || fn.Body == nil {
-		return false
-	}
-	param := "T"
-	if isTestName(fn.Name.Name, "Fuzz") {
-		param = "F"
-	} else if !isTestName(fn.Name.Name, "Test") {
-		return false
-	}
-	obj, isFunc := file.Info().Defs[fn.Name].(*types.Func)
-	if !isFunc {
-		return false
-	}
-	sig := obj.Signature()
-	if sig.TypeParams().Len() > 0 || sig.Params().Len() != 1 || sig.Results().Len() != 0 {
-		return false
-	}
-	return isTestingPointer(sig.Params().At(0).Type(), param)
-}
-
-// isTestName follows go test: the prefix, then nothing or a character that is not a lower-case
-// letter, judged as a character, not as a byte.
-func isTestName(name, prefix string) bool {
-	rest, found := strings.CutPrefix(name, prefix)
-	return found && (rest == "" || !unicode.IsLower([]rune(rest)[0]))
-}
-
-// isTestingPointer reports whether t is *testing.<name>.
-func isTestingPointer(t types.Type, name string) bool {
-	ptr, ok := types.Unalias(t).(*types.Pointer)
-	if !ok {
-		return false
-	}
-	named, ok := types.Unalias(ptr.Elem()).(*types.Named)
-	if !ok {
-		return false
-	}
-	obj := named.Obj()
-	return obj.Pkg() != nil && obj.Pkg().Path() == "testing" && obj.Name() == name
-}
+func (c Code) Tests() Tests { return Tests{chain.Tests(c.c)} }

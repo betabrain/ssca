@@ -1,13 +1,6 @@
 package ssca
 
-import (
-	"fmt"
-	"go/token"
-	"strconv"
-	"strings"
-
-	"d9s.ch/golang-stack/ssca/internal/load"
-)
+import "d9s.ch/golang-stack/ssca/internal/engine/rules"
 
 // Default is a default of Load that a Load can opt out of for a scope, with OptOut (spec
 // ADR-0011). A fixed default, such as the test shape, has no constant, so no opt-out of it
@@ -57,32 +50,7 @@ const (
 )
 
 // String names the default as Go source does, Default(n) for a value that is none of them.
-func (d Default) String() string {
-	switch d {
-	case Plugin:
-		return "Plugin"
-	case Templates:
-		return "Templates"
-	case Skip:
-		return "Skip"
-	case Fallthrough:
-		return "Fallthrough"
-	case NakedReturn:
-		return "NakedReturn"
-	case Goto:
-		return "Goto"
-	case PackageVar:
-		return "PackageVar"
-	case Init:
-		return "Init"
-	case DocComment:
-		return "DocComment"
-	case Ignored:
-		return "Ignored"
-	default:
-		return fmt.Sprintf("Default(%d)", int(d))
-	}
-}
+func (d Default) String() string { return rules.Default(d).String() }
 
 // OptOut takes the default rule off for one scope, with the reason why, a decision or a backlog
 // entry: the refusals of rule in scope are left out of the Load, and every other refusal of rule
@@ -102,87 +70,5 @@ func (d Default) String() string {
 // file of testdata or a nested module, and one that leaves out no refusal, stale, fail it too, so
 // that no exception outlives what it excuses.
 func OptOut(rule Default, scope, reason string) Option {
-	return optOutOption{rule: rule, scope: scope, reason: reason}
-}
-
-// optOutOption is what OptOut returns.
-type optOutOption struct {
-	rule   Default
-	scope  string
-	reason string
-}
-
-func (optOutOption) option() {}
-
-// renderOptOut renders an OptOut as written.
-func renderOptOut(o optOutOption) string {
-	return "OptOut(" + o.rule.String() + ", " + strconv.Quote(o.scope) + ", " + strconv.Quote(o.reason) + ")"
-}
-
-// excuse returns the opt-out as the loader reads it, or why it is invalid.
-func (o optOutOption) excuse() (load.OptOut, string) {
-	text := renderOptOut(o)
-	var paths []string
-	var problem string
-	switch o.rule {
-	case Plugin, Templates:
-		paths = []string{o.scope}
-		if !isPath(o.scope) {
-			problem = "a package, named by its import path"
-		}
-	case Skip, Fallthrough, NakedReturn, Goto:
-		paths = funcPaths(o.scope)
-		if !validFuncName(o.scope) {
-			problem = "a function or var, named by its package's import path and its name joined by a dot, path.name, a method as path.Type.name"
-		}
-	case PackageVar:
-		v, ok := parseVarName(o.scope)
-		paths = []string{v.path}
-		if !ok {
-			problem = "a var, named by its package's import path and its name joined by a dot, path.name"
-		}
-	case Init:
-		v, ok := parseVarName(o.scope)
-		paths = []string{v.path}
-		if !ok || v.name != "init" {
-			problem = "the init functions of a package, named path.init"
-		}
-	case DocComment:
-		paths = funcPaths(o.scope)
-		if !validFuncName(o.scope) {
-			problem = "a declaration, named by its package's import path and its name joined by a dot, path.Name, a method as path.Type.Name"
-		}
-	case Ignored:
-		if !isFileScope(o.scope) {
-			problem = "a file, named by its package's import path and its name joined by a slash, path/name.go"
-		}
-	default:
-		return load.OptOut{}, "no default a Load can opt out of: name one of the Default constants"
-	}
-	switch {
-	case problem != "":
-		return load.OptOut{}, fmt.Sprintf("invalid scope %q: %s opts out for %s", o.scope, o.rule, problem)
-	case strings.TrimSpace(o.reason) == "":
-		return load.OptOut{}, "an empty reason"
-	}
-	return load.OptOut{Rule: o.rule.String(), Scope: o.scope, Paths: paths, Text: text}, ""
-}
-
-// isFileScope reports whether scope names a file as an opt-out of Ignored does, by an import path
-// and a name joined by a slash: an import path of two elements at least, whose last is the file's
-// name, so neither empty, nor absolute, nor holding an empty, . or .. element or a backslash.
-func isFileScope(scope string) bool { return isPath(scope) && strings.Contains(scope, "/") }
-
-// funcPaths returns the import paths a function's name may name its package by: before its last
-// dot, and before the dot before that, where a method's receiver type stands between them.
-func funcPaths(name string) []string {
-	path, _, found := cutLastDot(name)
-	if !found {
-		return nil
-	}
-	paths := []string{path}
-	if outer, typeName, ok := cutLastDot(path); ok && token.IsIdentifier(typeName) {
-		paths = append(paths, outer)
-	}
-	return paths
+	return option{rules.OptOut(rules.Default(rule), scope, reason)}
 }

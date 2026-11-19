@@ -1,4 +1,4 @@
-package ssca
+package rules
 
 import (
 	"go/ast"
@@ -6,6 +6,7 @@ import (
 	"go/types"
 	"slices"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -17,15 +18,15 @@ import (
 // skipRefusals refuses, over the tests of one configuration's module, each skip a test reaches,
 // at the skip and naming the test, once for every test that reaches it, and every other skip
 // written in the code their binaries hold, each scoped to the function or var it lies in.
-func skipRefusals(module model.Module, units []testUnit) []scoped {
+func skipRefusals(module model.Module, units []chain.TestUnit) []scoped {
 	reached := map[token.Pos]bool{}
 	bodies := bodiesOf(module)
 	var found []scoped
 	for _, u := range units {
-		test, _ := u.file.Info().Defs[u.decl.Name].(*types.Func)
+		test, _ := u.File.Info().Defs[u.Decl.Name].(*types.Func)
 		for _, s := range skipsOf(u, bodies) {
 			reached[s.pos] = true
-			detail := u.label() + " skips"
+			detail := u.Label() + " skips"
 			if s.in != funcName(test) {
 				detail += " in " + s.in
 			}
@@ -105,9 +106,9 @@ type skip struct {
 
 // skipsOf returns the skips a test makes in its body or in the functions of its module it calls or
 // takes as a value, directly or not, each function followed once.
-func skipsOf(u testUnit, b bodies) []skip {
-	test, _ := u.file.Info().Defs[u.decl.Name].(*types.Func)
-	seen := map[token.Pos]bool{u.decl.Name.Pos(): true}
+func skipsOf(u chain.TestUnit, b bodies) []skip {
+	test, _ := u.File.Info().Defs[u.Decl.Name].(*types.Func)
+	seen := map[token.Pos]bool{u.Decl.Name.Pos(): true}
 	// skipsIn finds the skips in body: each use of Skip, Skipf or SkipNow of package testing or of
 	// any interface, called or taken as a value; those of each function of the module it uses,
 	// called or taken as a value, a method of an interface followed into the module's methods of its
@@ -160,7 +161,7 @@ func skipsOf(u testUnit, b bodies) []skip {
 		ast.Inspect(body, visit)
 		return out
 	}
-	return skipsIn(u.decl.Body, u.file.Info(), funcName(test))
+	return skipsIn(u.Decl.Body, u.File.Info(), funcName(test))
 }
 
 // skipsWritten returns every use of Skip, Skipf or SkipNow of package testing or of any interface
@@ -212,11 +213,11 @@ func funcName(fn *types.Func) string {
 // validFuncName reports whether name is an import path followed by a dot and an identifier, with
 // at most one more identifier, a receiver's type, between them.
 func validFuncName(name string) bool {
-	path, ident, found := cutLastDot(name)
+	path, ident, found := CutLastDot(name)
 	if !found || !token.IsIdentifier(ident) || ident == "_" {
 		return false
 	}
-	if outer, typeName, ok := cutLastDot(path); ok && token.IsIdentifier(typeName) {
+	if outer, typeName, ok := CutLastDot(path); ok && token.IsIdentifier(typeName) {
 		path = outer
 	}
 	_, ok := parseVarName(path + ".x")

@@ -1,102 +1,98 @@
 package ssca
 
 import (
-	"go/token"
-	"strings"
 	"testing"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
+	"d9s.ch/golang-stack/ssca/internal/engine/rules"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
 // Packages is the selection of a rule over packages, before Must().
-type Packages struct{ c chain[model.Package] }
+type Packages struct{ c chain.Chain[model.Package] }
 
 // At keeps exactly the packages whose import path is one of the paths: a package below a path is
 // not kept. Each path that matches no package of the selection fails the rule, AllowEmpty or not:
 // the paths name packages the rule requires, so a package that is renamed or removed fails the
 // rule instead of falling out of it. A path is an import path; one ending in /... is an invalid
 // argument, Inside being the form that keeps a package and every package below it.
-func (s Packages) At(paths ...string) Packages { return Packages{withPaths(s.c, "At", paths, false)} }
+func (s Packages) At(paths ...string) Packages {
+	return Packages{chain.WithPaths(s.c, "At", paths, false)}
+}
 
 // Inside keeps each package whose import path is one of the paths or lies below one, element by
 // element: Inside("a/b") keeps a/b and a/b/c, not a/bc. Each path that matches no package of the
 // selection, itself or below, fails the rule as At's does.
 func (s Packages) Inside(paths ...string) Packages {
-	return Packages{withPaths(s.c, "Inside", paths, true)}
+	return Packages{chain.WithPaths(s.c, "Inside", paths, true)}
 }
 
 // NameStartsWith keeps the packages whose name, not path, starts with one of the prefixes.
 func (s Packages) NameStartsWith(prefixes ...string) Packages {
-	return Packages{withName(s.c, "NameStartsWith", prefixes, model.Package.Name, strings.HasPrefix)}
+	return Packages{chain.NameStartsWith(s.c, prefixes, model.Package.Name)}
 }
 
 // NameEndsWith keeps the packages whose name ends with one of the suffixes.
 func (s Packages) NameEndsWith(suffixes ...string) Packages {
-	return Packages{withName(s.c, "NameEndsWith", suffixes, model.Package.Name, strings.HasSuffix)}
+	return Packages{chain.NameEndsWith(s.c, suffixes, model.Package.Name)}
 }
 
 // NameContains keeps the packages whose name contains one of the strings.
 func (s Packages) NameContains(parts ...string) Packages {
-	return Packages{withName(s.c, "NameContains", parts, model.Package.Name, strings.Contains)}
+	return Packages{chain.NameContains(s.c, parts, model.Package.Name)}
 }
 
 // NameMatches keeps the packages whose name one of the regular expressions matches.
 func (s Packages) NameMatches(exprs ...string) Packages {
-	return Packages{withNameMatches(s.c, exprs, model.Package.Name)}
+	return Packages{chain.WithNameMatches(s.c, exprs, model.Package.Name)}
 }
 
 // Or holds the packages of either selection, each once.
 func (s Packages) Or(other Packages) Packages {
-	return Packages{combine(s.c, other.c, "Or", packageKey, union)}
+	return Packages{chain.Combine(s.c, other.c, "Or", chain.PackageKey, chain.Union)}
 }
 
 // And holds the packages of both selections.
 func (s Packages) And(other Packages) Packages {
-	return Packages{combine(s.c, other.c, "And", packageKey, intersection)}
+	return Packages{chain.Combine(s.c, other.c, "And", chain.PackageKey, chain.Intersection)}
 }
 
 // Except holds the packages of the selection that other does not hold.
 func (s Packages) Except(other Packages) Packages {
-	return Packages{combine(s.c, other.c, "Except", packageKey, difference)}
+	return Packages{chain.Combine(s.c, other.c, "Except", chain.PackageKey, chain.Difference)}
 }
 
 // Files steps down to every file of the selected packages, their test files included.
-func (s Packages) Files() Files { return Files{descend(s.c, "Files()", filesOf)} }
+func (s Packages) Files() Files { return Files{chain.Descend(s.c, "Files()", chain.FilesOf)} }
 
 // Funcs steps down to every function and method the selected packages' files declare.
-func (s Packages) Funcs() Funcs {
-	return Funcs{descend(s.c, "Funcs()", func(pkgs []model.Package) []funcUnit { return funcsOf(filesOf(pkgs)) })}
-}
+func (s Packages) Funcs() Funcs { return Funcs{chain.Descend(s.c, "Funcs()", chain.PackageFuncs)} }
 
 // Types steps down to every package-level type the selected packages' files declare.
-func (s Packages) Types() Types {
-	return Types{descend(s.c, "Types()", func(pkgs []model.Package) []typeUnit { return typesOf(filesOf(pkgs)) })}
-}
+func (s Packages) Types() Types { return Types{chain.Descend(s.c, "Types()", chain.PackageTypes)} }
 
 // Tests steps down to every test function and fuzz target of the selected packages.
-func (s Packages) Tests() Tests {
-	return Tests{descend(s.c, "Tests()", func(pkgs []model.Package) []testUnit { return testsOf(filesOf(pkgs)) })}
-}
+func (s Packages) Tests() Tests { return Tests{chain.Descend(s.c, "Tests()", chain.PackageTests)} }
 
 // AllowEmpty lets the rule pass when the selection is empty. It counts on the selection Must()
 // ends: written before a step down or on an operand of a set operation, it is an invalid argument.
-func (s Packages) AllowEmpty() Packages { return Packages{s.c.allow()} }
+func (s Packages) AllowEmpty() Packages { return Packages{s.c.Allow()} }
 
 // Must ends the selection; the conditions follow.
-func (s Packages) Must() PackageRule { return PackageRule{s.c.must()} }
+func (s Packages) Must() PackageRule { return PackageRule{s.c.Must()} }
 
 // PackageRule is a rule over packages after Must(): its conditions, joined by and.
-type PackageRule struct{ c chain[model.Package] }
+type PackageRule struct{ c chain.Chain[model.Package] }
 
 // NotImport reports each import of a non-test file that matches one of the patterns.
 func (r PackageRule) NotImport(patterns ...string) PackageRule {
-	return PackageRule{withImports(r.c, "NotImport", patterns, false, nonTestFiles)}
+	return PackageRule{rules.WithImports(r.c, "NotImport", patterns, false, chain.NonTestFiles)}
 }
 
 // OnlyImport reports each import of a non-test file that matches none of the patterns; "std"
 // matches every package of the standard library.
 func (r PackageRule) OnlyImport(patterns ...string) PackageRule {
-	return PackageRule{withImports(r.c, "OnlyImport", patterns, true, nonTestFiles)}
+	return PackageRule{rules.WithImports(r.c, "OnlyImport", patterns, true, chain.NonTestFiles)}
 }
 
 // NotCall reports each use, in a non-test file, of one of the named functions: a builtin ("panic",
@@ -106,7 +102,7 @@ func (r PackageRule) OnlyImport(patterns ...string) PackageRule {
 // written in another form is quoted in the form its uses have; the packages are resolved whether
 // the loaded code imports them or not.
 func (r PackageRule) NotCall(names ...string) PackageRule {
-	return PackageRule{withNotCall(r.c, names, packageRegions)}
+	return PackageRule{rules.WithNotCall(r.c, names, rules.PackageRegions)}
 }
 
 // NotReference reports each use, in a non-test file, of one of the named declarations, read or
@@ -119,7 +115,7 @@ func (r PackageRule) NotCall(names ...string) PackageRule {
 // that embeds it among them, is quoted in the form its uses have; the packages are resolved
 // whether the loaded code imports them or not.
 func (r PackageRule) NotReference(names ...string) PackageRule {
-	return PackageRule{withNotReference(r.c, names, packageRegions)}
+	return PackageRule{rules.WithNotReference(r.c, names, rules.PackageRegions)}
 }
 
 // NotBeImportedBy reports each import of a selected package by a non-test file of a package
@@ -128,21 +124,19 @@ func (r PackageRule) NotReference(names ...string) PackageRule {
 // AllowEmpty, it is an invalid argument, and an argument of its At or Inside that matches nothing
 // fails the rule as one of the rule's own does.
 func (r PackageRule) NotBeImportedBy(importers Packages) PackageRule {
-	return PackageRule{withImportedBy(r.c, "NotBeImportedBy", importers.c, false)}
+	return PackageRule{rules.WithImportedBy(r.c, "NotBeImportedBy", importers.c, false)}
 }
 
 // OnlyBeImportedBy reports each import of a selected package by a non-test file of a package of
 // the load that importers does not hold, a package of the selection included, at the import; its
 // argument is read as NotBeImportedBy reads it.
 func (r PackageRule) OnlyBeImportedBy(importers Packages) PackageRule {
-	return PackageRule{withImportedBy(r.c, "OnlyBeImportedBy", importers.c, true)}
+	return PackageRule{rules.WithImportedBy(r.c, "OnlyBeImportedBy", importers.c, true)}
 }
 
 // MatchName reports each package whose name the regular expression does not match.
 func (r PackageRule) MatchName(expr string) PackageRule {
-	return PackageRule{withMatchName(r.c, expr, func(p model.Package) (string, string, token.Pos) {
-		return "package " + p.Name(), p.Name(), packagePos(p)
-	})}
+	return PackageRule{rules.WithMatchName(r.c, expr, rules.PackageNamed)}
 }
 
 // ExportExactly reports each name a package's non-test files export that names does not list, and
@@ -161,17 +155,11 @@ func (r PackageRule) MatchName(expr string) PackageRule {
 // the package's as its non-test files build it: a method an in-package test file declares on its
 // types, an export_test.go accessor among them, is no member and reaches nothing.
 func (r PackageRule) ExportExactly(names ...string) PackageRule {
-	return PackageRule{withExports(r.c, names)}
+	return PackageRule{rules.WithExports(r.c, names)}
 }
 
 // Check reports every violation of the rule through t.
 func (r PackageRule) Check(t testing.TB) {
 	t.Helper()
-	r.c.check(t)
+	r.c.Check(t)
 }
-
-// packageKey tells packages apart in a set operation.
-func packageKey(p model.Package) string { return p.Path() }
-
-// packageRegions are the non-test files of a package, which a condition on packages reads.
-func packageRegions(p model.Package) []region { return fileRegions(nonTestFiles(p)) }

@@ -1,4 +1,4 @@
-package ssca
+package rules
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 	"go/types"
 	"strings"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -16,25 +17,25 @@ type export struct {
 	pos  token.Pos
 }
 
-// withExports adds ExportExactly: the exports of each selected package, in the union of the
+// WithExports adds ExportExactly: the exports of each selected package, in the union of the
 // configurations that build it, are exactly names.
-func withExports(c chain[model.Package], names []string) chain[model.Package] {
-	text := call("ExportExactly", quoted(names)...)
+func WithExports(c chain.Chain[model.Package], names []string) chain.Chain[model.Package] {
+	text := chain.Call("ExportExactly", chain.Quoted(names)...)
 	if len(names) == 0 {
-		return c.invalid(text, "no name")
+		return c.Invalid(text, "no name")
 	}
 	listed := map[string]bool{}
 	for _, name := range names {
 		if !validExport(name) {
-			return c.invalid(text, fmt.Sprintf("invalid name %q: want an exported identifier, or an identifier and an exported one joined by a dot", name))
+			return c.Invalid(text, fmt.Sprintf("invalid name %q: want an exported identifier, or an identifier and an exported one joined by a dot", name))
 		}
 		if listed[name] {
-			return c.invalid(text, fmt.Sprintf("%q listed twice", name))
+			return c.Invalid(text, fmt.Sprintf("%q listed twice", name))
 		}
 		listed[name] = true
 	}
-	return c.with(text, "ExportExactly", func(units []model.Package) []finding {
-		var found []finding
+	return c.With(text, "ExportExactly", func(units []model.Package) []chain.Finding {
+		var found []chain.Finding
 		for _, variants := range byPath(units) {
 			label := "package " + variants[0].Name() + ": "
 			declared := map[string]bool{}
@@ -42,13 +43,13 @@ func withExports(c chain[model.Package], names []string) chain[model.Package] {
 				for _, e := range exportsOf(pkg) {
 					declared[e.name] = true
 					if !listed[e.name] {
-						found = append(found, finding{e.pos, label + "exports " + e.name + ", which is not listed"})
+						found = append(found, chain.Finding{Pos: e.pos, Detail: label + "exports " + e.name + ", which is not listed"})
 					}
 				}
 			}
 			for _, name := range names {
 				if !declared[name] {
-					found = append(found, finding{packagePos(variants[0]), label + "does not export " + name + ", which is listed"})
+					found = append(found, chain.Finding{Pos: chain.PackagePos(variants[0]), Detail: label + "does not export " + name + ", which is listed"})
 				}
 			}
 		}
@@ -92,14 +93,14 @@ func validExport(name string) bool {
 // exported top-level names, and the members of its exported types and of the unexported types
 // those reach.
 func exportsOf(pkg model.Package) []export {
-	files := nonTestFiles(pkg)
+	files := chain.NonTestFiles(pkg)
 	reached := reachedTypes(files)
 	var out []export
 	for _, file := range files {
 		for _, decl := range file.Syntax().Decls {
 			switch d := decl.(type) {
 			case *ast.FuncDecl:
-				base := receiverBase(file.Info(), d)
+				base := chain.ReceiverBase(file.Info(), d)
 				switch {
 				case base == "":
 					out = exported(out, d.Name.Name, d.Name.Pos())

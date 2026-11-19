@@ -1,4 +1,4 @@
-package ssca
+package arch
 
 import (
 	"fmt"
@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
+	"d9s.ch/golang-stack/ssca/internal/engine/rules"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -16,12 +18,12 @@ import (
 
 // judgeUnassigned reports each package of each configuration that lies in no area of the rule, at
 // its first file: a package of a module's directory, its external test files with it.
-func (m *areaModel) judgeUnassigned(groups []group[model.Package]) []finding {
-	var found []finding
+func (m *areaModel) judgeUnassigned(groups []chain.Group[model.Package]) []chain.Finding {
+	var found []chain.Finding
 	for _, g := range groups {
-		for _, pkg := range g.module.Packages() {
+		for _, pkg := range g.Module.Packages() {
 			if len(m.chains[pkg.Path()]) == 0 {
-				found = append(found, finding{packagePos(pkg), "package " + pkg.Path() + " is in no area"})
+				found = append(found, chain.Finding{Pos: chain.PackagePos(pkg), Detail: "package " + pkg.Path() + " is in no area"})
 			}
 		}
 	}
@@ -30,10 +32,10 @@ func (m *areaModel) judgeUnassigned(groups []group[model.Package]) []finding {
 
 // judgeReferences reports each reference of each configuration that enters an area through no
 // surface of it open to the referrer; a package in no area, reported already, is not judged.
-func (m *areaModel) judgeReferences(groups []group[model.Package]) []finding {
-	var found []finding
+func (m *areaModel) judgeReferences(groups []chain.Group[model.Package]) []chain.Finding {
+	var found []chain.Finding
 	for _, g := range groups {
-		for _, pkg := range g.module.Packages() {
+		for _, pkg := range g.Module.Packages() {
 			if len(m.chains[pkg.Path()]) == 0 {
 				continue
 			}
@@ -46,8 +48,8 @@ func (m *areaModel) judgeReferences(groups []group[model.Package]) []finding {
 }
 
 // fileReferences judges the references of one file of the package from.
-func (m *areaModel) fileReferences(from string, file model.File) []finding {
-	var found []finding
+func (m *areaModel) fileReferences(from string, file model.File) []chain.Finding {
+	var found []chain.Finding
 	for _, spec := range file.Syntax().Imports {
 		path, err := strconv.Unquote(spec.Path.Value)
 		if err != nil || spec.Name == nil || spec.Name.Name != "_" {
@@ -56,7 +58,7 @@ func (m *areaModel) fileReferences(from string, file model.File) []finding {
 		refused := false
 		for _, entered := range m.entered(from, path) {
 			if detail := m.blankImport(entered, from, path); detail != "" {
-				found = append(found, finding{spec.Pos(), detail})
+				found = append(found, chain.Finding{Pos: spec.Pos(), Detail: detail})
 				refused = true
 			}
 		}
@@ -78,7 +80,7 @@ func (m *areaModel) fileReferences(from string, file model.File) []finding {
 		refused := false
 		for _, entered := range m.entered(from, to) {
 			if detail := m.reference(entered, from, key); detail != "" {
-				found = append(found, finding{id.Pos(), detail})
+				found = append(found, chain.Finding{Pos: id.Pos(), Detail: detail})
 				refused = true
 			}
 		}
@@ -99,20 +101,20 @@ func referenced(obj types.Object, owners map[*types.Var]string) (key, pkg string
 	}
 	switch o := obj.(type) {
 	case *types.Func:
-		key = usedName(o)
+		key = rules.UsedName(o)
 	case *types.Var:
 		if !o.IsField() {
-			key = packageLevelName(o)
+			key = rules.PackageLevelName(o)
 			break
 		}
 		owner, known := owners[o]
 		if !known {
-			owner = fieldName(o)
+			owner = rules.FieldName(o)
 			owners[o] = owner
 		}
 		key = owner
 	case *types.Const, *types.TypeName:
-		key = packageLevelName(obj)
+		key = rules.PackageLevelName(obj)
 	}
 	return key, obj.Pkg().Path()
 }

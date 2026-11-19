@@ -325,8 +325,11 @@ The package documentation (`go doc d9s.ch/golang-stack/ssca`) describes each.
 
 ## Inside
 
-- `ssca` (the public package) holds the rule chains and the conditions; `internal/model` is the
-  plain model of loaded code; `internal/load` is the only part that reads files.
+- `ssca` (the public package) holds the API alone, delegating to `internal/engine`: `chain` (the
+  rule chains), `rules` (the conditions, the defaults and the test shape) and `arch` (areas and
+  surfaces), areas that ssca holds itself to with its own `Areas` (spec ADR-0019).
+  `internal/model` is the plain model of loaded code; `internal/load` is the only part that reads
+  files.
 - Loading uses only the standard library: `go/build` picks the files for each build
   configuration (cgo off), `go/parser` parses them and `go/types` type-checks them, the standard
   library from Go's own source. The targets a `Build` may name are those `go tool dist list`

@@ -1,9 +1,11 @@
-package ssca
+package rules
 
 import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 )
 
 // pattern is a parsed import path pattern: a path, a path and everything below it ("p/..."), or
@@ -29,7 +31,7 @@ func parsePatterns(raw []string) ([]pattern, error) {
 			continue
 		}
 		path, tree := strings.CutSuffix(text, "/...")
-		if !validPath(path) || strings.Contains(path, "...") {
+		if !chain.ValidPath(path) || strings.Contains(path, "...") {
 			return nil, fmt.Errorf("invalid import path pattern %q", text)
 		}
 		patterns = append(patterns, pattern{path: path, tree: tree})

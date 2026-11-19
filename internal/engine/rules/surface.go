@@ -1,10 +1,11 @@
-package ssca
+package rules
 
 import (
 	"go/ast"
 	"go/token"
 	"go/types"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -151,7 +152,7 @@ func (r *reach) visitField(field *types.Var) {
 	case field.Exported():
 		r.visit(field.Type())
 	case field.Embedded():
-		if named, ok := embeddedNamed(field.Type()); ok {
+		if named, ok := chain.EmbeddedNamed(field.Type()); ok {
 			r.expose(named)
 		}
 	}
@@ -171,15 +172,6 @@ func (r *reach) expose(named *types.Named) {
 			r.visit(method.Type())
 		}
 	}
-}
-
-// embeddedNamed is the named type an embedded field holds, through a pointer.
-func embeddedNamed(t types.Type) (*types.Named, bool) {
-	if ptr, ok := types.Unalias(t).(*types.Pointer); ok {
-		t = ptr.Elem()
-	}
-	named, ok := types.Unalias(t).(*types.Named)
-	return named, ok
 }
 
 // member is one name a type shows a caller, and where it is reported.
@@ -276,7 +268,7 @@ func candidates(st *types.Struct, pkg *types.Package) []string {
 	walk = func(st *types.Struct) []string {
 		var names []string
 		for field := range st.Fields() {
-			named, ok := embeddedNamed(field.Type())
+			named, ok := chain.EmbeddedNamed(field.Type())
 			if !field.Embedded() || !ok || named.Obj().Exported() || named.Obj().Pkg() != pkg || walked[named] {
 				continue
 			}
@@ -310,7 +302,7 @@ func candidates(st *types.Struct, pkg *types.Package) []string {
 // defined over a type that is no struct, whose method ends the path.
 func throughUnexported(st *types.Struct, path []int) bool {
 	for n, i := range path {
-		named, ok := embeddedNamed(st.Field(i).Type())
+		named, ok := chain.EmbeddedNamed(st.Field(i).Type())
 		if !ok || named.Obj().Exported() {
 			return false
 		}

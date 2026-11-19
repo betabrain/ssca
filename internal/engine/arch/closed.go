@@ -1,4 +1,4 @@
-package ssca
+package arch
 
 import (
 	"fmt"
@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
+	"d9s.ch/golang-stack/ssca/internal/engine/rules"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -15,18 +17,18 @@ import (
 // judgeClosed reports, for each configuration, each declaration a surface holds whose signature
 // or type reaches a type of the surface's area that neither the surface nor a surface open to
 // every user of it holds, at the declaration.
-func (m *areaModel) judgeClosed(groups []group[model.Package]) []finding {
-	var found []finding
+func (m *areaModel) judgeClosed(groups []chain.Group[model.Package]) []chain.Finding {
+	var found []chain.Finding
 	for i := range groups {
 		for _, a := range m.areas {
 			for _, s := range a.surfaces {
 				for _, d := range m.decls[s][i] {
 					for _, key := range reachedBy(d.obj) {
-						path, _, _ := cutLastDot(key)
+						path, _, _ := rules.CutLastDot(key)
 						if !m.packages[a][path] || m.closes(s, key) {
 							continue
 						}
-						found = append(found, finding{d.obj.Pos(), fmt.Sprintf(
+						found = append(found, chain.Finding{Pos: d.obj.Pos(), Detail: fmt.Sprintf(
 							"surface %s of area %s is not closed: %s reaches %s, which no surface open to its users holds",
 							s.name, a.name, d.key, key)})
 					}
@@ -124,7 +126,7 @@ type reached struct {
 }
 
 func (r *reached) add(obj *types.TypeName) {
-	key := packageLevelName(obj)
+	key := rules.PackageLevelName(obj)
 	if key != "" && !r.seen[key] {
 		r.seen[key] = true
 		r.keys = append(r.keys, key)
@@ -225,8 +227,8 @@ func isInterfacePart(obj types.Object) bool {
 // judgeImplemented reports, for each configuration, each interface of a surface that no type of
 // an area its ImplementedBy names implements, by value or through its pointer, at the interface:
 // the types the area's non-test files declare that are no interfaces.
-func (m *areaModel) judgeImplemented(groups []group[model.Package]) []finding {
-	var found []finding
+func (m *areaModel) judgeImplemented(groups []chain.Group[model.Package]) []chain.Finding {
+	var found []chain.Finding
 	for i := range groups {
 		for _, a := range m.areas {
 			for _, s := range a.surfaces {
@@ -235,10 +237,10 @@ func (m *areaModel) judgeImplemented(groups []group[model.Package]) []finding {
 					if !ok {
 						continue
 					}
-					m := newImplementer(namedType{obj: iface, name: d.key})
+					m := rules.NewImplementer(rules.NamedType{Obj: iface, Name: d.key})
 					for _, by := range s.implementedBy {
 						if !implementedIn(m, by, i) {
-							found = append(found, finding{iface.Pos(), fmt.Sprintf(
+							found = append(found, chain.Finding{Pos: iface.Pos(), Detail: fmt.Sprintf(
 								"interface %s of surface %s of area %s: no type of area %s implements it", d.key, s.name, a.name, by.name)})
 						}
 					}
@@ -251,12 +253,12 @@ func (m *areaModel) judgeImplemented(groups []group[model.Package]) []finding {
 
 // implementedIn reports whether a type of the area's non-test files, in configuration i, that is
 // no interface implements the interface of m.
-func implementedIn(m implementer, a *area, i int) bool {
-	if i >= len(a.pkgs.groups) {
+func implementedIn(m rules.Implementer, a *area, i int) bool {
+	if i >= len(a.pkgs.Groups) {
 		return false
 	}
-	for _, u := range typesOf(filesOf(a.pkgs.groups[i].units)) {
-		if !u.file.IsTest() && !isInterface(u) && m.implements(u) {
+	for _, u := range chain.TypesOf(chain.FilesOf(a.pkgs.Groups[i].Units)) {
+		if !u.File.IsTest() && !rules.IsInterface(u) && m.Implements(u) {
 			return true
 		}
 	}

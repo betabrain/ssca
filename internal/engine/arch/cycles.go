@@ -1,4 +1,4 @@
-package ssca
+package arch
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -27,13 +28,11 @@ type cycle struct {
 	reason string
 }
 
-// AllowCycle allows a cycle between the sibling areas a and b, for the reason given: the
-// references between them, both ways, are left out of the cycle check. Both must be areas of the
-// rule, matched by name, distinct, nested in the same area or in none, and the reason must be
-// given; an opt-out of a pair that lies on no cycle fails the rule as stale.
-func (r Areas) AllowCycle(a, b Area, reason string) Areas {
+// AllowCycle returns the rule that allows a cycle between the sibling areas a and b, for the
+// reason given.
+func (r Rule) AllowCycle(a, b Area, reason string) Rule {
 	r.cycles = append(slices.Clone(r.cycles), allowedCycle{a: a, b: b, reason: reason})
-	r.text += "." + call("AllowCycle", areaName(a), areaName(b), strconv.Quote(reason))
+	r.text += "." + chain.Call("AllowCycle", areaName(a), areaName(b), strconv.Quote(reason))
 	return r
 }
 
@@ -87,7 +86,7 @@ func (m *areaModel) cycleProblems(cycles []allowedCycle) []string {
 	var problems []string
 	seen := map[[2]*area]bool{}
 	for _, allowed := range cycles {
-		text := call("AllowCycle", areaName(allowed.a), areaName(allowed.b), strconv.Quote(allowed.reason)) + ": "
+		text := chain.Call("AllowCycle", areaName(allowed.a), areaName(allowed.b), strconv.Quote(allowed.reason)) + ": "
 		a, inA := m.byName[allowed.a.name]
 		b, inB := m.byName[allowed.b.name]
 		c := cycle{a: a, b: b, reason: allowed.reason}
@@ -120,14 +119,14 @@ func (m *areaModel) cycleProblems(cycles []allowedCycle) []string {
 // judgeCycles reports each set of sibling areas that reach each other by the edges the references
 // recorded, the pairs AllowCycle allows left out, once, naming its areas and its edges; and each
 // opt-out whose pair lies on no cycle, as stale. The references are judged before it.
-func (m *areaModel) judgeCycles([]group[model.Package]) []finding {
+func (m *areaModel) judgeCycles([]chain.Group[model.Package]) []chain.Finding {
 	allowed := map[edge]bool{}
-	var found []finding
+	var found []chain.Finding
 	for _, c := range m.cycles {
 		if !m.reaches(c.a, c.b, nil) || !m.reaches(c.b, c.a, nil) {
-			found = append(found, finding{token.NoPos, fmt.Sprintf(
+			found = append(found, chain.Finding{Pos: token.NoPos, Detail: fmt.Sprintf(
 				"%s: areas %s and %s form no cycle, and an opt-out that allows nothing is stale",
-				call("AllowCycle", c.a.name, c.b.name, strconv.Quote(c.reason)), c.a.name, c.b.name)})
+				chain.Call("AllowCycle", c.a.name, c.b.name, strconv.Quote(c.reason)), c.a.name, c.b.name)})
 		}
 		allowed[edge{c.a, c.b}], allowed[edge{c.b, c.a}] = true, true
 	}
@@ -148,7 +147,7 @@ func (m *areaModel) judgeCycles([]group[model.Package]) []finding {
 		for _, b := range members {
 			named[b] = true
 		}
-		found = append(found, finding{token.NoPos, m.cycleText(members, allowed)})
+		found = append(found, chain.Finding{Pos: token.NoPos, Detail: m.cycleText(members, allowed)})
 	}
 	return found
 }

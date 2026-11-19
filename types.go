@@ -1,33 +1,33 @@
 package ssca
 
 import (
-	"go/ast"
-	"go/token"
-	"strings"
 	"testing"
+
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
+	"d9s.ch/golang-stack/ssca/internal/engine/rules"
 )
 
 // Types is the selection of a rule over package-level types, before Must().
-type Types struct{ c chain[typeUnit] }
+type Types struct{ c chain.Chain[chain.TypeUnit] }
 
 // Test keeps the types of _test.go files.
 func (s Types) Test() Types {
-	return Types{s.c.narrow("Test()", func(u typeUnit) bool { return u.file.IsTest() })}
+	return Types{s.c.Narrow("Test()", chain.IsTestType)}
 }
 
 // NonTest keeps the types of the files that are not _test.go files.
 func (s Types) NonTest() Types {
-	return Types{s.c.narrow("NonTest()", func(u typeUnit) bool { return !u.file.IsTest() })}
+	return Types{s.c.Narrow("NonTest()", chain.IsNonTestType)}
 }
 
 // Exported keeps the exported types.
 func (s Types) Exported() Types {
-	return Types{s.c.narrow("Exported()", func(u typeUnit) bool { return u.spec.Name.IsExported() })}
+	return Types{s.c.Narrow("Exported()", chain.IsExportedType)}
 }
 
 // Unexported keeps the types that are not exported.
 func (s Types) Unexported() Types {
-	return Types{s.c.narrow("Unexported()", func(u typeUnit) bool { return !u.spec.Name.IsExported() })}
+	return Types{s.c.Narrow("Unexported()", chain.IsUnexportedType)}
 }
 
 // Implementing keeps the types that implement the interface iface, by value or through their
@@ -38,12 +38,12 @@ func (s Types) Unexported() Types {
 // not; an empty name, one no package declares as a type and one of a type that is no interface
 // are invalid arguments.
 func (s Types) Implementing(iface string) Types {
-	return Types{withImplementing(s.c, "Implementing", iface, true)}
+	return Types{rules.WithImplementing(s.c, "Implementing", iface, true)}
 }
 
 // NotImplementing keeps the types Implementing does not keep.
 func (s Types) NotImplementing(iface string) Types {
-	return Types{withImplementing(s.c, "NotImplementing", iface, false)}
+	return Types{rules.WithImplementing(s.c, "NotImplementing", iface, false)}
 }
 
 // Embedding keeps the struct types with an embedded field of the named type or a pointer to it,
@@ -52,98 +52,92 @@ func (s Types) NotImplementing(iface string) Types {
 // Implementing names an interface, of any kind; an empty name and one no package declares as a
 // type are invalid arguments.
 func (s Types) Embedding(name string) Types {
-	return Types{withEmbedding(s.c, "Embedding", name, true)}
+	return Types{rules.WithEmbedding(s.c, "Embedding", name, true)}
 }
 
 // NotEmbedding keeps the types Embedding does not keep.
 func (s Types) NotEmbedding(name string) Types {
-	return Types{withEmbedding(s.c, "NotEmbedding", name, false)}
+	return Types{rules.WithEmbedding(s.c, "NotEmbedding", name, false)}
 }
 
 // Interfaces keeps the interface types, constraints included.
-func (s Types) Interfaces() Types { return Types{s.c.narrow("Interfaces()", isInterface)} }
+func (s Types) Interfaces() Types { return Types{s.c.Narrow("Interfaces()", rules.IsInterface)} }
 
 // NonInterfaces keeps the types that are not interface types.
 func (s Types) NonInterfaces() Types {
-	return Types{s.c.narrow("NonInterfaces()", func(u typeUnit) bool { return !isInterface(u) })}
+	return Types{s.c.Narrow("NonInterfaces()", rules.IsNonInterface)}
 }
 
 // NameStartsWith keeps the types whose name starts with one of the prefixes.
 func (s Types) NameStartsWith(prefixes ...string) Types {
-	return Types{withName(s.c, "NameStartsWith", prefixes, typeName, strings.HasPrefix)}
+	return Types{chain.NameStartsWith(s.c, prefixes, chain.TypeName)}
 }
 
 // NameEndsWith keeps the types whose name ends with one of the suffixes.
 func (s Types) NameEndsWith(suffixes ...string) Types {
-	return Types{withName(s.c, "NameEndsWith", suffixes, typeName, strings.HasSuffix)}
+	return Types{chain.NameEndsWith(s.c, suffixes, chain.TypeName)}
 }
 
 // NameContains keeps the types whose name contains one of the strings.
 func (s Types) NameContains(parts ...string) Types {
-	return Types{withName(s.c, "NameContains", parts, typeName, strings.Contains)}
+	return Types{chain.NameContains(s.c, parts, chain.TypeName)}
 }
 
 // NameMatches keeps the types whose name one of the regular expressions matches.
 func (s Types) NameMatches(exprs ...string) Types {
-	return Types{withNameMatches(s.c, exprs, typeName)}
+	return Types{chain.WithNameMatches(s.c, exprs, chain.TypeName)}
 }
 
 // Or holds the types of either selection, each once.
-func (s Types) Or(other Types) Types { return Types{combine(s.c, other.c, "Or", typeKey, union)} }
+func (s Types) Or(other Types) Types {
+	return Types{chain.Combine(s.c, other.c, "Or", chain.TypeKey, chain.Union)}
+}
 
 // And holds the types of both selections.
 func (s Types) And(other Types) Types {
-	return Types{combine(s.c, other.c, "And", typeKey, intersection)}
+	return Types{chain.Combine(s.c, other.c, "And", chain.TypeKey, chain.Intersection)}
 }
 
 // Except holds the types of the selection that other does not hold.
 func (s Types) Except(other Types) Types {
-	return Types{combine(s.c, other.c, "Except", typeKey, difference)}
+	return Types{chain.Combine(s.c, other.c, "Except", chain.TypeKey, chain.Difference)}
 }
 
 // AllowEmpty lets the rule pass when the selection is empty. It counts on the selection Must()
 // ends: written before a step down or on an operand of a set operation, it is an invalid argument.
-func (s Types) AllowEmpty() Types { return Types{s.c.allow()} }
+func (s Types) AllowEmpty() Types { return Types{s.c.Allow()} }
 
 // Must ends the selection; the conditions follow.
-func (s Types) Must() TypeRule { return TypeRule{s.c.must()} }
+func (s Types) Must() TypeRule { return TypeRule{s.c.Must()} }
 
 // TypeRule is a rule over types after Must(): its conditions, joined by and.
-type TypeRule struct{ c chain[typeUnit] }
+type TypeRule struct{ c chain.Chain[chain.TypeUnit] }
 
 // MatchName reports each type whose name the regular expression does not match.
 func (r TypeRule) MatchName(expr string) TypeRule {
-	return TypeRule{withMatchName(r.c, expr, func(u typeUnit) (string, string, token.Pos) {
-		return "type " + u.spec.Name.Name, u.spec.Name.Name, u.spec.Name.Pos()
-	})}
+	return TypeRule{rules.WithMatchName(r.c, expr, rules.TypeNamed)}
 }
 
 // Implement reports each type that does not implement the interface iface, read and named as
 // Types.Implementing reads and names it.
 func (r TypeRule) Implement(iface string) TypeRule {
-	return TypeRule{withImplement(r.c, "Implement", iface, true)}
+	return TypeRule{rules.WithImplement(r.c, "Implement", iface, true)}
 }
 
 // NotImplement reports each type that implements the interface iface, read and named as
 // Types.Implementing reads and names it.
 func (r TypeRule) NotImplement(iface string) TypeRule {
-	return TypeRule{withImplement(r.c, "NotImplement", iface, false)}
+	return TypeRule{rules.WithImplement(r.c, "NotImplement", iface, false)}
 }
 
 // BeInside reports each type that lies outside the packages the paths name, read as
 // FuncRule.BeInside reads them.
 func (r TypeRule) BeInside(paths ...string) TypeRule {
-	return TypeRule{withBeInside(r.c, paths, func(u typeUnit) (string, string, token.Pos) {
-		return "type " + u.spec.Name.Name, u.pkg.Path(), u.spec.Name.Pos()
-	})}
+	return TypeRule{rules.WithBeInside(r.c, paths, rules.TypeLocated)}
 }
 
 // Check reports every violation of the rule through t.
 func (r TypeRule) Check(t testing.TB) {
 	t.Helper()
-	r.c.check(t)
+	r.c.Check(t)
 }
-
-// typeKey tells types apart in a set operation; typeName is a type's name for the name selectors.
-func typeKey(u typeUnit) *ast.TypeSpec { return u.spec }
-func typeName(u typeUnit) string       { return u.spec.Name.Name }

@@ -1,4 +1,4 @@
-package ssca
+package rules
 
 import (
 	"go/ast"
@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 
+	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
@@ -68,19 +69,19 @@ func dispatched(fn *types.Func, funcs map[token.Pos]helper) []helper {
 // defers a function calling recover turns a panic of its Arrange or Act into a test that ends
 // without its Assert, and a function value can reach a defer in more ways than any rule follows: by
 // a name, a var, a field, an interface, a returned value.
-func escapeFindings(module model.Module, units []testUnit) []finding {
-	var found []finding
+func escapeFindings(module model.Module, units []chain.TestUnit) []chain.Finding {
+	var found []chain.Finding
 	for _, u := range units {
-		info := u.file.Info()
-		ast.Inspect(u.decl.Body, func(node ast.Node) bool {
+		info := u.File.Info()
+		ast.Inspect(u.Decl.Body, func(node ast.Node) bool {
 			switch n := node.(type) {
 			case *ast.BranchStmt:
 				if n.Tok == token.GOTO {
-					found = append(found, finding{n.Pos(), u.label() + ": a goto can jump past the Act or the Assert"})
+					found = append(found, chain.Finding{Pos: n.Pos(), Detail: u.Label() + ": a goto can jump past the Act or the Assert"})
 				}
 			case *ast.DeferStmt:
 				if defersRecover(info, n.Call) {
-					found = append(found, finding{n.Pos(), u.label() + ": a deferred recover can end the test before its Assert"})
+					found = append(found, chain.Finding{Pos: n.Pos(), Detail: u.Label() + ": a deferred recover can end the test before its Assert"})
 				}
 			}
 			return true
@@ -130,8 +131,8 @@ func callsRecover(info *types.Info, body *ast.BlockStmt) bool {
 // itself (defer recover(), the test's to report) and those in the body of a function literal
 // deferred where it stands, outside the literals in that body: any other function, method or
 // literal that calls recover can be deferred by a test.
-func recoverFindings(files []model.File) []finding {
-	var found []finding
+func recoverFindings(files []model.File) []chain.Finding {
+	var found []chain.Finding
 	for _, file := range files {
 		info := file.Info()
 		deferred := map[ast.Node]bool{}
@@ -159,7 +160,7 @@ func recoverFindings(files []model.File) []finding {
 			if lit, ok := innermostFunc(stack).(*ast.FuncLit); ok && deferred[lit] {
 				return true
 			}
-			found = append(found, finding{call.Pos(), "recover in " + declaredIn(info, stack, call.Pos()) +
+			found = append(found, chain.Finding{Pos: call.Pos(), Detail: "recover in " + declaredIn(info, stack, call.Pos()) +
 				" outside a function literal deferred where it stands: a test can defer what calls it, and end before its Assert"})
 			return true
 		})
@@ -201,7 +202,7 @@ func declaredIn(info *types.Info, stack []ast.Node, pos token.Pos) string {
 // binaryFiles returns the files of the code the tests' binaries hold, as go test builds them: every
 // file of each judged test's package, test files included, and the non-test files of each package
 // of the module those files import, directly or not, each file once.
-func binaryFiles(module model.Module, units []testUnit) []model.File {
+func binaryFiles(module model.Module, units []chain.TestUnit) []model.File {
 	byPath := map[string]model.Package{}
 	for _, pkg := range slices.Concat(module.Packages(), module.Imported()) {
 		byPath[pkg.Path()] = pkg
@@ -209,9 +210,9 @@ func binaryFiles(module model.Module, units []testUnit) []model.File {
 	added := map[string]bool{}
 	var files []model.File
 	for _, u := range units {
-		if !added[u.pkg.Path()] {
-			added[u.pkg.Path()] = true
-			files = append(files, u.pkg.Files()...)
+		if !added[u.Pkg.Path()] {
+			added[u.Pkg.Path()] = true
+			files = append(files, u.Pkg.Files()...)
 		}
 	}
 	for i := 0; i < len(files); i++ {
@@ -236,15 +237,15 @@ func binaryFiles(module model.Module, units []testUnit) []model.File {
 // variable of a testing type: an assignment, a range clause that assigns, or its address taken,
 // through which anything can write it. Once written, the variable may hold a testing value whose
 // failures fail no test, and which value it holds is not followed.
-func writeFindings(u testUnit) []finding {
-	var found []finding
-	for _, w := range writesIn(u.file.Info(), u.decl.Body) {
+func writeFindings(u chain.TestUnit) []chain.Finding {
+	var found []chain.Finding
+	for _, w := range writesIn(u.File.Info(), u.Decl.Body) {
 		switch {
 		case !isTestingValue(w.v.Type()):
 		case w.address:
-			found = append(found, finding{w.at, u.label() + ": takes the address of " + w.v.Name() + ", a testing value, through which it can be written"})
+			found = append(found, chain.Finding{Pos: w.at, Detail: u.Label() + ": takes the address of " + w.v.Name() + ", a testing value, through which it can be written"})
 		default:
-			found = append(found, finding{w.at, u.label() + ": writes " + w.v.Name() + ", a testing value, which can then hold one whose failures fail no test"})
+			found = append(found, chain.Finding{Pos: w.at, Detail: u.Label() + ": writes " + w.v.Name() + ", a testing value, which can then hold one whose failures fail no test"})
 		}
 	}
 	return found
@@ -256,8 +257,8 @@ func writeFindings(u testUnit) []finding {
 // to one of them. A write of any of them is writeFindings' to report.
 type ownValues map[types.Object]bool
 
-func ownValuesOf(u testUnit, h helpers) ownValues {
-	info := u.file.Info()
+func ownValuesOf(u chain.TestUnit, h helpers) ownValues {
+	info := u.File.Info()
 	own := ownValues{}
 	addParams := func(params *ast.FieldList) {
 		for _, field := range params.List {
@@ -268,8 +269,8 @@ func ownValuesOf(u testUnit, h helpers) ownValues {
 			}
 		}
 	}
-	addParams(u.decl.Type.Params)
-	ast.Inspect(u.decl.Body, func(node ast.Node) bool {
+	addParams(u.Decl.Type.Params)
+	ast.Inspect(u.Decl.Body, func(node ast.Node) bool {
 		if call, ok := node.(*ast.CallExpr); ok {
 			for _, lit := range runLiterals(info, h, call) {
 				if lit != ast.Unparen(call.Fun) {
@@ -279,7 +280,7 @@ func ownValuesOf(u testUnit, h helpers) ownValues {
 		}
 		return true
 	})
-	ast.Inspect(u.decl.Body, func(node ast.Node) bool {
+	ast.Inspect(u.Decl.Body, func(node ast.Node) bool {
 		own.addAliases(info, node)
 		return true
 	})
