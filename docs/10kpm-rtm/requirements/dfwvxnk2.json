@@ -1,0 +1,143 @@
+{
+  "id": "dfwvxnk2",
+  "parent": "a1zw28jx",
+  "area": "ssca",
+  "category": "functional",
+  "state": "accepted",
+  "title": "A rule pins the exported surface of a package",
+  "description": "An interface decision states the exact set of names its package exports (backlog zarx7sqr); a rule over packages checks that set, so that an unintended change to the surface fails a test and an intended one changes its decision first.",
+  "criteria": [
+    {
+      "id": "bjrf1ta2",
+      "text": "Packages().Must().ExportExactly(names...) reports each exported const, var, func and type that a non-test file of a selected package declares at the top level and the list does not name, and each top-level name the list names that the package does not declare.",
+      "tests": [
+        {
+          "id": "ya9qxgzn",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "qm1g5ba0",
+      "text": "ExportExactly(names...) reads a package's surface as its non-test files build it, as go doc shows it and a caller imports it, whatever methods its in-package test files declare on its types: a method an export_test.go file declares is no member of its type, reaches no unexported type through its signature (func (t Thing) Peek() hidden leaves hidden and hidden.X unnamed), is promoted into no type that embeds its receiver (func (inner) Debug() names no Pub.Debug), and hides no member a type gains from one it embeds (func (Pub) Name() in a test file leaves Pub.Name, promoted from inner, named) (backlog v9a6z443, round 4 of ssca's review, finding 6).",
+      "tests": [
+        {
+          "id": "w18wjhpd",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "vj01jyr9",
+      "text": "ExportExactly(names...) names a member of an exported type as Type.Member: an exported method declared on the type or its pointer, an exported field declared in its struct, an embedded field by its type's name, and an exported method listed in its interface. It reports each such member the list does not name and each listed member the package does not declare, and leaves out the members of unexported types and the members promoted from embedded types.",
+      "state": "retired",
+      "reason": "It left out members a caller can use and nothing else pins (backlog n7799w7k, finding 1.2): those promoted from an unexported embedded type, and those of an unexported type an exported name reaches. Replaced by tqy9qjhc for the declared members of exported types; gcn1eadt and wb1brnq3 name the others.",
+      "replaced_by": "tqy9qjhc",
+      "tests": []
+    },
+    {
+      "id": "bqjt4x8e",
+      "text": "ExportExactly given no name, a name that is neither an exported identifier nor two exported identifiers joined by a dot, or a name listed twice fails the rule as an invalid argument.",
+      "state": "retired",
+      "reason": "A member of an unexported type that the exported surface reaches is named by that type (wb1brnq3), so a name's first part may be unexported. Replaced by n9c3f0nb.",
+      "replaced_by": "n9c3f0nb",
+      "tests": []
+    },
+    {
+      "id": "tqy9qjhc",
+      "text": "ExportExactly(names...) names a member of an exported type as Type.Member: an exported method declared on the type or its pointer, whatever the form of the receiver, a receiver written by an alias of the type included (type alias = T; func (alias) Close() exports T.Close), an exported field declared in its struct, an embedded field by its type's name, and an exported method listed in its interface. It reports each such member the list does not name and each listed member the package does not declare, and leaves out the members promoted from an exported embedded type, which are pinned where they are declared.",
+      "tests": [
+        {
+          "id": "w6ab7vpa",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "p5retkcn",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "yzyr9kd3",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "gcn1eadt",
+      "text": "ExportExactly(names...) names as Type.Member each exported field and method that a type gains from an unexported type it embeds, directly or through further unexported embedded structs, whatever that type's kind: a struct's fields and methods, an interface's methods, and the methods of a type defined over any other type (type counter int with the method Inc; type S struct{ counter } exports S.Inc); and each exported method an interface gains from an unexported interface it embeds; it reports a struct's at the embedded field the member comes through and an interface's where the method is declared. A member that the type's own shadows, that two embedded types make ambiguous, or that comes through an exported embedded type is not named for the type.",
+      "tests": [
+        {
+          "id": "kq6xfs75",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "k9zmyj3z",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "wb1brnq3",
+      "text": "ExportExactly(names...) names as type.Member, by the unexported type's name, the exported members of each unexported type the exported surface reaches: through the type of an exported const or var, the signature of an exported function, the constraint of a type parameter of an exported function or of an exported or a reached type, the terms of its union included (func Run[T doer](v T) reaches doer), or an exported member's type or signature of an exported or a reached type, type arguments included. The members of an unexported type nothing exported reaches are not named.",
+      "tests": [
+        {
+          "id": "zt04he09",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "rc2sqpvb",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "n9c3f0nb",
+      "text": "ExportExactly given no name, a name that is neither an exported identifier nor an identifier and an exported identifier joined by a dot, or a name listed twice fails the rule as an invalid argument; impl.Do is a valid name.",
+      "tests": [
+        {
+          "id": "xx09j5mk",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "zgvfb0ej",
+      "text": "ExportExactly(names...) names as Type.Member each exported method that a struct type gains from an unexported interface of its package it embeds, directly or through unexported embedded structs (type impl interface{ Do() }; type S struct{ impl } exports S.Do, and type U struct{ inner }, inner embedding impl, exports U.Do), reported at the embedded field the method comes through; a method the interface takes from an exported interface it embeds is pinned there and not named for the type.",
+      "tests": [
+        {
+          "id": "f15gehks",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "cp6bgp4b",
+      "text": "ExportExactly(names...) names as Var.Field each exported field of the unnamed struct type an exported var is declared with, directly or through a pointer (var Config struct{ Port int } exports Config.Port), and each member that struct gains from the unexported types it embeds, as gcn1eadt names a type's, reporting each at the field. An unnamed struct type anywhere else, nested in such a field, in a signature, in an element type or in a field of a type, has its fields named by nothing; the named types inside it are reached all the same (wb1brnq3).",
+      "tests": [
+        {
+          "id": "dapg7smb",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "y9bdtc32",
+      "text": "ExportExactly(names...) names none of the fields and promoted members of a type defined over another named struct or interface type (type T2 T1) when that type is exported or of another package: they are pinned where that type is declared. Over an unexported type of its package, which the list may not name, the defined type names them as its own (type T3 inner exports T3.X and T3.Do): the exported fields its struct declares, the exported methods its interface declares, and the members it gains from unexported embedded types. The defined type's own methods are named as any type's (tqy9qjhc).",
+      "tests": [
+        {
+          "id": "z40kt9e2",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "aaxbejrq",
+      "text": "ExportExactly(names...) reads the surface of a package that several declared build configurations build as the union of what each exports: a name exported only by x_linux.go is exported, and a listed name that no configuration exports is reported once, at the package.",
+      "tests": [
+        {
+          "id": "c42k7j2k",
+          "via": "b1cgakjt"
+        }
+      ]
+    }
+  ]
+}

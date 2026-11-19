@@ -1,0 +1,89 @@
+{
+  "id": "gbm7cxa3",
+  "kind": "review",
+  "subject": "ssca",
+  "round": 2,
+  "commit": "b55147a9f2f61ce6ec740ec6c07b69d93ee1c6c1",
+  "findings": [
+    {
+      "id": "nwd1hzb0",
+      "text": "1 MEDIUM: ExportExactly misses the methods a struct gains from an embedded unexported interface, directly or through an unexported struct (type S struct{ impl } exports S.Do); against gcn1eadt, b1cgakjt.",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "81398bf6a1136308b43bca4582d98ffc59f01f7a"
+    },
+    {
+      "id": "pz89emy2",
+      "text": "2 MEDIUM: Load fails on valid code that embeds a type of a required, opaque module and calls its promoted method (t.Method undefined), which go build accepts; against nne2bf1a, jfp94jhn.",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "71a17858b4cb43d39ca37d420e9f51b083a3b659"
+    },
+    {
+      "id": "qs20twah",
+      "text": "3 LOW: malformed import path patterns (\"os \", \"./os\", \"o s\", \"a//b\", \"os/./x\") are accepted and match nothing; against p4yqydnw.",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "81398bf6a1136308b43bca4582d98ffc59f01f7a"
+    },
+    {
+      "id": "nc0awged",
+      "text": "4 LOW: go.mod's ignore directive is not honoured by ./....",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "71a17858b4cb43d39ca37d420e9f51b083a3b659"
+    },
+    {
+      "id": "emd9f8cn",
+      "text": "5 LOW: an import cycle through an in-package test file loads, which go test rejects; against ybypwfbf.",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "71a17858b4cb43d39ca37d420e9f51b083a3b659"
+    },
+    {
+      "id": "hx06cfj9",
+      "text": "6 LOW: an import of cmd/vendor/... loads and counts as standard library; against tdy90g2j, nehegqjq.",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "71a17858b4cb43d39ca37d420e9f51b083a3b659"
+    },
+    {
+      "id": "mqe82618",
+      "text": "7 LOW: a //line directive replaces the file names and positions ssca reports; against c1c43hbq, bkwfam3v.",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "71a17858b4cb43d39ca37d420e9f51b083a3b659"
+    },
+    {
+      "id": "kwxzbjnn",
+      "text": "8 LOW: require( without a space in go.mod is not read as a block; against jfp94jhn.",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "71a17858b4cb43d39ca37d420e9f51b083a3b659"
+    },
+    {
+      "id": "n6yhcz8g",
+      "text": "9 LOW: HaveOneAct reads less than rules/testing.md (a literal called only at the statement's top, an Act marker inside a loop of the Arrange passes), and an uncalled closure in the Assert passes HaveAssertion; h913zwnc, nr4612fp. The Act half is fixed by vv43x4h0 (81398bf); the Assert half is open.",
+      "defect": false,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "b83322818875abbb1a1061029a26bf744c2e3738"
+    },
+    {
+      "id": "g5wj4zgt",
+      "text": "10 LOW: test ah731fk6 lacks the _GOARCH file name case of vyxshn0m.",
+      "defect": false,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a5e7d6b59af76dc0066f8c08efffe444b25e4265"
+    }
+  ]
+}

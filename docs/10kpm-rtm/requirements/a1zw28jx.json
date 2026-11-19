@@ -1,0 +1,9 @@
+{
+  "id": "a1zw28jx",
+  "area": "ssca",
+  "category": "functional",
+  "state": "accepted",
+  "title": "Unit tests check the structure of Go code",
+  "description": "code/ssca is a Go testing library: an ordinary unit test loads a module's packages and states rules over its packages, files, functions, types and tests, which fail the test where the code breaks them. Loading, the rule chain and every condition are parts of this requirement.",
+  "criteria": []
+}

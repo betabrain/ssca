@@ -1,0 +1,39 @@
+{
+  "id": "zw5x1a9b",
+  "parent": "a1zw28jx",
+  "area": "ssca",
+  "category": "functional",
+  "state": "accepted",
+  "title": "A rule forbids init functions",
+  "description": "GO-10: no init(); wiring happens in cmd/<name>. An init runs in the test binary as well, so test files are judged too. A default of every Load, which OptOut(Init, path.init, reason) takes off for one package (backlog p2gq65hw, decision of 2026-11-18); HaveNoInit leaves the chains.",
+  "criteria": [
+    {
+      "id": "xgp5brdg",
+      "text": "HaveNoInit() reports each func init declared at the top level of a file: in every file of the selected packages, in-package and external test files included, or in the selected files. A method named init is not reported.",
+      "tests": [],
+      "state": "retired",
+      "reason": "func init is an opt-out-able default of Load (backlog p2gq65hw), HaveNoInit leaving the chains; replaced by zac34b7a, which lists j8mftq10, and a5bsw76t, its opt-out, which lists k05c7f74.",
+      "replaced_by": "zac34b7a"
+    },
+    {
+      "id": "zac34b7a",
+      "text": "Load refuses, as [Init], each func init declared at the top level of a file of the module's packages, non-test, in-package test and external test files alike, at its name: declares func path.init, which runs before every test and main [Init], path the package's import path, an external test package's with _test. A method named init is not refused.",
+      "tests": [
+        {
+          "id": "j8mftq10",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "a5bsw76t",
+      "text": "OptOut(Init, path.init, reason) leaves out the [Init] refusals of the init functions of the one package path names, its non-test and in-package test files'; those of its external test package, path_test.init, are still refused.",
+      "tests": [
+        {
+          "id": "k05c7f74",
+          "via": "b1cgakjt"
+        }
+      ]
+    }
+  ]
+}

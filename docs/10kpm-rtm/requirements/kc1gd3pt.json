@@ -1,0 +1,9 @@
+{
+  "id": "kc1gd3pt",
+  "area": "ssca",
+  "category": "constraint",
+  "state": "accepted",
+  "title": "ssca is cgo-free",
+  "description": "It builds with CGO_ENABLED=0 (rules/go.md GO-20).",
+  "criteria": []
+}

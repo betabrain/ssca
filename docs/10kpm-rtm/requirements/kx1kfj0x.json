@@ -1,0 +1,496 @@
+{
+  "id": "kx1kfj0x",
+  "parent": "a1zw28jx",
+  "area": "ssca",
+  "category": "functional",
+  "state": "accepted",
+  "title": "A test loads a whole module, test files included",
+  "criteria": [
+    {
+      "id": "syb90hk8",
+      "text": "A pattern names a directory, or a directory and everything below it with /...; below it, directories named testdata, starting with . or _, and nested modules are skipped; every package found is loaded with its non-test, in-package test and external test files.",
+      "state": "retired",
+      "reason": "Load takes no pattern and no testing.TB: it loads a whole module, the one the test runs in or one Module(dir) names (backlog ewqg47wm, decisions of 2026-11-18); replaced by adf9sv5c, which lists this criterion's test.",
+      "replaced_by": "adf9sv5c",
+      "tests": []
+    },
+    {
+      "id": "adf9sv5c",
+      "text": "Load loads every package of the module: in its root and in every directory below it but those named testdata, starting with . or _, and those holding a nested module, each skipped with everything below it; every package found is loaded with its non-test, in-package test and external test files.",
+      "tests": [
+        {
+          "id": "brcdnw46",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "vyxshn0m",
+      "text": "A file that the build constraints exclude for the host (a //go:build line, a _GOOS or _GOARCH file name) is not loaded.",
+      "tests": [],
+      "state": "retired",
+      "reason": "A file that no declared build configuration builds is refused, not left out: the test declares the build configurations, the host's being the default (backlog xefn5y8g, decision of 2026-11-18); replaced by ydcj0g5m, which lists this criterion's test.",
+      "replaced_by": "ydcj0g5m"
+    },
+    {
+      "id": "ydcj0g5m",
+      "text": "A file of a directory the walk lists that no declared build configuration builds by its constraints is refused, a _test.go file included: one behind //go:build ignore, one behind a tag no configuration sets, cgo among them, which every configuration turns off, and one for a GOOS or GOARCH no configuration targets by its name (a_plan9.go, a_mips.go). The load fails, its LoadError listing each such file at its first line and column: file:1:1: no declared build configuration builds it [Unbuilt]. A file a configuration leaves out only because it imports C is not refused.",
+      "tests": [],
+      "state": "retired",
+      "reason": "A file that imports C is no longer left out: it is read and refused at its import of C (backlog w4bt9vx2, decision of 2026-11-18); replaced by kc53awmy, which lists this criterion's test.",
+      "replaced_by": "kc53awmy"
+    },
+    {
+      "id": "kc53awmy",
+      "text": "A file of a directory the walk lists that no declared build configuration builds by its constraints is refused, a _test.go file included: one behind //go:build ignore, one behind a tag no configuration sets, cgo among them, which every configuration turns off, and one for a GOOS or GOARCH no configuration targets by its name (a_plan9.go, a_mips.go). The load fails, its LoadError listing each such file at its first line and column: file:1:1: no declared build configuration builds it [Unbuilt]. A file a configuration leaves out only because it imports C is not refused as unbuilt: it is read and refused at its import of C (z4bs9sxx).",
+      "tests": [],
+      "state": "retired",
+      "reason": "A file behind //go:build ignore alone, a generator script, may be opted out of its refusal (backlog cnfh94z7, decision of 2026-11-18); replaced by k90v6vgq, which lists this criterion's test.",
+      "replaced_by": "k90v6vgq"
+    },
+    {
+      "id": "k90v6vgq",
+      "text": "A file of a directory the walk lists that no declared build configuration builds by its constraints is refused, a _test.go file included: one behind //go:build ignore, one behind a tag no configuration sets, cgo among them, which every configuration turns off, and one for a GOOS or GOARCH no configuration targets by its name (a_plan9.go, a_mips.go). The load fails, its LoadError listing each such file at its first line and column: file:1:1: no declared build configuration builds it [Unbuilt]. A file a configuration leaves out only because it imports C is not refused as unbuilt: it is read and refused at its import of C (z4bs9sxx). The refusal of a file whose //go:build line is ignore alone is left out where an OptOut of Ignored names the file (qnwn0ks1); every other file that no declared configuration builds is refused with no opt-out.",
+      "tests": [
+        {
+          "id": "ah731fk6",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "w98fpdpr",
+      "text": "OptOut(Ignored, file, reason) leaves out the [Unbuilt] refusal of the one file it names, by its clean, slash-separated path relative to the module's root (tool/gen.go), where the file's //go:build line is ignore alone, as a generator script that go run runs has it: the file stays in no build, so no rule reads it, the package main, package-level var and undocumented function of such a script beside another package included. A second such script, in another directory, is still refused; with an opt-out of each, the Load returns no error.",
+      "tests": [],
+      "state": "retired",
+      "reason": "An opt-out of Ignored names its file by the import path of the file's package joined with the file's name, as the other opt-outs name packages by import path, no longer by its path relative to the module's root (backlog d08etx4b, decision of 2026-11-18); replaced by qnwn0ks1, which lists this criterion's test.",
+      "replaced_by": "qnwn0ks1"
+    },
+    {
+      "id": "qnwn0ks1",
+      "text": "OptOut(Ignored, file, reason) leaves out the [Unbuilt] refusal of the one file it names, by the import path of its directory's package joined with the file's name by a slash, as the other opt-outs name packages by import path (x/tool/gen.go for tool/gen.go of module x, x/gen.go for a file in its root), where the file's //go:build line is ignore alone, as a generator script that go run runs has it: the file stays in no build, so no rule reads it, the package main, package-level var and undocumented function of such a script beside another package included. A second such script, in another directory, is still refused; with an opt-out of each, the Load returns no error.",
+      "tests": [
+        {
+          "id": "qf1g8etz",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "c03vv2r2",
+      "text": "An OptOut of Ignored is stale (x7ekte6n) where the file it names has no //go:build ignore: a file that every configuration builds, and one that another constraint leaves out (//go:build linux under Build(\"darwin/arm64\")), whose [Unbuilt] refusal stands; and where a declared configuration builds the file, Build(\"linux/amd64\", \"ignore\") beside Build(\"linux/amd64\"): OptOut(Ignored, \"gen.go\", \"reason\"): stale: Load refuses nothing of Ignored in gen.go.",
+      "tests": [],
+      "state": "retired",
+      "reason": "An opt-out of Ignored names its file by the import path of the file's package joined with the file's name, as the other opt-outs name packages by import path, no longer by its path relative to the module's root (backlog d08etx4b, decision of 2026-11-18); replaced by h70d38jr, which lists this criterion's test.",
+      "replaced_by": "h70d38jr"
+    },
+    {
+      "id": "h70d38jr",
+      "text": "An OptOut of Ignored is stale (x7ekte6n) where the file it names has no //go:build ignore: a file that every configuration builds, and one that another constraint leaves out (//go:build linux under Build(\"darwin/arm64\")), whose [Unbuilt] refusal stands; and where a declared configuration builds the file, Build(\"linux/amd64\", \"ignore\") beside Build(\"linux/amd64\"), the file gen.go in the root of module m: OptOut(Ignored, \"m/gen.go\", \"reason\"): stale: Load refuses nothing of Ignored in m/gen.go.",
+      "tests": [
+        {
+          "id": "j5pnsx31",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "sagm2y7w",
+      "text": "An OptOut of Ignored whose scope names no file of a directory the module's walk lists fails the Load, a problem for each, named by no position: a path where no file lies, OptOut(Ignored, \"scope\", \"reason\"): its scope names no file of the module; a directory, its scope names a directory, not a file; and a file of a directory the walk skips, testdata or a nested module's, its scope names a file of no directory the module's walk lists. A path outside the module's root is a malformed scope, which fails the Load before it reads anything (napgf27n).",
+      "tests": [],
+      "state": "retired",
+      "reason": "An opt-out of Ignored names its file by the import path of the file's package joined with the file's name, as the other opt-outs name packages by import path, no longer by its path relative to the module's root (backlog d08etx4b, decision of 2026-11-18); replaced by ej6c6fh6, which lists this criterion's test.",
+      "replaced_by": "ej6c6fh6"
+    },
+    {
+      "id": "ej6c6fh6",
+      "text": "An OptOut of Ignored whose scope names no file of a directory the module's walk lists fails the Load, a problem for each, named by no position: a path where no file lies, the file's path relative to the module's root (tool/gen.go) and a path below no package path of the module (other/gen.go in module m) among them, OptOut(Ignored, \"scope\", \"reason\"): its scope names no file of the module; a directory, its scope names a directory, not a file; and a file of a directory the walk skips, testdata or a nested module's, its scope names a file of no directory the module's walk lists.",
+      "tests": [
+        {
+          "id": "rx5jfbhe",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "hg0nrn4b",
+      "text": "Code that does not parse or type-check, an import that is neither in the standard library nor in the module, and a pattern that matches no package fail the test, naming the position of each error.",
+      "state": "retired",
+      "reason": "A module that requires another loads, with the required module's packages opaque (decision nne2bf1a, backlog p2y26eva finding 4): an import of a required module no longer fails. Replaced by tdy90g2j, which names the modules go.mod requires and lists this criterion's test.",
+      "replaced_by": "tdy90g2j",
+      "tests": []
+    },
+    {
+      "id": "hns2kqme",
+      "text": "An in-package or external test file that imports a package neither of the standard library nor of the module (a third-party assertion module such as testify) fails the load, naming the position of each such import.",
+      "state": "retired",
+      "reason": "A test file's import of a module that go.mod requires loads as an opaque package (decision nne2bf1a, backlog p2y26eva finding 4); the import rule, OnlyImport, judges it instead. Replaced by aj5kdt39, which names the modules go.mod requires and lists this criterion's test.",
+      "replaced_by": "aj5kdt39",
+      "tests": []
+    },
+    {
+      "id": "r4kang25",
+      "text": "The pattern ... alone names the directory the test runs in and everything below it, as ./... does.",
+      "state": "retired",
+      "reason": "Load takes no pattern and no testing.TB: it loads a whole module, the one the test runs in or one Module(dir) names (backlog ewqg47wm, decisions of 2026-11-18); replaced by d30wqey2, which lists this criterion's test.",
+      "replaced_by": "d30wqey2",
+      "tests": []
+    },
+    {
+      "id": "d30wqey2",
+      "text": "Load() loads the module the test runs in: the one whose root is the nearest directory at or above the directory the test runs in that holds a go.mod, so that a test inside a nested module loads the nested module; from a directory below the root, the files are named relative to that directory.",
+      "tests": [
+        {
+          "id": "d2dvjtd2",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "fmta5h9w",
+      "text": "Below the pattern's directory, a directory named vendor is skipped, as go does.",
+      "state": "retired",
+      "reason": "Load takes no pattern and no testing.TB: it loads a whole module, the one the test runs in or one Module(dir) names (backlog ewqg47wm, decisions of 2026-11-18); replaced by kjcw0m4b, which lists this criterion's test.",
+      "replaced_by": "kjcw0m4b",
+      "tests": []
+    },
+    {
+      "id": "kjcw0m4b",
+      "text": "Below the module's root, a directory named vendor is skipped, as go does.",
+      "tests": [
+        {
+          "id": "fd33sdjk",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "ck75mah6",
+      "text": "An import belongs to the module only when it is the module's path or a path below it: in module str, strings is a package of the standard library.",
+      "tests": [
+        {
+          "id": "eyazerq4",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "xcarstvp",
+      "text": "A load whose files do not parse reports their syntax errors, each once, and nothing that only follows from the files it could not parse: in a matched package, and in a package of the module that the matched ones import, whose files that parse are not type-checked and whose import reports nothing.",
+      "state": "retired",
+      "reason": "Load takes no pattern and no testing.TB: it loads a whole module, the one the test runs in or one Module(dir) names (backlog ewqg47wm, decisions of 2026-11-18), so no package is matched or left unmatched; replaced by gs8ef413, which lists this criterion's tests.",
+      "replaced_by": "gs8ef413",
+      "tests": []
+    },
+    {
+      "id": "gs8ef413",
+      "text": "A load whose files do not parse reports their syntax errors, each once, and nothing that only follows from the files it could not parse: neither in the package that holds them, whose files that parse are not type-checked, nor at an import of that package by another package of the module, which reports nothing.",
+      "tests": [
+        {
+          "id": "www8fges",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "s9jkts8c",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "eek4vsyj",
+      "text": "A package whose directory holds only external test files is named by them, without the _test suffix.",
+      "tests": [
+        {
+          "id": "z0v8gjws",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "qjc9s7kq",
+      "text": "An external test file that imports a package of the module which itself imports the package under test loads as go test builds it: that package is type-checked anew against the package under test with its in-package test files, so that a value of the package under test's type passes between them.",
+      "tests": [
+        {
+          "id": "e551m5wt",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "n52bqfn4",
+      "text": "An import of a path below the module's path whose directory lies in a nested module (a directory between the module's root and the package that holds a go.mod) fails the load, naming the position of the import and the nested module's go.mod, as go build does not resolve it in the module.",
+      "tests": [
+        {
+          "id": "ngf0zp9a",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "q0mm1tqn",
+      "text": "An import of an internal package that Go's rule forbids fails the load, naming the position of the import: every internal package of the standard library, and an internal package of the module imported from outside the tree rooted at the parent of its last internal element; one imported from inside that tree, by a non-test, in-package test or external test file, loads.",
+      "tests": [
+        {
+          "id": "zae0md3x",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "tdy90g2j",
+      "text": "Code that does not parse or type-check, an import that is neither in the standard library, nor in the module, nor in a module its go.mod requires, and a pattern that matches no package fail the test, naming the position of each error.",
+      "state": "retired",
+      "reason": "Load takes no pattern and no testing.TB: it loads a whole module, the one the test runs in or one Module(dir) names (backlog ewqg47wm, decisions of 2026-11-18): a pattern that matches no package is gone, and a load fails by returning an error, not by failing a test; replaced by ycxjejzm, which lists this criterion's test.",
+      "replaced_by": "ycxjejzm",
+      "tests": []
+    },
+    {
+      "id": "ycxjejzm",
+      "text": "Code that does not parse or type-check, and an import that is neither in the standard library, nor in the module, nor in a module its go.mod requires, fail the load, naming the position of each error; so does a module that holds no package, naming the module.",
+      "tests": [
+        {
+          "id": "avwn01cy",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "aj5kdt39",
+      "text": "An in-package or external test file that imports a package neither of the standard library, nor of the module, nor of a module its go.mod requires (a third-party assertion module such as testify, not required) fails the load, naming the position of each such import.",
+      "tests": [
+        {
+          "id": "q62497et",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "jfp94jhn",
+      "text": "A package of a module that go.mod requires, by a require line or in a require block, loads as an empty package for which Load reads no file: the module's files that import it, non-test and test files alike, load and type-check, and a condition judges the module's own code as before: NotCall reports a forbidden standard-library call written beside the uses of the required package, and nothing else.",
+      "tests": [
+        {
+          "id": "zanhzyjr",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "qaz9pb9p",
+      "text": "An import of a required package without a name of its own takes the name goimports assumes: the last element of its path that is not a version, v and what strconv.Atoi reads as a number (v0, v1, v01 and v2 alike), without a go- prefix, cut at its first character that cannot be in an identifier: example.com/go-dep/v2 is dep, example.com/yaml.v3 is yaml, example.com/foo/v1 is foo.",
+      "tests": [
+        {
+          "id": "vjxrs9qt",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "cbw3raqv",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "dtbcyynb",
+      "text": "Below the pattern's directory, the directories that go.mod's ignore directives name, by ignore lines and in ignore blocks, are skipped with everything below them, as go does: a path that starts with ./ names one directory relative to the module's root, any other path every directory of the module whose path ends in it (ignore deep skips a/deep and b/deep, not deepx). A pattern whose directory is an ignored one loads it when it names that directory alone, and matches nothing with /....",
+      "state": "retired",
+      "reason": "Load takes no pattern and no testing.TB: it loads a whole module, the one the test runs in or one Module(dir) names (backlog ewqg47wm, decisions of 2026-11-18), so no pattern names an ignored directory alone; replaced by s7k38ajh, which lists this criterion's test.",
+      "replaced_by": "s7k38ajh",
+      "tests": []
+    },
+    {
+      "id": "s7k38ajh",
+      "text": "Below the module's root, the directories that go.mod's ignore directives name, by ignore lines and in ignore blocks, are skipped with everything below them, as go does: a path that starts with ./ names one directory relative to the module's root, any other path every directory of the module whose path ends in it (ignore deep skips a/deep and b/deep, not deepx).",
+      "tests": [
+        {
+          "id": "c6g9nw54",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "yb4h0ev4",
+      "text": "go.mod is read with a parenthesis as a token of its own, as go reads it: require( opens a require block as require ( does, and the modules it lists are required.",
+      "tests": [
+        {
+          "id": "gjqf6jk5",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "vdy8ga3t",
+      "text": "A go.mod that names no module path fails the load, naming the go.mod: <go.mod>: no module line, for one without a module line, one whose module line has no path, and one whose module line has two; a go.mod that cannot be read, such as a directory named go.mod, fails it with read <go.mod>: and the reason.",
+      "tests": [
+        {
+          "id": "wd4s0a6v",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "n5edyj0b",
+      "text": "An in-package test file that imports a package of the module which imports the package under test, directly or through other packages of the module, fails the load, naming the position of the import, as go test rejects it: an import cycle is not allowed in test.",
+      "tests": [
+        {
+          "id": "vfxnrjmx",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "gzme1nt7",
+      "text": "An import of cmd or of a path below it fails the load, naming the position of the import, as go build rejects it: GOROOT/src/cmd holds the go command's own module, whose packages (cmd/gofmt, cmd/vendor/golang.org/x/mod/semver) a module cannot import, and none of them counts as a package of the standard library.",
+      "tests": [
+        {
+          "id": "fbeshbtb",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "tkcejdch",
+      "text": "An import whose path go rejects as malformed, as golang.org/x/mod's module.CheckImportPath rejects it before go looks for the package, fails the load, naming the position of the import and why, and no file is read for it: an element that is empty, . or .., ends in a dot, holds a character other than ASCII letters, digits and -._~+, is a name Windows reserves or ends in a tilde and digits; a leading dash, a double or a trailing slash. m/../outside reads nothing outside the module m.",
+      "tests": [
+        {
+          "id": "p21tydck",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "phr6k0aw",
+      "text": "An import of a package main of the module from another directory fails the load, naming the position of the import, as go build rejects it: import \"m/tool\" is a program, not an importable package. The external test of a command, in the command's own directory, imports it and loads. A package of the module that the matched ones import is judged by its non-test files alone, as go builds it.",
+      "state": "retired",
+      "reason": "Load takes no pattern and no testing.TB: it loads a whole module, the one the test runs in or one Module(dir) names (backlog ewqg47wm, decisions of 2026-11-18), so no package is matched or left unmatched; replaced by m03v4tp8, which lists this criterion's test.",
+      "replaced_by": "m03v4tp8",
+      "tests": []
+    },
+    {
+      "id": "m03v4tp8",
+      "text": "An import of a package main of the module from another directory fails the load, naming the position of the import, as go build rejects it: import \"m/tool\" is a program, not an importable package. The external test of a command, in the command's own directory, imports it and loads. A package of the module that the load reaches only through an import, in a directory its walk skips, is judged by its non-test files alone, as go builds it.",
+      "tests": [
+        {
+          "id": "c50r3yfx",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "nga7s9zg",
+      "text": "A file that dot-imports a package of a module go.mod requires loads: a name it uses that its package does not declare is left without a type, as the required package may declare it, and the report of it as undefined is dropped, in that file alone; an undefined name in a file without such an import still fails the load.",
+      "tests": [
+        {
+          "id": "nssc3psq",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "fk3f5862",
+      "text": "An import of a package of a module go.mod requires that its file uses nothing of fails the load, naming the position of the import, as go build reports it: \"example.com/dep\" imported and not used, and, for an import whose name is not the one assumed for the package, \"example.com/dep\" imported as d and not used. A blank import and a dot import, whose use cannot be told, load.",
+      "tests": [
+        {
+          "id": "qmm2tv9z",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "q1e1mbwm",
+      "text": "A function declared without a body fails the load, naming its position, as go build rejects it (missing function body): in a package whose directory holds no source but Go files, so that the compiler is given the whole package, and in an external test package. A directory that holds assembly or another source go build hands to another tool (.s, .c, .syso and the like) may declare one, and any file may for a function that a //go:linkname directive of the file names or that a //go:wasmimport directive imports. A func init or a generic function without a body is the type-checker's to report, in any package.",
+      "tests": [],
+      "state": "retired",
+      "reason": "Assembly, the other sources go build hands to another tool and //go:linkname are refused (backlog w4bt9vx2, decision of 2026-11-18), so neither a directory that holds them nor a function a directive links excuses a missing body any longer; replaced by ak8ev08j, which lists this criterion's test.",
+      "replaced_by": "ak8ev08j"
+    },
+    {
+      "id": "ak8ev08j",
+      "text": "A function declared without a body fails the load, naming its position, as go build rejects it (missing function body), in every package the load reads and in an external test package, whatever other files its directory holds and whatever directives its file holds, but a function that a //go:wasmimport directive imports: the assembly and the //go:linkname that could give it a body are refused (xvtn5tsr, jjsdf3ae), and the load fails on both. A func init or a generic function without a body is the type-checker's to report, in any package.",
+      "tests": [
+        {
+          "id": "b96z6afa",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "ky3v20sy",
+      "text": "Two packages of a load whose import paths differ only in case fail it, as go build rejects them: case-insensitive import collision: \"m/sub\" and \"m/Sub\". On a file system that ignores case, one directory imported by two such paths is two such packages.",
+      "tests": [
+        {
+          "id": "ank8r0z1",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "phrvcgad",
+      "text": "Load(Module(dir)) loads the module whose root is dir, relative to the directory the test runs in or absolute. A dir below a module's root fails the load, naming dir and the root above it; so do a dir that does not exist, a file, and a dir with no go.mod in it or in any directory above it, each naming dir.",
+      "tests": [
+        {
+          "id": "v7dmrpcg",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "hxzmcjj2",
+      "text": "Load() run where neither the directory the test runs in nor any directory above it holds a go.mod fails the load, naming the directory it started from: no go.mod in . or any directory above it.",
+      "tests": [
+        {
+          "id": "vh2ekz9n",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "ckbyqc7a",
+      "text": "Load without a Build option loads for the host's build configuration alone, as go/build's default context gives it, cgo off: a file built only for the host's GOOS and GOARCH (a_<GOOS>_<GOARCH>.go) is loaded and judged, and a file built only for plan9 is refused.",
+      "tests": [
+        {
+          "id": "e9f3pha1",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "x3g2k583",
+      "text": "The build configurations a Load declares by Build(target, tags...) replace the host's: Load(Build(\"plan9/386\")) of a module holding a.go, a_plan9.go, a_linux.go and a_darwin.go refuses a_darwin.go and a_linux.go, whatever the host, and nothing else.",
+      "tests": [
+        {
+          "id": "saxqs03p",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "ndakzr7v",
+      "text": "With several build configurations declared, each is type-checked on its own and a rule judges the union: under Build(\"linux/amd64\") and Build(\"darwin/arm64\"), a selection of a module holding a.go, x_linux.go and x_darwin.go holds the files of both, and a violation in a.go, which both build, is reported once.",
+      "tests": [
+        {
+          "id": "xpm80br9",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "z78qnjca",
+      "text": "Build's tags are set in its configuration alone: of a module holding a file behind //go:build integration and one behind //go:build ignore, Build(\"linux/amd64\", \"integration\") loads the first and refuses the second, Build(\"linux/amd64\", \"ignore\") loads the second and refuses the first, and Build(\"linux/amd64\") refuses both.",
+      "tests": [
+        {
+          "id": "f5pampfa",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "y5nvfjjc",
+      "text": "With several build configurations declared, each problem of parsing or type-checking names after it the configurations that found it, (in darwin/arm64; linux/amd64), in the order of their target and tags, a configuration's tags written as -tags=a,b; a problem that several find at one position is listed once: a type error in a.go, which both build, names both, and one in x_linux.go names linux/amd64 alone.",
+      "tests": [
+        {
+          "id": "d30y1ghk",
+          "via": "b1cgakjt"
+        }
+      ]
+    }
+  ]
+}

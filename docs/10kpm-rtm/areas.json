@@ -1,0 +1,70 @@
+{
+  "areas": [
+    {
+      "name": "all",
+      "description": "Cross-cutting: what holds for every part of the repository.",
+      "paths": []
+    },
+    {
+      "name": "ssca",
+      "description": "Structure and Source Code Analysis: the Go testing library for structure, source and linkage, on plain unit tests; tests itself.",
+      "paths": [
+        "code/ssca"
+      ]
+    },
+    {
+      "name": "rtm",
+      "description": "The requirements traceability model and its CLI over rtm/: requirements, decisions, criteria and the links to tests.",
+      "paths": [
+        "code/rtm"
+      ]
+    },
+    {
+      "name": "gitsqlite",
+      "description": "The git remote helper that stores a git repository in an SQLite file.",
+      "paths": [
+        "code/gitsqlite"
+      ]
+    },
+    {
+      "name": "cordis",
+      "description": "mina's Go implementation of the Cordis plugin framework, the base of the harness.",
+      "paths": [
+        "code/cordis"
+      ]
+    },
+    {
+      "name": "agent",
+      "description": "The durable, isolated agent that works on customer projects: one per project or customer, the whole of it in one SQLite file.",
+      "paths": [
+        "code/agent"
+      ]
+    },
+    {
+      "name": "cockpit",
+      "description": "The management layer, built later. It covers ideas and the idea backlog, lead generation, customer relationships, and the customer projects worked with the agents.",
+      "paths": [
+        "code/cockpit"
+      ]
+    },
+    {
+      "name": "checks",
+      "description": "The repository's linkage and structure tests, and the command that writes cordis's MINA.json.",
+      "paths": [
+        "code/checks"
+      ]
+    },
+    {
+      "name": "web",
+      "description": "The RAH website for rah.run; unpublished.",
+      "paths": [
+        "code/web"
+      ]
+    },
+    {
+      "name": "business",
+      "description": "How the business runs: offers, leads, customers and money, outside the code.",
+      "paths": []
+    }
+  ]
+}

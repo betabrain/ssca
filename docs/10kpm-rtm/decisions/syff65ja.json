@@ -1,0 +1,56 @@
+{
+  "id": "syff65ja",
+  "state": "accepted",
+  "title": "ssca is one public package over a loading edge and a plain model",
+  "context": "rules/go.md puts effects at the edge and keeps the core pure; a testing library that reads source files still has to judge them without I/O, so that its rules are deterministic and testable.",
+  "decision": "Module 10kpm/ssca has three packages. 10kpm/ssca is the whole public API: Load, Code, the selections, the rules and their conditions; it evaluates rules over the model and imports no file-system package. 10kpm/ssca/internal/load is the only package that touches the file system: it finds the module's root, reads go.mod, walks the module's directories, picks files with go/build, parses and type-checks. 10kpm/ssca/internal/model holds the loaded module as plain values with accessors. Every package is pure Go.",
+  "consequences": "Users import one package; the internal ones can change freely. The public package calls the loader, so it is pure in what it imports and evaluates, not in the call graph of Load. NotCall checks its names against the packages they name (n8b9fchg), through the importer the Load leaves with the Code: a package the loaded code does not import is then type-checked, from the standard-library cache or the module's directory, so building a rule can read what a Load would have read, and nothing else. A second model consumer (rtm's discovery) would need the model exported later.",
+  "governs": [
+    "x6dra96f",
+    "kc1gd3pt"
+  ],
+  "introduces": {
+    "packages": [
+      {
+        "path": "10kpm/ssca",
+        "role": "core"
+      },
+      {
+        "path": "10kpm/ssca/internal/load",
+        "role": "edge"
+      },
+      {
+        "path": "10kpm/ssca/internal/model",
+        "role": "core"
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "r9fhr2gd",
+      "text": "No package of ssca but internal/load imports os, io/fs, os/exec, go/build or net/....",
+      "tests": [
+        {
+          "id": "z3ydpykt"
+        }
+      ]
+    },
+    {
+      "id": "hrtghsq1",
+      "text": "No Go file of ssca imports C.",
+      "tests": [
+        {
+          "id": "vj6j1prn"
+        }
+      ]
+    },
+    {
+      "id": "bwbe26c5",
+      "text": "The core packages of ssca are 10kpm/ssca and 10kpm/ssca/internal/model: they import none of os, io/fs, os/exec, net/..., database/sql and log, and use neither time.Now, os.Getenv nor a top-level function of math/rand or math/rand/v2 that draws from the global source (every one but the constructors New, NewSource, NewZipf, NewPCG and NewChaCha8).",
+      "state": "retired",
+      "reason": "Core purity is one rule over the packages the decisions introduce as core, as an allowlist of imports and a list of hidden inputs (decision wprzh17j, backlog p2y26eva findings 5 and 6); replaced by xfmw5t25.",
+      "replaced_by": "xfmw5t25",
+      "tests": []
+    }
+  ]
+}

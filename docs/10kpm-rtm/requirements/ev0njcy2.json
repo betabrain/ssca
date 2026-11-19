@@ -1,0 +1,190 @@
+{
+  "id": "ev0njcy2",
+  "parent": "a1zw28jx",
+  "area": "ssca",
+  "category": "functional",
+  "state": "accepted",
+  "title": "A rule that cannot prove anything fails",
+  "criteria": [
+    {
+      "id": "a8s07khb",
+      "text": "A rule whose selection is empty fails the test, unless the selection says AllowEmpty().",
+      "tests": [
+        {
+          "id": "p19b16vs",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "m164tdp4",
+      "text": "A rule with no condition after Must() fails the test.",
+      "tests": [
+        {
+          "id": "njwtbsgm",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "p4yqydnw",
+      "text": "A rule given an invalid argument (a malformed regexp, import path pattern or package path, an unknown var kind, an empty list) fails the test naming the argument, and evaluates none of its conditions.",
+      "tests": [],
+      "state": "retired",
+      "reason": "VarKind leaves with HaveNoVarsExcept (backlog p2gq65hw), so an unknown var kind is no argument a rule takes; replaced by bnj2z9bw, which lists this criterion's test.",
+      "replaced_by": "bnj2z9bw"
+    },
+    {
+      "id": "bnj2z9bw",
+      "text": "A rule given an invalid argument (a malformed regexp, import path pattern or package path, an empty list) fails the test naming the argument, and evaluates none of its conditions.",
+      "tests": [
+        {
+          "id": "g9svs9j8",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "rm3c4bv2",
+      "text": "A rule that proves nothing reports only its first reason, in this order: its invalid arguments; else a missing condition; else an empty selection.",
+      "tests": [],
+      "state": "retired",
+      "reason": "The arguments of At and Inside that match nothing are a reason of their own, where HaveEachImportPath's patterns were (backlog mth3ya55, decisions of 2026-11-18); replaced by vzb32873.",
+      "replaced_by": "vzb32873"
+    },
+    {
+      "id": "djwmzqnc",
+      "text": "An import path pattern is malformed, an invalid argument, unless it is std or an import path, optionally followed by /..., whose elements are none of them empty, . or .., and hold only letters, digits and the characters -._~+: \"os \", \"./os\", \"o s\", \"a//b\" and \"os/./x\" are malformed, as an AllowingVar's or AllowingSkip's path is.",
+      "tests": [],
+      "state": "retired",
+      "reason": "AllowingVar and AllowingSkip leave the chains for OptOut of Load (backlog p2gq65hw); replaced by cq3y6z6b, which names an OptOut's scope and lists this criterion's test.",
+      "replaced_by": "cq3y6z6b"
+    },
+    {
+      "id": "cq3y6z6b",
+      "text": "An import path pattern is malformed, an invalid argument, unless it is std or an import path, optionally followed by /..., whose elements are none of them empty, . or .., and hold only letters, digits and the characters -._~+: \"os \", \"./os\", \"o s\", \"a//b\" and \"os/./x\" are malformed, as the path of an OptOut's scope is.",
+      "tests": [
+        {
+          "id": "v6r32ve6",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "vzb32873",
+      "text": "A rule that proves nothing reports only its first reason, in this order: its invalid arguments; else a missing condition; else the arguments of At and Inside that matched nothing; else an empty selection.",
+      "tests": [
+        {
+          "id": "gqf3erze",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "ykmck19h",
+      "text": "A set operation on selections of two loads (Load(Module(a)) and Load(Module(b))) is an invalid argument naming both operands; selections of two Loads of one module that share its cached load are of one load and combine.",
+      "tests": [
+        {
+          "id": "q7b0aaky",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "c781vt7q",
+      "text": "AllowEmpty() counts only on the selection Must() ends: written before a step down (Packages().AllowEmpty().Files()) or on an operand of a set operation, it is an invalid argument.",
+      "tests": [
+        {
+          "id": "zxgxnkkt",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "dz8xb5ps",
+      "text": "The steps of backlog tt2yn3n9 check their arguments, each invalid one failing the rule as an invalid argument naming it: Implementing, NotImplementing, Implement and NotImplement given an empty name, a name no package declares as a type (io.Nope, kinds/gone.I, a bare name that is no predeclared type) or one of a type that is no interface (os.File, sync.Mutex); Embedding and NotEmbedding given an empty name or a name no package declares as a type (sync.Nope, Nope); BeInside given no path, a malformed one (./kinds) or a pattern ending in /..., naming the path it reads as Inside does; and NotCall on functions and NotReference given no name.",
+      "tests": [
+        {
+          "id": "nt4ggs24",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "kfcsnd0h",
+      "text": "The argument of NotBeImportedBy and OnlyBeImportedBy is a selection of the rule's load that holds a package: a selection of another load is an invalid argument naming both selections, and one that holds no package is one too, since a rule over no importer proves nothing; AllowEmpty() written on it is an invalid argument, as on an operand of a set operation; its own invalid arguments are the rule's, and an argument of its At or Inside that matches nothing fails the rule as unmatched, in place of its holding no package.",
+      "tests": [
+        {
+          "id": "s53qbc3f",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "w7b2fg8g",
+      "text": "Code.Areas checks its areas, each invalid one failing the rule as an invalid argument naming it, its references unjudged: no area; the zero Area; an area whose packages are a selection of another load; one without a name; two of one name; one whose packages say AllowEmpty or hold none; and an invalid argument of its selection, carried with the area's name; an argument of its At or Inside that matches nothing fails the rule as an unmatched argument of the rule's own does.",
+      "tests": [
+        {
+          "id": "vv7ny9dh",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "mywg66qr",
+      "text": "Areas nest as a tree read from their packages, an area whose packages another holds nested in it: two areas of the same packages, and two that share a package while neither holds every package of the other, are invalid arguments naming both and, for an overlap, the packages they share; so is a surface of an area that holds a declaration of an area nested in it which no surface of that nested area holds, since a reference entering both needs a surface of each.",
+      "tests": [
+        {
+          "id": "az2ysna7",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "tkfebrvs",
+      "text": "Area.Surface and the grants check their arguments, each invalid one an invalid argument naming the surface and its area: no name; a name twice in one area; no selection; a nil Selection; a selection of another load; one that holds nothing or says AllowEmpty; one holding a declaration outside the area, each named; neither For nor Public, both, Public twice, For with no area, For naming the zero Area or an area that is no area of the rule; SurfaceNames with no name, or a name that is not a package's path and a name, lies outside the area, is a function or a type, or that no package of the area declares; an unmatched argument of a selection's At or Inside fails the rule as one of the rule's own does.",
+      "tests": [],
+      "state": "retired",
+      "reason": "Surfaces are built by Surface and granted to areas by name (backlog rvz4tgj9), so For no longer names the zero Area or an area value of no rule; replaced by s80hedp2, which lists this criterion's test.",
+      "replaced_by": "s80hedp2"
+    },
+    {
+      "id": "s80hedp2",
+      "text": "Surface and the grants check their arguments, each invalid one an invalid argument naming the surface and its area: the zero AreaSurface, named by its place among the area's surfaces; no name; a name twice in one area; no selection; a nil Selection; a selection of another load; one that holds nothing or says AllowEmpty; one holding a declaration outside the area, each named; neither For nor Public, both, Public twice, For with no name, and For naming a name that no area given to the rule has, the name named; SurfaceNames with no name, or a name that is not a package's path and a name, lies outside the area, is a function or a type, or that no package of the area declares; an unmatched argument of a selection's At or Inside fails the rule as one of the rule's own does.",
+      "tests": [
+        {
+          "id": "hhv3m42g",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "qqwgt39b",
+      "text": "ImplementedBy checks its arguments, each invalid one an invalid argument naming the surface and its area: the zero Area, an area that is no area of the rule, and a surface that holds a declaration that is neither an interface type nor a method an interface declares, the first such declaration named (shop's repo package, holding the struct Record).",
+      "tests": [],
+      "state": "retired",
+      "reason": "ImplementedBy names its area by name (backlog rvz4tgj9), so it no longer names the zero Area or an area value of no rule; replaced by z7mfb83y, which lists this criterion's test.",
+      "replaced_by": "z7mfb83y"
+    },
+    {
+      "id": "z7mfb83y",
+      "text": "ImplementedBy checks its arguments, each invalid one an invalid argument naming the surface and its area: a name that no area given to the rule has, the name named (htpp), and a surface that holds a declaration that is neither an interface type nor a method an interface declares, the first such declaration named (shop's repo package, holding the struct Record).",
+      "tests": [
+        {
+          "id": "xkszty2g",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "bc9phtkd",
+      "text": "AllowCycle checks its arguments, each invalid one an invalid argument naming the opt-out: the zero Area, an area that is no area of the rule, one area twice, an empty or blank reason, two areas that are no siblings, and a pair allowed twice, in either order.",
+      "tests": [
+        {
+          "id": "gd57sn92",
+          "via": "b1cgakjt"
+        }
+      ]
+    }
+  ]
+}

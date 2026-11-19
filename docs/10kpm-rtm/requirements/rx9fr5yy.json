@@ -1,0 +1,256 @@
+{
+  "id": "rx9fr5yy",
+  "parent": "a1zw28jx",
+  "area": "ssca",
+  "category": "functional",
+  "state": "accepted",
+  "title": "A rule selects the units it judges",
+  "criteria": [
+    {
+      "id": "g1fac8qs",
+      "text": "Packages().HaveImportPath(patterns...) keeps the packages whose import path matches a pattern, where p/... matches p and every path below it.",
+      "tests": [],
+      "state": "retired",
+      "reason": "HaveImportPath goes for the strict pair At and Inside, and the /... syntax with it (backlog mth3ya55, decisions of 2026-11-18); replaced by nr1g1fb6 (At) and acgandbt (Inside).",
+      "replaced_by": "nr1g1fb6"
+    },
+    {
+      "id": "tgagv774",
+      "text": "Packages().HaveNameSuffix(s) keeps the packages whose name ends in s.",
+      "tests": [],
+      "state": "retired",
+      "reason": "HaveNameSuffix becomes NameEndsWith, one of the name selectors every chain has (backlog mth3ya55, decisions of 2026-11-18); replaced by t9ph4fpm.",
+      "replaced_by": "t9ph4fpm"
+    },
+    {
+      "id": "b5xp3wb9",
+      "text": "InPackage(patterns...) keeps the files, functions, types or tests of the packages whose import path matches a pattern.",
+      "tests": [],
+      "state": "retired",
+      "reason": "InPackage goes: a package filter is a Packages selection stepped down from (backlog mth3ya55, decisions of 2026-11-18); replaced by fgga371m.",
+      "replaced_by": "fgga371m"
+    },
+    {
+      "id": "cmy233p2",
+      "text": "AreExported() keeps the exported functions and types; a method counts as exported when its name is exported and its receiver's type is, as written or as the type an alias names: type alias = T; func (alias) Close() is a method of the exported T, as func (Alias) Close() is for type Alias = t.",
+      "tests": [],
+      "state": "retired",
+      "reason": "AreExported becomes Exported, paired with Unexported (backlog mth3ya55, decisions of 2026-11-18); replaced by d4c026h6, which keeps its reading of methods and aliases.",
+      "replaced_by": "d4c026h6"
+    },
+    {
+      "id": "qfka1aam",
+      "text": "Files().AreTests() keeps the _test.go files and Files().AreNotTests() the others.",
+      "tests": [],
+      "state": "retired",
+      "reason": "AreTests and AreNotTests become Test and NonTest, on Funcs and Types as well as Files (backlog mth3ya55, decisions of 2026-11-18); replaced by mfkz48v6.",
+      "replaced_by": "mfkz48v6"
+    },
+    {
+      "id": "vaqy0gch",
+      "text": "Funcs() starts from every function and method, and Types() from every package-level type, declared in a non-test file.",
+      "tests": [],
+      "state": "retired",
+      "reason": "A step down holds every unit inside, test files' included, so Funcs() and Types() start from every file (backlog mth3ya55, decisions of 2026-11-18); replaced by m1v0ee73.",
+      "replaced_by": "m1v0ee73"
+    },
+    {
+      "id": "aqmj3sz9",
+      "text": "In HaveImportPath and InPackage the pattern std matches no package: the loaded packages are the module's own.",
+      "tests": [],
+      "state": "retired",
+      "reason": "HaveImportPath and InPackage go, and std is no path At or Inside takes (backlog mth3ya55, decisions of 2026-11-18); replaced by h27qjtt6.",
+      "replaced_by": "h27qjtt6"
+    },
+    {
+      "id": "v4d4tm8y",
+      "text": "Packages().HaveEachImportPath(patterns...) keeps the packages HaveImportPath(patterns...) keeps, and fails the rule, AllowEmpty() or not, for each pattern that matches no package of the selection, naming the pattern; such a rule evaluates none of its conditions, and its unmatched patterns are reported in place of an empty selection.",
+      "tests": [],
+      "state": "retired",
+      "reason": "HaveEachImportPath goes: At and Inside both fail on an argument that matches nothing (backlog mth3ya55, decisions of 2026-11-18); replaced by cackz4tp.",
+      "replaced_by": "cackz4tp"
+    },
+    {
+      "id": "nr1g1fb6",
+      "text": "Packages().At(paths...) keeps exactly the packages whose import path is one of the paths: At(\"select/core\", \"select/web\") keeps those two, not select/web/api below select/web, nor select/appcore, whose path only starts with the same letters.",
+      "tests": [
+        {
+          "id": "j04ktwde",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "acgandbt",
+      "text": "Packages().Inside(paths...) keeps each package whose import path is one of the paths or lies below one, element by element: Inside(\"select/web\") keeps select/web and select/web/api; Inside(\"select/app\") keeps nothing of select/appcore; Inside with the module's own path keeps every package of the module, whether or not its root holds one.",
+      "tests": [
+        {
+          "id": "t4x11bkg",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "cackz4tp",
+      "text": "At and Inside fail the rule, AllowEmpty() or not, for each argument that matches no package of the selection they narrow, naming the argument, a package of the module that an earlier selector left out included; Inside(p) matches when p or a package below it is in the selection. Such a rule evaluates none of its conditions, its unmatched arguments are reported in place of an empty selection, and an argument is reported as unmatched through every later step down and set operation.",
+      "tests": [
+        {
+          "id": "vh0kpec3",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "h27qjtt6",
+      "text": "At and Inside match only the loaded packages, the module's own: a path of the standard library (fmt) or std matches none and fails the rule as unmatched.",
+      "tests": [
+        {
+          "id": "jhrpvy60",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "amvyxajy",
+      "text": "At and Inside take paths, not patterns: an argument ending in /... is an invalid argument naming Inside as the form to use; no argument, and a path that is no import path as an import path pattern's path is not (\"./trace\", \"os \", \"a//b\"), are invalid arguments too.",
+      "tests": [
+        {
+          "id": "rcnrmtz6",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "fgga371m",
+      "text": "A step down holds every unit inside the selection: Files() on Packages every file of the selected packages, their in-package and external test files included; Funcs() on Files every function and method the selected files declare, Types() every package-level type, and Tests() every test function and fuzz target; and a skipped step changes nothing: Funcs(), Types() and Tests() on Packages hold what Files() followed by the same step holds.",
+      "tests": [
+        {
+          "id": "fs5d3pyq",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "yea6vkyz",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "pwfjk6nr",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "s2sn3p12",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "m1v0ee73",
+      "text": "Funcs() on the Code starts from every function and method, and Types() from every package-level type, of every loaded file, test files included: a TestXxx is a function of its test file as well as a test.",
+      "tests": [
+        {
+          "id": "s5pty1s7",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "m4gpz68b",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "mfkz48v6",
+      "text": "Test() keeps the _test.go files, on Files, and the functions, methods and types they declare, on Funcs and Types; NonTest() keeps the others.",
+      "tests": [
+        {
+          "id": "vh4hyzvt",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "jx49g7j8",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "d4c026h6",
+      "text": "Exported() keeps the exported functions and types, and Unexported() the others; a method counts as exported when its name is exported and its receiver's type is, as written or as the type an alias names: type alias = T; func (alias) Close() is a method of the exported T, as func (Alias) Close() is for type Alias = t.",
+      "tests": [
+        {
+          "id": "fhwqv1tx",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "ejbcx81d",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "ppzt0ra1",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "bn5y7y0r",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "t9ph4fpm",
+      "text": "Every selection has NameStartsWith, NameEndsWith and NameContains, which keep the units whose name starts with, ends with or contains one of the strings, and NameMatches, which keeps those whose name one of the regular expressions matches. A name is the identifier: a package's name, not its path; a file's base name with its extension; a function's or method's own name, not Type.Method; a type's or a test's name.",
+      "tests": [
+        {
+          "id": "rkdk9t5m",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "j0y6t80z",
+      "text": "A name selector fails nothing of its own: a string that matches no unit keeps none, and the empty selection that leaves fails the rule unless AllowEmpty(). A name selector given no string or an empty one, and NameMatches given a malformed regular expression, are invalid arguments naming it.",
+      "tests": [
+        {
+          "id": "em33tsp5",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "p9vg64gp",
+      "text": "a.Or(b) holds the units of either of two selections of one kind, a.And(b) those of both, and a.Except(b) those of a that b does not hold; a unit in both operands of Or is held, judged and reported once, and an empty operand changes nothing in Or and empties And.",
+      "tests": [
+        {
+          "id": "wzmhnb12",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "px8zer56",
+      "text": "Types().Implementing(iface) keeps the types that implement the interface, by value or through their pointer, a method with a pointer receiver counting (Writer), a type that implements it by a promoted method (Wrapper, Outer) and an interface type whose method set holds the interface's (Source, which embeds io.Reader) included; NotImplementing(iface) keeps the others, so that the two partition Types. The interface is named by its package's path and its name (io.Reader), or by its name alone when it is predeclared (error), the package resolved whether the loaded code imports it or not.",
+      "tests": [
+        {
+          "id": "c80bbrej",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "yhe00m3z",
+      "text": "Types().Embedding(type) keeps the struct types with an embedded field of the type or of a pointer to it (Writer with sync.Mutex, Locked with *sync.Mutex) and the interface types that embed it (Source with io.Reader), a field of their own: a named field (Named's mu) and a field promoted from another embedded type (Outer's, through Writer) do not count; NotEmbedding(type) keeps the others. The type is named as Implementing names an interface, of any kind, a type of the module included (kinds/shapes.Writer).",
+      "tests": [
+        {
+          "id": "y35r3e7f",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "s5z4qeg6",
+      "text": "Types().Interfaces() keeps the interface types, a constraint included (Number), and NonInterfaces() the others.",
+      "tests": [
+        {
+          "id": "d9qbmwbr",
+          "via": "b1cgakjt"
+        }
+      ]
+    }
+  ]
+}

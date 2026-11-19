@@ -1,0 +1,9 @@
+{
+  "id": "y84mt57v",
+  "area": "ssca",
+  "category": "constraint",
+  "state": "accepted",
+  "title": "ssca needs only the standard library",
+  "description": "No third-party module (golang.org/x/tools included) and no external program at run time.",
+  "criteria": []
+}

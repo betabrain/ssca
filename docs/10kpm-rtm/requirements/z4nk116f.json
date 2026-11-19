@@ -1,0 +1,159 @@
+{
+  "id": "z4nk116f",
+  "parent": "a1zw28jx",
+  "area": "ssca",
+  "category": "functional",
+  "state": "accepted",
+  "title": "A rule holds a module to its areas and their surfaces",
+  "description": "Architecture is stated as areas, named selections of packages that nest as a tree, and their named surfaces, each granted to the areas that may use it: ports and adapters with nesting, checked by one rule (backlog wrna39d1). Go's export is per package, and an area spans packages that must export to each other, so exported is not offered: a reference that crosses into an area needs a surface of it open to the referrer.",
+  "criteria": [
+    {
+      "id": "vwppyz8m",
+      "text": "Code.Areas(areas...).Check(t) reports each reference, in every file of every package of the module, test files included, that crosses into an area off every surface of it granted to the referrer, at the reference, naming the referrer's innermost area, the declaration, and the surfaces of the area that hold it with the areas they are granted to [Areas]: on shop's bad side, http's use of the repository port granted to persistence and cmd, persistence's use of the domain's rules, which no surface holds, and the domain's uses of persistence's store, granted to cmd; references within one area's packages, the domain's of its rules and its port among them, and those through a surface granted to the referrer, http's test file's included, pass, so that shop's good side passes.",
+      "tests": [
+        {
+          "id": "kk00716m",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "y6n8y5tf",
+      "text": "Areas and surfaces are values, each built in one expression: Code.Area(name, pkgs, surfaces...) builds an area with its surfaces, and Surface(name, selections...) a surface, whose For(names...), Public() and ImplementedBy(name) each return a new surface and leave the receiver as it was; grants name areas by name, resolved among the areas given to the rule. A surface given to two areas is a copy in each: in nested, the surface spans, holding trace's types and functions, given to core for app and to trace for core, lets app use trace's Start and Span.Name through core and has them refused by trace, whose copy is for core alone, naming trace's surface spans for core.",
+      "tests": [
+        {
+          "id": "vmyp9h4a",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "t7qptemj",
+      "text": "A reference is the use of an identifier, resolved by type, in a test file as in any other: a call or a value, a method value among them, a type, a selected field or method, a promoted one by the type that declares it, a type argument, a conversion, a type assertion and a composite literal's key; a blank import is a reference to its package, which a surface holds when a Packages selection of it holds the package. In refs, user is refused its uses of Secret as a type argument, a conversion and an assertion, of the promoted field meta.Name and method meta.Describe, its blank import of lib/quiet, which no surface holds, and its test file's use of Hidden; its uses of Open, of Config with its own field Port as a literal's key and a selection, and its blank import of lib/side, which the surface effects holds, pass. A field of an unnamed struct is reached through its struct and no reference of its own.",
+      "tests": [
+        {
+          "id": "qart9nf9",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "ggd7p3gs",
+      "text": "A declaration may lie in several surfaces of its area, and a reference to it passes when any surface holding it is granted to the referrer: in refs, ops' use of Open is refused, naming api for user, while api alone holds it, and passes once maintenance, for ops, holds it too; its uses of Config and Config.Port, which api alone holds, are refused either way.",
+      "tests": [
+        {
+          "id": "jyv2k5fw",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "g783tb60",
+      "text": "A reference that enters several areas needs, at each, a surface of that area granted to the referrer, and a grant to an area covers the areas nested in it: in nested, app's uses of trace's Start and Span.Name are refused twice at one place, by core, whose surfaces hold neither, and by trace, whose surface spans is for core; engine, inside core and outside trace, is refused its use of trace's Internal, off spans, and passes with Start and Span; trace's use of core's Helper, off every surface of core, passes, being within core, and its use of config's Name passes through the surface names, granted to core.",
+      "tests": [
+        {
+          "id": "q66rm03z",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "b1xv6twr",
+      "text": "A package in no area of the rule lies in the module's own area, an outsider to every declared one, which no grant names: it reaches an area only through a surface that Public() grants to every package of the module; nested's tool is refused config's Name while names is for core, and passes once names is public.",
+      "tests": [],
+      "state": "retired",
+      "reason": "Every package of the module lies in an area now, so no package is left to the module's own area (backlog rvz4tgj9); replaced by d57xa958, which lists this criterion's test, and tspfp6pt, which refuses a package in no area.",
+      "replaced_by": "d57xa958"
+    },
+    {
+      "id": "d57xa958",
+      "text": "Public() grants a surface to every area of the rule, and so to every package of the module, each of which lies in one: nested's tool, an area of its own, is refused config's Name while the surface names is for core, and passes once names is public.",
+      "tests": [
+        {
+          "id": "s9an7dvx",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "tspfp6pt",
+      "text": "Every package of the module lies in an area of the rule: Check reports each package that lies in none as package <path> is in no area, at the package clause of its first file, a non-test one where it has one [Areas], and judges none of its references, since no grant can name it; an external test package is its package's, and the directories the load skips (testdata, those whose name starts with _ or ., a nested module's) hold no package of the module. In shop's rest, with the area domain alone, shop/report is reported once, its external test package with it, and its use of the domain's Hidden, which no surface holds, is not judged, while its testdata, _draft and the nested module tools are not reported; with a catch-all area rest beside domain, holding every package outside it, report is in an area like any other, and its use of Hidden is refused. No name exists for the packages in no area.",
+      "tests": [
+        {
+          "id": "ws0h3sbx",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "z6gnkg5f",
+      "text": "SurfaceNames(names...) holds the named package-level vars and consts alone, each named by its package's path and its name (nested/config.Name): with nested/config.Name alone, tool's use of config's Secret is refused; with both names, it passes.",
+      "tests": [
+        {
+          "id": "nt70qaps",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "aa9bg4x7",
+      "text": "The rule judges the references of every build configuration the Load declares, each reported once: with linux/amd64 and windows/amd64 declared, builds' use of lib's Windows in user_windows.go is refused and its use of Linux in user_linux.go, which a public surface holds, passes.",
+      "tests": [
+        {
+          "id": "mts2t3d9",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "xxf3mqhy",
+      "text": "A surface is closed: each declaration it holds reaches, through a function's or method's signature, its receiver and its type parameters' constraints included, the type of a var, const or field, and what a type is defined as, its constraints and the types its interface embeds, a type's fields and methods being declarations of their own, only types that lie outside the surface's area or that the surface, or a surface open to every user of it, holds; else the rule reports the declaration, naming the surface, its area, the declaration and the type it reaches [Areas]. In closed, the surface funcs is refused New, which returns the hidden impl, and Each, whose constraint no surface holds, and options is refused Options' field Limits, which maps to the type Limit no surface holds; Options' unexported field is no part of it, and Level, held by a public surface, closes its field Level; Run, which takes Options, passes while funcs is for user alone, as options is, and is refused once funcs is for admin too.",
+      "tests": [
+        {
+          "id": "fgq63cpa",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "wjs0aw6f",
+      "text": "Surface.ImplementedBy(area) requires each interface the surface holds to have at least one type of the area's non-test files that is no interface and implements it, by value or through its pointer, a method with a pointer receiver counting; an interface with none is reported at its declaration, naming the surface, its area and the implementing area [ImplementedBy]: shop's repository port, implemented by persistence's Store through its pointer, passes ImplementedBy(persistence) and is refused ImplementedBy(http).",
+      "tests": [
+        {
+          "id": "p9s97a2s",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "cptmm01k",
+      "text": "A surface whose package lies under an internal directory that one of its users cannot import by Go's rule is an invalid argument naming the package, the internal directory and the first such user: a user is a package of an area the surface is granted to, or, for a public surface, any package of the module outside its area; inner's port under inner/x/internal passes for x, the area holding inner/x, and is refused for y and as public.",
+      "tests": [
+        {
+          "id": "nxcnzhah",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "xe8m41h0",
+      "text": "No cycle between sibling areas, the areas nested directly in one area or in none: a reference from inside one sibling into another that passes, through a surface granted to it, is an edge from the one to the other, and each set of siblings that reach each other by edges is reported once, without a position, naming its areas in the rule's order and each edge between them at the first reference that makes it [Areas]. In cycles, a and b, using each other, form one cycle; a, b and c one cycle of three; a reference refused, a's use of b's surface granted to b alone, makes no edge and no cycle; a nested area using its parent forms none.",
+      "tests": [
+        {
+          "id": "h60ta7sd",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "y57jv96z",
+      "text": "Areas.AllowCycle(a, b, reason) leaves the references between the sibling areas a and b, both ways, out of the cycle check, so that a cycle they form passes, and one of three, a, b and c, through those references passes too; an opt-out whose pair lies on no cycle, the pair taken with every edge, fails the rule as stale, without a position [Areas].",
+      "tests": [
+        {
+          "id": "pj43cv68",
+          "via": "b1cgakjt"
+        }
+      ]
+    }
+  ]
+}

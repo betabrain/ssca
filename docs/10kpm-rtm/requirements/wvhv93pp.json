@@ -1,0 +1,9 @@
+{
+  "id": "wvhv93pp",
+  "area": "ssca",
+  "category": "constraint",
+  "state": "accepted",
+  "title": "ssca tests itself",
+  "description": "ssca's own tests apply ssca's rules to ssca (backlog zarx7sqr: dogfooding), and every condition is proven on fixtures where it must fire, since a self-check proves nothing if the checker is broken in the way it checks.",
+  "criteria": []
+}

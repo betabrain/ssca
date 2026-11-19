@@ -37,6 +37,10 @@ is three commits, in order: the spec, the failing tests, the implementation. A d
 inside the dev shell on every system it supports, with no browser; d2 has no step numbers, no note
 over two participants and no alt, else or loop frames in a sequence diagram, so the numbers are
 written into the labels, such a note sits on one participant, and the frames are labelled groups.
+The old repository's records of ssca, removed from it on 2026-11-19, are kept as history in
+`docs/10kpm-rtm/`, with the maps from their criterion and decision ids to the spec's: the one place
+in this repository where the eight-character ids remain. The spec supersedes them, and no gate
+reads them.
 
 #strong[Rejected.] Keeping the eight-character ids, which the old repository's tools checked. The
 suffix form `TestName_<id>`. A `make paired` that only warns. For the diagrams: mermaid-cli, which

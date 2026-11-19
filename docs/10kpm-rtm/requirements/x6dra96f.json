@@ -1,0 +1,9 @@
+{
+  "id": "x6dra96f",
+  "area": "ssca",
+  "category": "quality",
+  "state": "accepted",
+  "title": "Rule evaluation is pure",
+  "description": "Only loading touches the file system; judging a loaded module is a function of the module.",
+  "criteria": []
+}

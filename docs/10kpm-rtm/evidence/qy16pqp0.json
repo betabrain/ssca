@@ -1,0 +1,209 @@
+{
+  "id": "qy16pqp0",
+  "kind": "review",
+  "subject": "ssca",
+  "round": 1,
+  "commit": "096afec391dc542c4b4bd2083cee12cc3a4c7331",
+  "findings": [
+    {
+      "id": "eype0tnf",
+      "text": "1.1 HIGH: imports of golang.org/x/... resolve to GOROOT's vendored copies when a file of the module also imports a standard package that vendors them, so OnlyImport(\"std\") passes code go build rejects; contradicts hg0nrn4b.",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "bd8bcd1453dd7918541f32539a4caa0686a8b206"
+    },
+    {
+      "id": "aj427sgp",
+      "text": "1.2 HIGH: ExportExactly misses members promoted from unexported embedded types and methods of unexported types returned by exported functions, which go doc lists as the type's surface; defeats dfwvxnk2.",
+      "defect": true,
+      "verified": true,
+      "status": "fixed",
+      "fixed_by": "5e968d9fb1027140b2f68d191e82de300eb409ed"
+    },
+    {
+      "id": "eaqmnd71",
+      "text": "1.3 MEDIUM-HIGH: files outside the host build (other GOOS/GOARCH, custom tags such as integration, cgo) are invisible to every rule, so results depend on the host; contradicts bkwfam3v.",
+      "defect": true,
+      "verified": false,
+      "status": "recorded",
+      "backlog": "n7799w7k"
+    },
+    {
+      "id": "n6ppfe8c",
+      "text": "1.4 MEDIUM: an external test whose helper package imports the package under test fails to load, as only the package under test is swapped for its test variant; contradicts syb90hk8.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a40eb6943b25ba18942167dc2d47800f4c28d220"
+    },
+    {
+      "id": "ahsb4br1",
+      "text": "1.5 MEDIUM: NotCall accepts names that can never match (a package name for its path, a wrong receiver form, a generic receiver without [T]), so a typo passes silently; against p4yqydnw.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a7627cf9d9f8df1b3e557b432d2d5790a2eb3b8f"
+    },
+    {
+      "id": "sqnrmy19",
+      "text": "1.6 LOW-MEDIUM: imports from a nested module and from the standard library's internal packages load.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a40eb6943b25ba18942167dc2d47800f4c28d220"
+    },
+    {
+      "id": "cskdqrcs",
+      "text": "1.7 LOW-MEDIUM: HaveAAAMarkers falsely reports subtests run through a helper.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a7627cf9d9f8df1b3e557b432d2d5790a2eb3b8f"
+    },
+    {
+      "id": "m2feyjfa",
+      "text": "1.8 LOW: Tests() selects Testé, judging the first byte after Test instead of the first rune; against ptxrgrc2.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a7627cf9d9f8df1b3e557b432d2d5790a2eb3b8f"
+    },
+    {
+      "id": "kw0nkvrv",
+      "text": "1.9 LOW: Types().HaveDocComment() ignores a parenthesised group's doc comment.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a7627cf9d9f8df1b3e557b432d2d5790a2eb3b8f"
+    },
+    {
+      "id": "dqc7tk57",
+      "text": "M1, found by mutation testing after the review: isTestName tests lower case in ASCII only, as 1.8.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a7627cf9d9f8df1b3e557b432d2d5790a2eb3b8f"
+    },
+    {
+      "id": "vs33prcq",
+      "text": "M2, found by mutation testing after the review: judgeDoc strips a leading A, An or The even when the type has that name.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a7627cf9d9f8df1b3e557b432d2d5790a2eb3b8f"
+    },
+    {
+      "id": "e3k2anfj",
+      "text": "M3, found by mutation testing after the review: dead code in parseDir, as go/build already names an external test package alone.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a40eb6943b25ba18942167dc2d47800f4c28d220"
+    },
+    {
+      "id": "a9cqzp0x",
+      "text": "2.1: no test catches a shared condition slice: removing slices.Clone in chain.with survives, a real aliasing bug with three conditions.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "1f13e298ce8e4c99be109f89fa489a429bbf9a0f"
+    },
+    {
+      "id": "tpmfr0gz",
+      "text": "2.2: no fixture holds a dot-imported forbidden call.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "1f13e298ce8e4c99be109f89fa489a429bbf9a0f"
+    },
+    {
+      "id": "j50mmz2j",
+      "text": "2.3: the vars fixtures never hold a documented var of a disallowed kind.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "1f13e298ce8e4c99be109f89fa489a429bbf9a0f"
+    },
+    {
+      "id": "hzce7egy",
+      "text": "2.4: skipping vendor directories is untested and undocumented.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a40eb6943b25ba18942167dc2d47800f4c28d220"
+    },
+    {
+      "id": "cz3pq80b",
+      "text": "Criterion k5bs7aw9 is contradicted by the code: CompiledRegexp accepts regexp.MustCompilePOSIX beside regexp.MustCompile.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a7627cf9d9f8df1b3e557b432d2d5790a2eb3b8f"
+    },
+    {
+      "id": "gdhg6v7z",
+      "text": "Decision b1cgakjt is contradicted: its prose leaves out the members promoted from an unexported embedded type, which no other surface pins.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "6ad15e79ff70bf79612438849f51cfa5fe7ed511"
+    },
+    {
+      "id": "fnhhjwy2",
+      "text": "Decision ybypwfbf is contradicted: it names only cgo files as invisible to the rules, while every file the host's build excludes is.",
+      "defect": true,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "d1a6470e6bc02bdcac9e43d0ec0ee1ddf20cffe0"
+    },
+    {
+      "id": "w7px0pbb",
+      "text": "Design: no extension point (Satisfy) for a condition of the caller's own.",
+      "defect": false,
+      "verified": false,
+      "status": "recorded",
+      "backlog": "n7799w7k"
+    },
+    {
+      "id": "vyqfq22w",
+      "text": "Design: no negating selector.",
+      "defect": false,
+      "verified": false,
+      "status": "recorded",
+      "backlog": "n7799w7k"
+    },
+    {
+      "id": "xhb0tre2",
+      "text": "Design: every Load type-checks the standard library again, 6 to 17 s under load, and code/checks loads per test.",
+      "defect": false,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "bd8bcd1453dd7918541f32539a4caa0686a8b206"
+    },
+    {
+      "id": "xhtwy0aq",
+      "text": "Design: NotCall's name syntax is undocumented.",
+      "defect": false,
+      "verified": false,
+      "status": "fixed",
+      "fixed_by": "a7627cf9d9f8df1b3e557b432d2d5790a2eb3b8f"
+    },
+    {
+      "id": "wxyv1n8g",
+      "text": "Design: Load takes no options, such as build tags or GOOS.",
+      "defect": false,
+      "verified": false,
+      "status": "recorded",
+      "backlog": "n7799w7k"
+    },
+    {
+      "id": "sf490xym",
+      "text": "Outside ssca: code/checks' hiddenInputs omits the clock reads time.Since, time.Until, time.After, time.Tick and time.NewTimer.",
+      "defect": true,
+      "verified": false,
+      "status": "recorded",
+      "backlog": "n7799w7k"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "kmhsqrys",
+  "parent": "a1zw28jx",
+  "area": "ssca",
+  "category": "functional",
+  "state": "accepted",
+  "title": "A rule bounds what code imports and who imports it",
+  "criteria": [
+    {
+      "id": "waxzrxr4",
+      "text": "NotImport(patterns...) reports each import that matches a forbidden pattern, in the selected packages' non-test files or in the selected files.",
+      "tests": [
+        {
+          "id": "ek55j255",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "fhe70bcs",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "t3fnmktn",
+      "text": "OnlyImport(patterns...) reports each import that matches no allowed pattern, where the pattern std stands for every package of the standard library, in the selected packages' non-test files or in the selected files.",
+      "tests": [
+        {
+          "id": "bmqzrpp7",
+          "via": "b1cgakjt"
+        },
+        {
+          "id": "gcafm498",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "anj7cdbs",
+      "text": "Packages().Must().NotBeImportedBy(importers) reports each import of a selected package by a non-test file of a package that the selection importers holds, at the import, as NotImport reports one: NotBeImportedBy(Packages().Inside(\"importedby/http\")) reports http's import of domain; an in-package test file of http that imports domain, and an external test package of domain, are no importers.",
+      "tests": [
+        {
+          "id": "ma98ah6w",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "kbk8t8e1",
+      "text": "Packages().Must().OnlyBeImportedBy(importers) reports each import of a selected package by a non-test file of a package of the load that importers does not hold, a package of the selection included (domain/rules importing domain under Inside(\"importedby/domain\")), at the import; test files are no importers, as for NotBeImportedBy. An import from another module, which the load does not hold, is not seen.",
+      "tests": [
+        {
+          "id": "wp5ytdwd",
+          "via": "b1cgakjt"
+        }
+      ]
+    }
+  ]
+}

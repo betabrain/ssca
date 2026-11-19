@@ -1,0 +1,113 @@
+{
+  "id": "vy913eyc",
+  "parent": "a1zw28jx",
+  "area": "ssca",
+  "category": "functional",
+  "state": "accepted",
+  "title": "Load demands a doc comment on every exported name, unless a Load opts out",
+  "criteria": [
+    {
+      "id": "nvznfzyw",
+      "text": "Funcs().Must().HaveDocComment() reports each selected function or method without a doc comment, or whose doc comment does not start with its name.",
+      "tests": [],
+      "state": "retired",
+      "reason": "The doc comment is a default of Load with an opt-out, and HaveDocComment leaves FuncRule and TypeRule (backlog qnadwkmr; decision of 2026-11-18 in backlog d7y8cmka: a condition that Load applies as a default leaves the chains); replaced by atf2we1e, which lists this criterion's tests.",
+      "replaced_by": "atf2we1e"
+    },
+    {
+      "id": "bm0qfv7s",
+      "text": "Types().Must().HaveDocComment() reports each selected type without a doc comment, or whose doc comment does not start with its name, after an optional A, An or The.",
+      "tests": [],
+      "state": "retired",
+      "reason": "The doc comment is a default of Load with an opt-out, and HaveDocComment leaves FuncRule and TypeRule (backlog qnadwkmr; decision of 2026-11-18 in backlog d7y8cmka: a condition that Load applies as a default leaves the chains); replaced by b32b8j0f, which lists this criterion's tests.",
+      "replaced_by": "b32b8j0f"
+    },
+    {
+      "id": "mqd4mj6j",
+      "text": "Types().Must().HaveDocComment() takes the doc comment of a parenthesised type group for each type of the group that has none of its own, as go doc and revive's exported rule read it, and reports the type when that comment does not start with its name; a type without a doc comment of its own in a group without one has none.",
+      "tests": [],
+      "state": "retired",
+      "reason": "The doc comment is a default of Load with an opt-out, and HaveDocComment leaves FuncRule and TypeRule (backlog qnadwkmr; decision of 2026-11-18 in backlog d7y8cmka: a condition that Load applies as a default leaves the chains); replaced by css48crj, which lists this criterion's tests.",
+      "replaced_by": "css48crj"
+    },
+    {
+      "id": "yx9syn2b",
+      "text": "Types().Must().HaveDocComment() accepts a doc comment that starts with the type's name when that name is an article itself (type A, An or The), and still accepts an article before any other name.",
+      "tests": [],
+      "state": "retired",
+      "reason": "The doc comment is a default of Load with an opt-out, and HaveDocComment leaves FuncRule and TypeRule (backlog qnadwkmr; decision of 2026-11-18 in backlog d7y8cmka: a condition that Load applies as a default leaves the chains); replaced by knj65h1n, which lists this criterion's tests.",
+      "replaced_by": "knj65h1n"
+    },
+    {
+      "id": "atf2we1e",
+      "text": "Load refuses, in the non-test files of every package of the module but a package main, each exported function, and each method whose name and receiver type are exported, the type as written or as the type an alias of it names, without a doc comment, a comment of directives alone being none, or whose doc comment's first word is not its name, at its name: file:line:col: function path.Name: no doc comment [DocComment]; method path.Type.Name: doc comment does not start with Name [DocComment], the type the receiver's, an alias's resolved. A method revive's exported rule passes over by its name, such as String or Error, is refused like any other.",
+      "tests": [
+        {
+          "id": "cv0js45a",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "b32b8j0f",
+      "text": "Load refuses each exported type of a non-test file of a package other than main without a doc comment, or whose doc comment does not start with its name after an optional A, An or The, at its name: type path.Name: no doc comment [DocComment]; type path.Name: doc comment does not start with Name [DocComment]. An unexported type is not refused.",
+      "tests": [
+        {
+          "id": "hxky4zfz",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "css48crj",
+      "text": "Load takes the doc comment of a parenthesised type group for each type of the group that has none of its own, directives aside, as go doc and revive's exported rule read it, and refuses the type when that comment does not start with its name; a type without a doc comment of its own in a group without one has none.",
+      "tests": [
+        {
+          "id": "zksr9ysq",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "knj65h1n",
+      "text": "Load accepts a type's doc comment that starts with the type's name when that name is an article itself (type A, An or The), and still accepts an article before any other name.",
+      "tests": [
+        {
+          "id": "mfgxvy2g",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "mqzkts6e",
+      "text": "Load refuses each exported name of a const or var declaration of a non-test file of a package other than main without a doc comment that starts with it, at the name: const path.Name: no doc comment [DocComment]; var path.Name: doc comment does not start with Name [DocComment]. A spec's own doc comment is judged; a spec without one, directives aside, has its declaration's, judged when the declaration is not parenthesised and, in a parenthesised group, standing for each spec without one whatever it starts with; a spec with neither has none. Each name of a spec is judged alone, so that a doc comment starting with the first of two names refuses the second.",
+      "tests": [
+        {
+          "id": "s1we6f63",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "s90j6nxj",
+      "text": "Load refuses no doc comment, present or missing, of a name outside the default's reach: an unexported name; a name of a test file, an external test package's included; a name of a package main; a method whose receiver type is unexported, as written and as the type an alias of it names; a struct field; an interface's method.",
+      "tests": [
+        {
+          "id": "tgcgf0zc",
+          "via": "b1cgakjt"
+        }
+      ]
+    },
+    {
+      "id": "wvfczqrx",
+      "text": "OptOut(DocComment, scope, reason) leaves out the refusal of the one declaration scope names, path.Name for a function, type, const or var, path.Type.Name for a method: an opt-out of a type leaves its methods refused, and one of a method its type; every other undocumented name of the package is still refused. An opt-out of a documented name is stale and fails the Load (x7ekte6n).",
+      "tests": [
+        {
+          "id": "ys3jst5d",
+          "via": "b1cgakjt"
+        }
+      ]
+    }
+  ],
+  "description": "GO-24 as a default of every Load (backlog qnadwkmr; the owner's decision of 2026-11-18 that a doc comment on every exported name is a default with an opt-out): each exported name of a non-test file, as revive's exported rule reaches it, without a doc comment that starts with its name is refused, a problem of the LoadError, file:line:col: kind path.Name: what its doc comment lacks [DocComment], the detail naming the scope an opt-out of it names; OptOut(DocComment, scope, reason) takes it off for one declaration by name. The doc comment is read as HaveDocComment read it, its first word, directives aside."
+}

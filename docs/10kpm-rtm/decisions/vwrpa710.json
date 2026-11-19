@@ -1,0 +1,113 @@
+{
+  "id": "vwrpa710",
+  "state": "accepted",
+  "title": "Check's failures go through testing.TB, one per violation, by position; Load's come back as one LoadError",
+  "context": "A failure must lead to the code, and repeated runs must agree, or a red run cannot be compared.",
+  "decision": "Check(t testing.TB) calls t.Helper() and then t.Errorf once per violation, as `ssca: file:line:col: detail [Condition]`, the file relative to the directory the test runs in, sorted by file, line, column and text. A rule that proves nothing (empty selection, no condition, invalid argument) is one Errorf per problem naming the chain as written. Load returns every load error and every refusal of its defaults in one LoadError, each once, sorted by the file it names, then line and column, those that name no position first: its text is `ssca: `, the call as written (Load(Module(\"testdata/x\"))), `: ` and the errors, one a line, each naming its file relative to the directory the test runs in, the text Load's t.Fatalf carried with the call in place of the quoted pattern (backlog ewqg47wm). A test fails on it itself, so Load calls no Helper. A refusal reads as a violation does, file:line:col: detail [Rule], the default named in brackets; with several build configurations declared, each error of parsing or type-checking names after it the configurations that found it, (in darwin/arm64; linux/amd64) (backlog xefn5y8g). A refusal is listed once, whatever configurations read its file, and names none of them (backlog w4bt9vx2).",
+  "consequences": "Output is greppable and clickable in editors; the order no longer follows the order of the conditions in the chain. A test that wants to read the failures passes a testing.TB that embeds the real one and records Errorf. A load error keeps the ssca: prefix of every other report of ssca, so t.Fatal(err) reads as Load's t.Fatalf did, and a LoadError's Problems are its lines, for a test to compare. Sorting the problems rather than keeping the order found makes one module's error read the same however its packages were type-checked, and puts a refusal beside the load errors of its directory.",
+  "governs": [
+    "bkwfam3v"
+  ],
+  "criteria": [
+    {
+      "id": "nme681h7",
+      "text": "Each violation is its own Errorf, `ssca: file:line:col: detail [Condition]`, and the Errorfs of one Check come in order of file, line and column, whatever the order of the conditions.",
+      "tests": [
+        {
+          "id": "v80rgyjq"
+        }
+      ]
+    },
+    {
+      "id": "c1c43hbq",
+      "text": "Positions name files relative to the directory the test runs in.",
+      "tests": [
+        {
+          "id": "sparjatp"
+        }
+      ]
+    },
+    {
+      "id": "fzmn3fms",
+      "text": "A load that finds several errors reports all of them in one Fatalf.",
+      "state": "retired",
+      "reason": "Load takes no testing.TB and returns its errors (backlog ewqg47wm, decisions of 2026-11-18); replaced by v2q42qbj, which lists this criterion's test.",
+      "replaced_by": "v2q42qbj",
+      "tests": []
+    },
+    {
+      "id": "v2q42qbj",
+      "text": "A load that finds several errors returns all of them, each once, as the Problems of one LoadError beside the zero Code; its text is ssca: , the call as written, : and the problems, one a line.",
+      "tests": [
+        {
+          "id": "vmg0435b"
+        }
+      ]
+    },
+    {
+      "id": "z19387gh",
+      "text": "Check and Load call Helper in every function of ssca a failure passes through, so that the failure is reported at the caller of Check or Load, not inside ssca.",
+      "state": "retired",
+      "reason": "Load takes no testing.TB and fails no test, so it has no Helper to call (backlog ewqg47wm, decisions of 2026-11-18); replaced by vw54qf4a for Check, which lists this criterion's test of Check; its test of Load, a3tjg78p, is removed.",
+      "replaced_by": "vw54qf4a",
+      "tests": []
+    },
+    {
+      "id": "vw54qf4a",
+      "text": "Check calls Helper in every function of ssca a failure passes through, so that the failure is reported at the caller of Check, not inside ssca.",
+      "tests": [
+        {
+          "id": "nn8b61by"
+        }
+      ]
+    },
+    {
+      "id": "naxp5d5f",
+      "text": "A rule that proves nothing names its chain as written: the start, every step down, every selector with its arguments, every set operation with its operand's chain as written, AllowEmpty(), Must() and every condition with its arguments, in order.",
+      "tests": [
+        {
+          "id": "ghw4g7y3"
+        }
+      ]
+    },
+    {
+      "id": "ec6cn0kk",
+      "text": "A package is reported at the package clause of its first non-test file by file name, or of its first file when it has only test files.",
+      "tests": [
+        {
+          "id": "m2d9zs5d"
+        }
+      ]
+    },
+    {
+      "id": "cf4fbzht",
+      "text": "A //line directive changes no position or name that ssca reports: a violation, a load error and a file's name, the one MatchName judges included, name the file as it is in its directory and the line and column in it.",
+      "tests": [
+        {
+          "id": "ebhn5h02"
+        },
+        {
+          "id": "kb2kw003"
+        }
+      ]
+    },
+    {
+      "id": "v47sp6rw",
+      "text": "A Load in a directory other than the one the process first loaded the module from names the module's files relative to its own directory, in Check's reports and in the load's errors alike.",
+      "tests": [
+        {
+          "id": "nmsrrrh1"
+        }
+      ]
+    },
+    {
+      "id": "z9eb7pgw",
+      "text": "A LoadError's problems, load errors and refusals together, come sorted by the file they name, then line and column, whatever the order they were found in: a type error of package m/b, type-checked before the package m that imports it, follows a type error in m's a.go and the refusal of a_plan9.go.",
+      "tests": [
+        {
+          "id": "wphttrnv"
+        }
+      ]
+    }
+  ]
+}
