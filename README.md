@@ -15,10 +15,10 @@ itself: its own tests apply every rule it offers to its own code.
 
 A test loads a whole module, selects the units to judge, states conditions and checks them:
 
-![Load with options and defaults, choose, select, step down and combine, state the conditions, check; or declare areas and surfaces and check the references into them](chain.svg)
+![Load with options and defaults, choose, select, step down and combine, state the conditions, check; or declare areas and surfaces and check the references into them](spec/diagrams/chain.svg)
 
 ```go
-func Test_fg1ny721_CorePackagesArePure(t *testing.T) {
+func Test_zsj1g32dev_CorePackagesArePure(t *testing.T) {
 	t.Parallel()
 	// Arrange: the core packages of rtm, a module beside this one in the 10kpm repository
 	code, err := ssca.Load(ssca.Module("../rtm"))
@@ -43,11 +43,11 @@ it returns the `Code`, or the zero `Code`, on which every selection is empty, an
 that lists every problem, each a line, for the test to fail on (`t.Fatal(err)`) or, in a test of
 a fixture that must not load, to match with `errors.As` and compare its `Problems()`. A module
 is loaded once per test process and shared by every `Load` of it while its files are unchanged,
-so tests that judge one module each call `Load` and pay for one load (backlog `ewqg47wm`).
+so tests that judge one module each call `Load` and pay for one load (spec ADR-0004).
 
 `Load` type-checks the module for the host's build configuration, cgo off, unless the test
 declares the configurations it is built for, one `Build(target, tags...)` each; they then
-replace the host's (backlog `xefn5y8g`):
+replace the host's (spec ADR-0008):
 
 ```go
 code, err := ssca.Load(ssca.Build("linux/amd64"), ssca.Build("darwin/arm64", "integration"))
@@ -60,14 +60,14 @@ name, is refused, so no rule passes on code it never saw: `Load` fails, its `Loa
 `file:1:1: no declared build configuration builds it [Unbuilt]`. Such a refusal is the first of
 ssca's *defaults*, rules `Load` applies to every load; it has no opt-out, but for a generator
 script, a file whose `//go:build` line is `ignore` alone, which `go run gen.go` runs and no build
-includes (backlog `cnfh94z7`):
+includes (spec ADR-0014):
 
 ```go
 code, err := ssca.Load(ssca.OptOut(ssca.Ignored, "10kpm/x/tool/gen.go", "generates the tables"))
 ```
 
 The opt-out names the file by its package's import path and its name, as every opt-out names a
-package by import path (backlog `d08etx4b`); the file stays in no build, so no rule reads it. It
+package by import path; the file stays in no build, so no rule reads it. It
 is stale where the file has no `//go:build ignore` or a declared configuration builds it, and a
 path where no file of the module lies, a directory and a file of a directory the walk skips
 (testdata, a nested module) fail the `Load`. A file behind another
@@ -77,8 +77,8 @@ several configurations each problem of parsing or type-checking names the config
 found it, `(in darwin/arm64 -tags=integration; linux/amd64)`.
 
 The other fixed defaults refuse what would give a function code no Go file shows, or reach a
-declaration by no reference a rule can see, in non-test and test files alike (backlog
-`w4bt9vx2`). Each refusal is listed once, however many configurations read its file, and names
+declaration by no reference a rule can see, in non-test and test files alike (spec
+ADR-0012). Each refusal is listed once, however many configurations read its file, and names
 none of them:
 
 | Refuses | Where | Rule |
@@ -96,7 +96,7 @@ directory without a `.go` file are not judged.
 
 Every test of the module, as `Tests()` selects it, in every package and under every declared
 configuration, is held to the shape of a test (10kpm's `rules/testing.md`, GO-32) by fixed
-defaults as well (backlog `ecpe3kh3`): one test out of shape fails every `Load` of its module.
+defaults as well (spec ADR-0013): one test out of shape fails every `Load` of its module.
 
 | Refuses | Where | Rule |
 |---|---|---|
@@ -132,8 +132,8 @@ are not judged, so one problem is reported once.
   (`t.Run(name, func(t *testing.T) { body(t) })`); a helper that only names it, or calls it on
   another value, runs none.
 
-The defaults a `Load` can opt out of refuse what good practice rules out (backlogs `p2gq65hw`,
-`qnadwkmr`), in non-test and test files alike unless the table says otherwise, each refusal naming
+The defaults a `Load` can opt out of refuse what good practice rules out (spec ADR-0011),
+in non-test and test files alike unless the table says otherwise, each refusal naming
 its `Default` constant as its rule and the scope an opt-out of it names:
 
 | Refuses | Where | Rule | Scope |
@@ -149,11 +149,11 @@ its `Default` constant as its rule and the scope an opt-out of it names:
 | an exported name of a non-test file, but in a package `main`, without a doc comment whose first word is its name (GO-24): a function, a method of an exported type, a type, after an optional A, An or The, a const, a var, a parenthesised group's doc comment standing for its members without one | its name | `[DocComment]` | the declaration, `10kpm/x/api.Config`, a method `10kpm/x/api.Server.Start` |
 | a file whose `//go:build` line is `ignore` alone and that no declared configuration builds, a generator script (above) | its first line | `[Unbuilt]`, opted out of as `Ignored` | the file, `10kpm/x/tool/gen.go` |
 
-`ssca.OptOut(rule, scope, reason)` takes one of them off for one scope, with the decision or the
-backlog entry that allows it, and every other refusal of the rule stands:
+`ssca.OptOut(rule, scope, reason)` takes one of them off for one scope, with the reason that allows
+it, and every other refusal of the rule stands:
 
 ```go
-code, err := ssca.Load(ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq"))
+code, err := ssca.Load(ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "spec ADR-0004"))
 ```
 
 An external test package is named by its path, the directory's with `_test`. An opt-out that
@@ -196,9 +196,8 @@ selection matches nothing fails unless it says `AllowEmpty()` on the selection `
 rule that matches nothing proves nothing. `At` and `Inside` also fail for each path that matches no
 package, so a package renamed or removed fails the rule instead of falling out of it; the name
 selectors are filters and fail nothing. The
-test above is a much shortened form of one in the 10kpm repository's `code/checks`, which applies
-ssca's rules to every module there: its core packages are read from the decisions in its `rtm/`,
-and what they may import is an allowlist (decision `wprzh17j`).
+test above is a much shortened form of one in the 10kpm repository, which applies ssca's rules to
+every module there, what its core packages may import being an allowlist.
 
 What it offers today:
 
@@ -217,7 +216,7 @@ Every selection also has the name selectors `NameStartsWith`, `NameEndsWith`, `N
 `NameMatches`, which read a unit's identifier (a package's name, a file's base name, a method's own
 name), the set operations `Or`, `And` and `Except`, and `AllowEmpty`.
 
-The rules ArchUnit makes standard read as one chain each (backlog `tt2yn3n9`):
+The rules ArchUnit makes standard read as one chain each (spec ADR-0015):
 
 ```go
 domain := code.Packages().At("10kpm/x/domain")
@@ -257,13 +256,13 @@ code.Packages().Inside("10kpm/x/persistence").Types().NonInterfaces().
 
 ### Areas and surfaces
 
-Architecture is stated as areas and their surfaces, ports and adapters with nesting (backlog
-`wrna39d1`). An area is a named selection of packages; areas nest as a tree, read from their
+Architecture is stated as areas and their surfaces, ports and adapters with nesting (spec
+ADR-0016). An area is a named selection of packages; areas nest as a tree, read from their
 packages. A surface is a named part of an area, a port: one that others use, granted to them by
 name with `For`, or `Public()` for every area. A reference that crosses into an area needs a
 surface of it granted to the referrer; references within one area's packages are free. Every
 package of the module lies in an area, `main` in one of its own. Areas and surfaces are values
-(backlog `rvz4tgj9`), each built in one expression:
+(spec ADR-0016), each built in one expression:
 
 ```go
 repo := code.Packages().At("shop/domain/repo")
@@ -337,18 +336,22 @@ The package documentation (`go doc d9s.ch/golang-stack/ssca`) describes each.
   only the condition fires. A default is tested on a fixture module that breaks it, whose
   `LoadError` the test compares line by line, beside one that loads. A checker that is only shown
   good code proves nothing.
-- A test's ID in its name is not ssca's concern: that is linkage, which 10kpm's rtm checks
-  (backlog entry `v9a6z443`: one owner per rule).
+- A test's id in its name is not one of ssca's rules: this repository pairs its own tests with
+  its spec by `make paired`.
 
-ssca's requirements and decisions, and the criteria its test IDs (`Test_<id>_`) name, are kept in
-the 10kpm repository's `rtm/`, under the area `ssca`, until they move here (10kpm backlog
-`kwy5ynvb`); the traceability design behind them is in its `docs/traceability/`. The backlog
-entries and decisions this file names are 10kpm's as well.
+## Spec
+
+ssca's requirements, acceptance criteria and decisions are in [`spec/`](spec/main.typ), written
+in Typst: the source of truth for its behaviour, API and design. `make spec` renders its diagrams
+and compiles `spec/ssca-spec.pdf`. Each criterion has an id, and every test is named
+`Test_<id>_Name` after the one criterion it verifies. The `spec ADR-NNNN` this file cites are the
+spec's decision records. How to work in this repository, from spec to code, is in
+[AGENTS.md](AGENTS.md).
 
 ## Limits
 
 - **Dependencies are opaque.** A package of a module that `go.mod` requires is not read
-  (decision `nne2bf1a`): the module's code loads, and every rule judges it, but what it takes from
+  (spec ADR-0003): the module's code loads, and every rule judges it, but what it takes from
   a dependency carries no type, so no condition can name a dependency's function or see a call of
   one. The members a type gains from a dependency's type it embeds carry no type either: a
   selector naming one, or the type's use as an interface value, loads unjudged, even where
@@ -363,11 +366,11 @@ entries and decisions this file names are 10kpm's as well.
   only in case, told from the paths loaded, as `go` tells them.
 - **The standard library and the loaded modules stay in memory.** The standard library is
   type-checked once per test process and build configuration, and each module once per
-  configuration while its files are unchanged, and both are shared by every `Load` (decision
-  `nehegqjq`): the one package-level var of ssca besides
+  configuration while its files are unchanged, and both are shared by every `Load` (spec
+  ADR-0004): the one package-level var of ssca besides
   sentinel errors and regexps, by the owner's choice. The `[PackageVar]` default refuses it like
   any other var; every `Load` of ssca opts out of it where it is written, with
-  `OptOut(PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq")`.
+  `OptOut(PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "spec ADR-0004")`.
 - **A change is told by size, mode and modification time.** Every `Load` walks the module and
   reads those of each file; a rewrite that keeps all three, within the file system's granularity,
   gets the earlier load. So does a change to a package in a directory the walk skips (`_x`,
