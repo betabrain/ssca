@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// The fixed defaults that refuse what could circumvent ssca's rules (backlog w4bt9vx2): code that
+// The fixed defaults that refuse what could circumvent ssca's rules (spec ADR-0012): code that
 // no Go file shows, and references that no rule can see. Each refusal is a problem of the load,
 // file:line:col: detail [Rule], kept apart from the load errors, so that a refusal a file holds is
 // listed once whatever configurations read it and names none of them. A file that no declared

@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// The opt-out of a generator script's refusal (backlog cnfh94z7): a file that no declared
+// The opt-out of a generator script's refusal (spec ADR-0014): a file that no declared
 // configuration builds is refused ([Unbuilt]), and where its //go:build line is ignore alone, the
 // refusal names the rule Ignored and the file as its scope, by the import path of its directory's
 // package joined with its name by a slash, as an opt-out names a package by import path, so that

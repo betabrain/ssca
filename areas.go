@@ -12,11 +12,11 @@ import (
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
-// Areas and their surfaces (backlog wrna39d1): an area is a named selection of packages, and the
+// Areas and their surfaces (spec ADR-0016): an area is a named selection of packages, and the
 // areas of a rule nest as a tree read from their packages; a surface is a named part of an area
 // that the areas it is granted to may use. A reference that crosses into an area needs a surface
 // of it open to the referrer, at every area it enters; references within one area's packages are
-// free. Every package of the module lies in an area of the rule (backlog rvz4tgj9). Areas and
+// free. Every package of the module lies in an area of the rule (spec ADR-0016). Areas and
 // surfaces are values, built in one expression, a grant naming an area by its name.
 
 // Area is an area of a loaded Code, built by Code.Area: a named selection of packages and the

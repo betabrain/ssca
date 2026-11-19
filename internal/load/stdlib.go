@@ -20,12 +20,12 @@ import (
 // stdlibs is the standard library of every build configuration a Load of this process asked for,
 // with the modules loaded against it and their file sets (cache.go), shared by every Load. It is
 // ssca's one package-level var besides sentinel errors and compiled regexps, by the owner's
-// choice (decision nehegqjq): it holds what was read from GOROOT, which does not change while a
+// choice (spec ADR-0004): it holds what was read from GOROOT, which does not change while a
 // process runs, and each module loaded under a fingerprint of its files, which a Load takes again
 // only while its files have not changed. Every Load of ssca opts out of the PackageVar default for
 // it by this name and this package's path, OptOut(PackageVar,
-// "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq").
-var stdlibs = newShelf() //nolint:gochecknoglobals // the process-wide standard-library cache, the one exception (decision nehegqjq)
+// "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "spec ADR-0004").
+var stdlibs = newShelf() //nolint:gochecknoglobals // the process-wide standard-library cache, the one exception (spec ADR-0004)
 
 // maxOpen bounds the files the standard library of one configuration holds open at once.
 const maxOpen = 32

@@ -10,7 +10,7 @@ import (
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
-// The defaults a Load can opt out of (backlog p2gq65hw), judged with the fixed test-shape default
+// The defaults a Load can opt out of (spec ADR-0011), judged with the fixed test-shape default
 // once per module and configuration, inside the load: each refusal names its rule, a Default, and
 // its scope, so that each Load leaves out what its own opt-outs name from the refusals kept with
 // the module.

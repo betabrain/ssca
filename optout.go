@@ -9,8 +9,8 @@ import (
 	"d9s.ch/golang-stack/ssca/internal/load"
 )
 
-// Default is a default of Load that a Load can opt out of for a scope, with OptOut (backlog
-// p2gq65hw). A fixed default, such as the test shape, has no constant, so no opt-out of it
+// Default is a default of Load that a Load can opt out of for a scope, with OptOut (spec
+// ADR-0011). A fixed default, such as the test shape, has no constant, so no opt-out of it
 // compiles. The zero value is none of them.
 type Default int
 

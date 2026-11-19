@@ -10,10 +10,10 @@ import (
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
-// What else can leave a test hollow (backlog p2y26eva, round 3, finding 9; v9a6z443, round 4 of
-// ssca's review): a skip through an interface, which NotSkip finds where it is made; and a goto, a
-// recover a test can defer, a write of a testing value and a failing call through a testing value
-// that is not the test's own, which Load refuses by the test-shape default ([Assertion]). Where
+// What else can leave a test hollow (spec ADR-0013), as reviews of ssca found: a skip through an
+// interface, which NotSkip finds where it is made; and a goto, a recover a test can defer, a write
+// of a testing value and a failing call through a testing value that is not the test's own, which
+// Load refuses by the test-shape default ([Assertion]). Where
 // following a construct through its forms of indirection would never end, the construct is
 // refused where it stands.
 

@@ -45,7 +45,7 @@ type Code struct {
 // [Rule], by defaults that have no opt-out and hold for non-test and test files alike: a file of
 // the module that no declared configuration builds, by its //go:build line or its _GOOS or _GOARCH
 // name, is refused at its first line ([Unbuilt]), but where its //go:build line is ignore alone, as
-// a generator script's is, and an OptOut of Ignored names the file (backlog cnfh94z7); a file that a configuration builds and that
+// a generator script's is, and an OptOut of Ignored names the file (spec ADR-0014); a file that a configuration builds and that
 // imports C, at that import, read though cgo is disabled and not type-checked ([Cgo]); in a
 // package's directory, a file go build hands to the assembler ([Assembly]) or to another tool, C,
 // C++, Fortran, SWIG or a system object ([OtherSource]), at its first line, whatever the
@@ -55,7 +55,7 @@ type Code struct {
 // MethodByName, or of an interface's or constraint's method of the same name and signature, which
 // a reflect value can stand behind ([ReflectByName]). Every test Tests() selects, in every package
 // of the module and under every configuration, is held to the test shape of GO-32 by fixed defaults
-// too (backlog ecpe3kh3): its markers // Arrange, // Act and // Assert, each once and in order, in
+// too (spec ADR-0013): its markers // Arrange, // Act and // Assert, each once and in order, in
 // its body or, for a test that runs cases, in each outermost function literal it passes to t.Run,
 // f.Fuzz or a helper of its package that runs it as a case, and nowhere outside them
 // ([AAAMarkers]); in each such body, the // Act and // Assert markers in the body's own block and
@@ -67,7 +67,7 @@ type Code struct {
 // refused for its markers alone, its Act and Assert not judged. The reading is syntactic: a guard
 // that never lets the failing call run passes. A refusal is listed once, however many
 // configurations read its file, and names none of them. Load refuses as well, by defaults an
-// OptOut takes off for a scope (backlog p2gq65hw), each refusal naming its Default as its rule and
+// OptOut takes off for a scope (spec ADR-0011), each refusal naming its Default as its rule and
 // the scope that an opt-out of it names: an import of plugin ([Plugin]) or of text/template or
 // html/template ([Templates]), at the import, scoped to its package; a skip ([Skip]), a call or
 // method value of Skip, Skipf or SkipNow of package testing or of any interface, that a test makes
@@ -89,7 +89,7 @@ type Code struct {
 // name, scoped to the var; a func init of any file ([Init]), at its name, scoped to its
 // package's init functions, path.init; and, in the non-test files of every package but a package
 // main, an exported name without a doc comment whose first word is its name, directives aside
-// (GO-24, backlog qnadwkmr; [DocComment]), at its name, scoped to the declaration, path.Name or
+// (GO-24, spec ADR-0011; [DocComment]), at its name, scoped to the declaration, path.Name or
 // path.Type.Name: a function, a method whose receiver type is exported as written or as the type an
 // alias names, a type, whose comment may start with A, An or The, and each name of a const or var,
 // a spec without a doc comment of its own taking its declaration's, which in a parenthesised group

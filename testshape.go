@@ -16,7 +16,7 @@ var marker = regexp.MustCompile(`^//\s*(Arrange|Act|Assert)\b`)
 
 func (u testUnit) label() string { return "test " + u.decl.Name.Name }
 
-// shapeRefusals is the fixed test-shape default (backlog ecpe3kh3), which Load hands the loader to
+// shapeRefusals is the fixed test-shape default (spec ADR-0013), which Load hands the loader to
 // judge each configuration's module with: every test Tests() selects in the module's packages, its
 // markers ([AAAMarkers]), its Act ([OneAct]), and its Assert with what can end the test before it
 // ([Assertion]). Each refusal is file:line:col: detail [Rule], the file named as its syntax tree

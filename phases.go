@@ -11,7 +11,7 @@ import (
 // The phases of a test body (GO-32): the statements between its markers. The test-shape default
 // (shapeRefusals) judges the Act phase as [OneAct] and the Assert phase as [Assertion], both in
 // the bodies whose markers it judges as [AAAMarkers]; a body whose markers it refuses has no phases,
-// and its marker refusal alone is reported (backlog nr6ehqry).
+// and its marker refusal alone is reported (spec ADR-0013).
 
 // phaseBody is one body that holds the three markers: a test's own body, or that of one of its case
 // literals. ok is false when its markers are not each once and in order, so it has no phases.

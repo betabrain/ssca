@@ -9,7 +9,7 @@ import (
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
-// The skip default (backlog p2gq65hw): a skip in a test, or in a function of its module that the
+// The skip default (spec ADR-0011): a skip in a test, or in a function of its module that the
 // test calls or takes as a value, directly or not, or in the value a package-level var of the
 // module it uses is declared with; and every other skip written in the code the tests' binaries
 // hold.

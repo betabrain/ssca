@@ -11,7 +11,7 @@ import (
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
-// The modules loaded against one standard library (decision nehegqjq). A loaded module is kept
+// The modules loaded against one standard library (spec ADR-0004). A loaded module is kept
 // beside the standard library its type information was checked against, under its root and a
 // fingerprint of its files, and served to every Load of that root whose walk finds the same files
 // again. So a module is parsed and type-checked once per process while its files are unchanged,
