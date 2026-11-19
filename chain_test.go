@@ -8,7 +8,7 @@ import (
 	"d9s.ch/golang-stack/ssca"
 )
 
-func Test_p19b16vs_EmptySelectionFailsUnlessAllowed(t *testing.T) {
+func Test_ct1egmv470_EmptySelectionFailsUnlessAllowed(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
@@ -39,7 +39,7 @@ func Test_p19b16vs_EmptySelectionFailsUnlessAllowed(t *testing.T) {
 	}
 }
 
-func Test_njwtbsgm_RuleWithoutConditionFails(t *testing.T) {
+func Test_q2fkcc1wag_RuleWithoutConditionFails(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
@@ -54,7 +54,7 @@ func Test_njwtbsgm_RuleWithoutConditionFails(t *testing.T) {
 	})
 }
 
-func Test_g9svs9j8_InvalidArgumentsFailTheRule(t *testing.T) {
+func Test_qy5w8w02t6_InvalidArgumentsFailTheRule(t *testing.T) {
 	t.Parallel()
 	// NotImport("testing") alone would report the fixture's test files.
 	code := loaded(t, ssca.Module(selectFixture))
@@ -99,7 +99,7 @@ func Test_g9svs9j8_InvalidArgumentsFailTheRule(t *testing.T) {
 	}
 }
 
-func Test_v6r32ve6_MalformedImportPathPatternsAreInvalidArguments(t *testing.T) {
+func Test_eqzq8h64rg_MalformedImportPathPatternsAreInvalidArguments(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	cases := []struct {
@@ -139,7 +139,7 @@ func Test_v6r32ve6_MalformedImportPathPatternsAreInvalidArguments(t *testing.T) 
 	}
 }
 
-func Test_nxds8wsb_SelectionsAreValues(t *testing.T) {
+func Test_fr92f95vr0_SelectionsAreValues(t *testing.T) {
 	t.Parallel()
 	// Each rule under test shares its start with a sibling derived after it: a narrowed selection, a
 	// step down, a set operation, a further condition, a further invalid argument. Three steps of a
@@ -202,7 +202,7 @@ func Test_nxds8wsb_SelectionsAreValues(t *testing.T) {
 	}
 }
 
-func Test_rxzxzdmb_PhasesOfferOnlyTheirSteps(t *testing.T) {
+func Test_tx4mtz7yq3_PhasesOfferOnlyTheirSteps(t *testing.T) {
 	t.Parallel()
 	// Arrange: nothing, the declared API is read from ssca's own source.
 
@@ -238,7 +238,7 @@ func Test_rxzxzdmb_PhasesOfferOnlyTheirSteps(t *testing.T) {
 	}
 }
 
-func Test_v80rgyjq_ViolationsAreErrorfsInPositionOrder(t *testing.T) {
+func Test_bv4g9b3d43_ViolationsAreErrorfsInPositionOrder(t *testing.T) {
 	t.Parallel()
 	// Arrange: the conditions are chained against the order of their findings, and c.go uses
 	// time.Since before time.Now on one line, against the order of their texts.
@@ -258,7 +258,7 @@ func Test_v80rgyjq_ViolationsAreErrorfsInPositionOrder(t *testing.T) {
 	})
 }
 
-func Test_sparjatp_PositionsAreRelativeToTheTestDirectory(t *testing.T) {
+func Test_ea8b8pdg6q_PositionsAreRelativeToTheTestDirectory(t *testing.T) {
 	// Not parallel: it changes the directory the test runs in.
 	// Arrange
 	t.Chdir("testdata/report")
@@ -275,7 +275,7 @@ func Test_sparjatp_PositionsAreRelativeToTheTestDirectory(t *testing.T) {
 	})
 }
 
-func Test_ebhn5h02_ViolationsIgnoreLineDirectives(t *testing.T) {
+func Test_mvt5s05djg_ViolationsIgnoreLineDirectives(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/linedirective/a/Bad_Name.go starts with //line good.go:10, which would move
 	// its package clause to good.go:10 and its import to good.go:12.
@@ -292,7 +292,7 @@ func Test_ebhn5h02_ViolationsIgnoreLineDirectives(t *testing.T) {
 	})
 }
 
-func Test_kb2kw003_LoadErrorsIgnoreLineDirectives(t *testing.T) {
+func Test_mvt5s05djg_LoadErrorsIgnoreLineDirectives(t *testing.T) {
 	t.Parallel()
 	const goMod = "module broken\n\ngo 1.27\n"
 	cases := []struct {
@@ -322,7 +322,7 @@ func Test_kb2kw003_LoadErrorsIgnoreLineDirectives(t *testing.T) {
 	}
 }
 
-func Test_gqf3erze_ARuleReportsOnlyTheFirstReasonItProvesNothing(t *testing.T) {
+func Test_cwv0ns17s3_ARuleReportsOnlyTheFirstReasonItProvesNothing(t *testing.T) {
 	t.Parallel()
 	// Each rule has an empty selection and an At argument that matches nothing; the first has an
 	// invalid argument too, the first two no condition.
@@ -357,7 +357,7 @@ func Test_gqf3erze_ARuleReportsOnlyTheFirstReasonItProvesNothing(t *testing.T) {
 	}
 }
 
-func Test_ghw4g7y3_FailuresNameTheChainAsWritten(t *testing.T) {
+func Test_mpg8nak4v0_FailuresNameTheChainAsWritten(t *testing.T) {
 	t.Parallel()
 	// Every step of each kind, in a rule that ends in an invalid argument, so that its chain is named:
 	// the steps down, the selectors, each set operation with its operand's chain, AllowEmpty(), Must()
@@ -411,7 +411,7 @@ func Test_ghw4g7y3_FailuresNameTheChainAsWritten(t *testing.T) {
 	}
 }
 
-func Test_nn8b61by_CheckFailuresPointAtTheCaller(t *testing.T) {
+func Test_hw4ch05ffk_CheckFailuresPointAtTheCaller(t *testing.T) {
 	t.Parallel()
 	// Arrange: a rule of every kind that reports violations, and one that proves nothing.
 	rec := record(t)
@@ -439,7 +439,7 @@ func Test_nn8b61by_CheckFailuresPointAtTheCaller(t *testing.T) {
 	}
 }
 
-func Test_m2d9zs5d_PackagesAreReportedAtTheirFirstNonTestFile(t *testing.T) {
+func Test_pd5rw14ph6_PackagesAreReportedAtTheirFirstNonTestFile(t *testing.T) {
 	t.Parallel()
 	// Arrange: in testdata/positions, later holds z.go and a_test.go, which sorts before it;
 	// onlytests holds an in-package test file alone, xonly an external test file alone.
@@ -457,7 +457,7 @@ func Test_m2d9zs5d_PackagesAreReportedAtTheirFirstNonTestFile(t *testing.T) {
 	})
 }
 
-func Test_z0v8gjws_AnExternalTestPackageAloneIsNamedWithoutTest(t *testing.T) {
+func Test_j2k35tqnp4_AnExternalTestPackageAloneIsNamedWithoutTest(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/positions/xonly holds x_test.go of package xonly_test, and nothing else.
 	rec := record(t)
@@ -470,7 +470,7 @@ func Test_z0v8gjws_AnExternalTestPackageAloneIsNamedWithoutTest(t *testing.T) {
 	wantErrors(t, rec, nil)
 }
 
-func Test_q7b0aaky_SetOperationsRefuseSelectionsOfTwoLoads(t *testing.T) {
+func Test_z9fjcqkw7k_SetOperationsRefuseSelectionsOfTwoLoads(t *testing.T) {
 	t.Parallel()
 	// selects and positions are two modules; again is a second Load of testdata/select, written
 	// otherwise, which shares its cached load.
@@ -513,7 +513,7 @@ func Test_q7b0aaky_SetOperationsRefuseSelectionsOfTwoLoads(t *testing.T) {
 	}
 }
 
-func Test_zxgxnkkt_AllowEmptyCountsOnlyOnTheSelectionMustEnds(t *testing.T) {
+func Test_v3r4dcvext_AllowEmptyCountsOnlyOnTheSelectionMustEnds(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	const only = ", and only the selection Must() ends may be allowed to be empty"
@@ -549,7 +549,7 @@ func Test_zxgxnkkt_AllowEmptyCountsOnlyOnTheSelectionMustEnds(t *testing.T) {
 	}
 }
 
-func Test_nt4ggs24_TheArchitectureStepsCheckTheirArguments(t *testing.T) {
+func Test_k62sfzn0zd_TheArchitectureStepsCheckTheirArguments(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(kindsFixture))
 	const types = `ssca: Types().Implementing("").NotImplementing("os.File").Embedding("").NotEmbedding("sync.Nope").Implementing("kinds/gone.I").Embedding("Nope").Must().MatchName("^$"): `

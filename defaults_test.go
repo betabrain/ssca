@@ -6,10 +6,10 @@ import (
 	"d9s.ch/golang-stack/ssca"
 )
 
-// The defaults a Load can opt out of (backlog p2gq65hw), each on a module the test writes: refused
+// The defaults a Load can opt out of (spec ADR-0011), each on a module the test writes: refused
 // without an opt-out, and with one excused in its scope alone.
 
-func Test_g1crmva1_LoadRefusesImportsOfPlugin(t *testing.T) {
+func Test_cyszfsjvbv_LoadRefusesImportsOfPlugin(t *testing.T) {
 	t.Parallel()
 	const why = " imports plugin, which loads code no rule reads [Plugin]"
 	dir := writeModule(t, map[string]string{
@@ -45,7 +45,7 @@ func Test_g1crmva1_LoadRefusesImportsOfPlugin(t *testing.T) {
 	}
 }
 
-func Test_cqz69mgt_LoadRefusesImportsOfTheTemplatePackages(t *testing.T) {
+func Test_en7p3s9hf5_LoadRefusesImportsOfTheTemplatePackages(t *testing.T) {
 	t.Parallel()
 	const why = ", whose templates reach methods by name [Templates]"
 	dir := writeModule(t, map[string]string{
@@ -80,7 +80,7 @@ func Test_cqz69mgt_LoadRefusesImportsOfTheTemplatePackages(t *testing.T) {
 	}
 }
 
-func Test_wjb8k3xj_LoadRefusesFallthrough(t *testing.T) {
+func Test_czw1fbnysc_LoadRefusesFallthrough(t *testing.T) {
 	t.Parallel()
 	const why = ", which runs the next case without its condition [Fallthrough]"
 	dir := writeModule(t, map[string]string{
@@ -119,7 +119,7 @@ func Test_wjb8k3xj_LoadRefusesFallthrough(t *testing.T) {
 	}
 }
 
-func Test_ec6ejv7b_LoadRefusesNakedReturns(t *testing.T) {
+func Test_fysexy9dqj_LoadRefusesNakedReturns(t *testing.T) {
 	t.Parallel()
 	const why = ", which hides what it returns [NakedReturn]"
 	dir := writeModule(t, map[string]string{
@@ -157,7 +157,7 @@ func Test_ec6ejv7b_LoadRefusesNakedReturns(t *testing.T) {
 	}
 }
 
-func Test_xgchfdfs_LoadRefusesGotoOutsideTests(t *testing.T) {
+func Test_xxw3mvtnx5_LoadRefusesGotoOutsideTests(t *testing.T) {
 	t.Parallel()
 	const why = ", which jumps where the code's structure does not lead [Goto]"
 	dir := writeModule(t, map[string]string{
@@ -196,7 +196,7 @@ func Test_xgchfdfs_LoadRefusesGotoOutsideTests(t *testing.T) {
 	}
 }
 
-func Test_ahe5s6ya_AnOptOutWhoseScopeNamesNoPackageFailsTheLoad(t *testing.T) {
+func Test_t2vt1ha0gm_AnOptOutWhoseScopeNamesNoPackageFailsTheLoad(t *testing.T) {
 	t.Parallel()
 	// Arrange: x_test.go, the external test package's, declares init, which the last opt-out names
 	// by p_test; the others name a declaration for an import rule, a package of another module and

@@ -6,14 +6,13 @@ import (
 	"d9s.ch/golang-stack/ssca"
 )
 
-// Hollow tests that round 3 of the self-checking loop review passed (backlog p2y26eva, finding 9),
-// and round 4 of ssca's review (backlog v9a6z443), each read from a module of testdata/hollow: a
-// skip behind an interface, which Load refuses by its skip default (backlog p2gq65hw); and a goto
+// Hollow tests that reviews of ssca found passing, each read from a module of testdata/hollow: a
+// skip behind an interface, which Load refuses by its skip default (spec ADR-0011); and a goto
 // past the Assert, a recover a test can
 // defer, an Assert through a testing value that is not the test's own, a write of a testing value,
-// and a case helper that never runs its case, which Load refuses (backlog ecpe3kh3).
+// and a case helper that never runs its case, which Load refuses (spec ADR-0013).
 
-func Test_af343ayp_LoadSeesSkipsThroughInterfaces(t *testing.T) {
+func Test_ckzafqmjpx_LoadSeesSkipsThroughInterfaces(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/hollow/skips skips through an anonymous interface, a named one, a type
 	// parameter's constraint, and an interface whose method the module implements with a skip; its
@@ -31,7 +30,7 @@ func Test_af343ayp_LoadSeesSkipsThroughInterfaces(t *testing.T) {
 	})
 }
 
-func Test_x8kv6hy8_LoadRefusesGoto(t *testing.T) {
+func Test_cyt1yzhk53_LoadRefusesGoto(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/hollow/gotos jumps past the Act and the Assert in a test's body and in a
 	// subtest's; its last test has no goto.
@@ -46,7 +45,7 @@ func Test_x8kv6hy8_LoadRefusesGoto(t *testing.T) {
 	})
 }
 
-func Test_wrk2vq9p_LoadRefusesDeferredRecover(t *testing.T) {
+func Test_a6h1m678e2_LoadRefusesDeferredRecover(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/hollow/recovers defers a literal that recovers, parenthesised or not, and
 	// recover itself; it recovers in a function, a method, a var's literal, a returned literal, a
@@ -77,7 +76,7 @@ func Test_wrk2vq9p_LoadRefusesDeferredRecover(t *testing.T) {
 	})
 }
 
-func Test_p2bt20gj_LoadCountsOnlyTheTestsOwnTestingValue(t *testing.T) {
+func Test_gnsdf30mpw_LoadCountsOnlyTheTestsOwnTestingValue(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/hollow/values asserts through a testing.TB that drops failures: called,
 	// handed to a helper and given to a method expression. Its other tests assert through a
@@ -97,7 +96,7 @@ func Test_p2bt20gj_LoadCountsOnlyTheTestsOwnTestingValue(t *testing.T) {
 	})
 }
 
-func Test_e830qm9s_LoadRefusesEveryWriteOfATestingValue(t *testing.T) {
+func Test_h1khxa1jfj_LoadRefusesEveryWriteOfATestingValue(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/hollow/writes assigns t, assigns it by a range clause, takes its address,
 	// redeclares a case's t, and assigns a name bound to t and a package-level testing var; its
@@ -121,7 +120,7 @@ func Test_e830qm9s_LoadRefusesEveryWriteOfATestingValue(t *testing.T) {
 	})
 }
 
-func Test_r2v7mecm_CaseHelpersCallTheirBodyWithTheCasesOwnValue(t *testing.T) {
+func Test_mv8m9mh0vb_CaseHelpersCallTheirBodyWithTheCasesOwnValue(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/hollow/cases hands its literals to helpers that only name the body in a t.Run
 	// literal, call it on a testing value of their own, new, bound to a name or written into the

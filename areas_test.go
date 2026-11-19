@@ -46,7 +46,7 @@ func shopWith(code ssca.Code, implementer string, extra ...ssca.AreaSurface) ssc
 	return code.Areas(domain, persistence, http, cmd)
 }
 
-func Test_kk00716m_AreasRefuseReferencesOffTheSurfacesOpenToTheReferrer(t *testing.T) {
+func Test_er5mk1eas8_AreasRefuseReferencesOffTheSurfacesOpenToTheReferrer(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/areas/shop/bad", []string{
@@ -115,7 +115,7 @@ func refsUser() []string {
 	}
 }
 
-func Test_qart9nf9_EveryKindOfReferenceIsHeldToTheSurfaces(t *testing.T) {
+func Test_x5tm5t8s87_EveryKindOfReferenceIsHeldToTheSurfaces(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/refs"))
 	cases := []areaCase{
@@ -137,7 +137,7 @@ func Test_qart9nf9_EveryKindOfReferenceIsHeldToTheSurfaces(t *testing.T) {
 	}
 }
 
-func Test_jyv2k5fw_AReferencePassesThroughAnySurfaceOpenToIt(t *testing.T) {
+func Test_xbgyt5h713_AReferencePassesThroughAnySurfaceOpenToIt(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/refs"))
 	cases := []areaCase{
@@ -188,7 +188,7 @@ const (
 	nestedToolSecret = "ssca: testdata/areas/nested/tool/tool.go:10:35: area tool uses nested/config.Secret, which no surface of area config holds [Areas]"
 )
 
-func Test_q66rm03z_AReferenceNeedsASurfaceOfEveryAreaItEnters(t *testing.T) {
+func Test_mdjn5k9zfh_AReferenceNeedsASurfaceOfEveryAreaItEnters(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/nested"))
 	cases := []areaCase{
@@ -234,7 +234,7 @@ func config(code ssca.Code, public bool, names ...string) ssca.Areas {
 	return code.Areas(config, core, app, tool)
 }
 
-func Test_s9an7dvx_PublicGrantsASurfaceToEveryArea(t *testing.T) {
+func Test_qz9za96mn4_PublicGrantsASurfaceToEveryArea(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/nested"))
 	cases := []areaCase{
@@ -263,7 +263,7 @@ func Test_s9an7dvx_PublicGrantsASurfaceToEveryArea(t *testing.T) {
 	}
 }
 
-func Test_nt70qaps_SurfaceNamesHoldsTheNamedVarsAndConsts(t *testing.T) {
+func Test_exw5w148z3_SurfaceNamesHoldsTheNamedVarsAndConsts(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/nested"))
 	cases := []areaCase{
@@ -291,7 +291,7 @@ func Test_nt70qaps_SurfaceNamesHoldsTheNamedVarsAndConsts(t *testing.T) {
 	}
 }
 
-func Test_mts2t3d9_AreasJudgeEveryConfiguration(t *testing.T) {
+func Test_yj6ks13fs9_AreasJudgeEveryConfiguration(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/builds"), ssca.Build("linux/amd64"), ssca.Build("windows/amd64"))
 	cases := []areaCase{
@@ -322,7 +322,7 @@ func Test_mts2t3d9_AreasJudgeEveryConfiguration(t *testing.T) {
 // In testdata/areas/shop/good, which the invalid arguments are declared on.
 const shopGood = "./testdata/areas/shop/good"
 
-func Test_vv7ny9dh_AreasCheckTheirArguments(t *testing.T) {
+func Test_gz56vjn2x2_AreasCheckTheirArguments(t *testing.T) {
 	t.Parallel()
 	other := loaded(t, ssca.Module("./testdata/areas/nested"))
 	http := func(code ssca.Code) ssca.Area { return code.Area("http", code.Packages().At("shop/http")) }
@@ -382,7 +382,7 @@ func Test_vv7ny9dh_AreasCheckTheirArguments(t *testing.T) {
 	}
 }
 
-func Test_az2ysna7_AreasNestAsATree(t *testing.T) {
+func Test_xe8bww3c1g_AreasNestAsATree(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(shopGood))
 	cases := []areaCase{
@@ -437,7 +437,7 @@ func one(build func(code ssca.Code) ssca.AreaSurface) func(code ssca.Code) []ssc
 	return func(code ssca.Code) []ssca.AreaSurface { return []ssca.AreaSurface{build(code)} }
 }
 
-func Test_hhv3m42g_SurfacesCheckTheirArguments(t *testing.T) {
+func Test_kt7tx2wdtg_SurfacesCheckTheirArguments(t *testing.T) {
 	t.Parallel()
 	other := loaded(t, ssca.Module("./testdata/areas/nested"))
 	const prefix = "ssca: Areas(http, domain): "
@@ -539,7 +539,7 @@ func spans(code ssca.Code) ssca.Areas {
 	return code.Areas(core, trace, app, config, tool)
 }
 
-func Test_vmyp9h4a_AreasAndSurfacesAreValues(t *testing.T) {
+func Test_jskj69v9zf_AreasAndSurfacesAreValues(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/nested"))
 	cases := []areaCase{
@@ -579,7 +579,7 @@ func rest(catchAll bool) func(code ssca.Code) ssca.Areas {
 	}
 }
 
-func Test_ws0h3sbx_EveryPackageLiesInAnArea(t *testing.T) {
+func Test_q8jq7xcevj_EveryPackageLiesInAnArea(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/shop/rest"))
 	cases := []areaCase{

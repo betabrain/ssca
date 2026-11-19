@@ -10,11 +10,11 @@ import (
 	"testing"
 )
 
-// The modules a standard library keeps (decision nehegqjq, cache.go), tested in the package: each
+// The modules a standard library keeps (spec ADR-0004, cache.go), tested in the package: each
 // test but the last hands the loader a standard library of its own, so that it alone holds the
 // modules the test loads.
 
-func Test_frzy6eb0_ASecondLoadOfAnUnchangedModuleTakesTheFirstOnesLoad(t *testing.T) {
+func Test_nevrw8tgk6_ASecondLoadOfAnUnchangedModuleTakesTheFirstOnesLoad(t *testing.T) {
 	t.Parallel()
 	// Arrange: a fresh standard library, and the module loaded once against it.
 	std := newStdlib(hostContext(), os.DirFS(build.Default.GOROOT))
@@ -35,7 +35,7 @@ func Test_frzy6eb0_ASecondLoadOfAnUnchangedModuleTakesTheFirstOnesLoad(t *testin
 	}
 }
 
-func Test_x3rgng0v_LoadsOfOneKeyAtOnceRunOneLoad(t *testing.T) {
+func Test_yavjncm8d2_LoadsOfOneKeyAtOnceRunOneLoad(t *testing.T) {
 	t.Parallel()
 	// Arrange: a fresh standard library, and a load that counts its runs and fails with a value of
 	// its own, which every Load of the key should get.
@@ -61,7 +61,7 @@ func Test_x3rgng0v_LoadsOfOneKeyAtOnceRunOneLoad(t *testing.T) {
 	}
 }
 
-func Test_gn1a0skn_AFailedLoadIsKeptUnderItsKey(t *testing.T) {
+func Test_snxjaxmmze_AFailedLoadIsKeptUnderItsKey(t *testing.T) {
 	t.Parallel()
 	// Arrange: a fresh standard library holding a load of the key that failed.
 	std := newStdlib(hostContext(), os.DirFS(build.Default.GOROOT))
@@ -82,7 +82,7 @@ func Test_gn1a0skn_AFailedLoadIsKeptUnderItsKey(t *testing.T) {
 	}
 }
 
-func Test_c7t85sjq_ALoadBelowTheRootTakesTheLoadOfTheRoot(t *testing.T) {
+func Test_b416yfk33k_ALoadBelowTheRootTakesTheLoadOfTheRoot(t *testing.T) {
 	// Not parallel: it changes the directory the test runs in.
 	// Arrange: a fresh standard library, testdata/load/tree loaded by its root from here, and the
 	// test then in a directory below the root.
@@ -104,7 +104,7 @@ func Test_c7t85sjq_ALoadBelowTheRootTakesTheLoadOfTheRoot(t *testing.T) {
 	}
 }
 
-func Test_wbfm9ts6_LoadKeepsTheModuleBesideTheHostsStandardLibrary(t *testing.T) {
+func Test_w99nye80sy_LoadKeepsTheModuleBesideTheHostsStandardLibrary(t *testing.T) {
 	t.Parallel()
 	// Arrange: the module's root as the cache names it.
 	root, err := filepath.Abs(stringsModule)

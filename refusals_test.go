@@ -8,7 +8,7 @@ import (
 	"d9s.ch/golang-stack/ssca"
 )
 
-// The fixed refusals of what could circumvent ssca's rules (backlog w4bt9vx2): each is a problem of
+// The fixed refusals of what could circumvent ssca's rules (spec ADR-0012): each is a problem of
 // Load's error, file:line:col: detail [Rule]. A module written to a temporary directory is named
 // relative to the test's, so its problems are compared by their ends.
 
@@ -20,7 +20,7 @@ const (
 	byName      = ", a call through reflect that no reference shows [ReflectByName]"
 )
 
-func Test_gv08z736_LoadRefusesAssembly(t *testing.T) {
+func Test_f86m9mc7f7_LoadRefusesAssembly(t *testing.T) {
 	t.Parallel()
 	// Arrange: beside a.go, assembly for amd64, for arm64 by the capital .S and in .sx, each refused
 	// whatever the host; one go build ignores by its name, and one in a directory without Go files.
@@ -36,7 +36,7 @@ func Test_gv08z736_LoadRefusesAssembly(t *testing.T) {
 	wantProblemsEndingIn(t, err, []string{"/asm_amd64.s:1:1" + assembly, "/b_arm64.S:1:1" + assembly, "/c.sx:1:1" + assembly})
 }
 
-func Test_xe2qxkcd_LoadRefusesOtherSourcesGoBuildHandsToAnotherTool(t *testing.T) {
+func Test_ftyvbftf39_LoadRefusesOtherSourcesGoBuildHandsToAnotherTool(t *testing.T) {
 	t.Parallel()
 	// Arrange: beside a.go, a file of each extension go build hands to a tool other than the
 	// assembler; one go build ignores by its name, and two files that are no source. Each is named after its extension, and .F, which a case-insensitive file system tells from .f
@@ -61,7 +61,7 @@ func Test_xe2qxkcd_LoadRefusesOtherSourcesGoBuildHandsToAnotherTool(t *testing.T
 	wantProblemsEndingIn(t, err, want)
 }
 
-func Test_zcj48yjm_LoadRefusesLinkname(t *testing.T) {
+func Test_ye2tt6sza1_LoadRefusesLinkname(t *testing.T) {
 	t.Parallel()
 	// Arrange: //go:linkname above a function, after a tab in a test file, alone in an external
 	// test file and inside a function body; two comments that only resemble it.
@@ -80,7 +80,7 @@ func Test_zcj48yjm_LoadRefusesLinkname(t *testing.T) {
 	wantProblemsEndingIn(t, err, []string{"/a.go:3:1" + linkname, "/a_test.go:5:1" + linkname, "/b.go:4:2" + linkname, "/x_test.go:3:1" + linkname})
 }
 
-func Test_dvn48zvj_LoadRefusesImportsOfUnsafe(t *testing.T) {
+func Test_y3j1pdkqky_LoadRefusesImportsOfUnsafe(t *testing.T) {
 	t.Parallel()
 	// Arrange: unsafe imported by name, blank, renamed, by a dot in a test file and blank in an
 	// external test file; a.go also holds a type error.
@@ -103,7 +103,7 @@ func Test_dvn48zvj_LoadRefusesImportsOfUnsafe(t *testing.T) {
 	})
 }
 
-func Test_dk959mw3_LoadRefusesCallsThroughReflectByName(t *testing.T) {
+func Test_qp1kcft03e_LoadRefusesCallsThroughReflectByName(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/load/reflect reaches methods through reflect by name: chained, as a method
 	// expression and a method value, through reflect.Type, promoted from an embedded reflect.Value,
@@ -135,7 +135,7 @@ func Test_dk959mw3_LoadRefusesCallsThroughReflectByName(t *testing.T) {
 	}
 }
 
-func Test_ez98bn8c_LoadRefusesInterfaceMethodsAReflectValueCanStandBehind(t *testing.T) {
+func Test_x6ht18wjq4_LoadRefusesInterfaceMethodsAReflectValueCanStandBehind(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/load/reflectiface calls through an interface with (reflect.Value).Call's
 	// name and signature, directly and as an embedded interface's, through a constraint with
@@ -158,7 +158,7 @@ func Test_ez98bn8c_LoadRefusesInterfaceMethodsAReflectValueCanStandBehind(t *tes
 	}
 }
 
-func Test_xv3t4k50_LoadListsARefusalOnceNamingNoConfiguration(t *testing.T) {
+func Test_dcpzzyadjg_LoadListsARefusalOnceNamingNoConfiguration(t *testing.T) {
 	t.Parallel()
 	// Arrange: a.go, which both configurations read, imports unsafe; x_linux.go, which linux alone
 	// builds, holds a type error.

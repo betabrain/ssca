@@ -76,9 +76,9 @@ func loaded(t testing.TB, options ...ssca.Option) ssca.Code {
 }
 
 // cacheOptOut is ssca's one opt-out of its own defaults: internal/load's stdlibs, the standard
-// library and the modules loaded against it, the one package-level var decision nehegqjq allows.
+// library and the modules loaded against it, the one package-level var spec ADR-0004 allows.
 func cacheOptOut() ssca.Option {
-	return ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq")
+	return ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "spec ADR-0004")
 }
 
 // own loads ssca itself, with its one opt-out, and fails the test on an error.

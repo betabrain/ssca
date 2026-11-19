@@ -6,7 +6,7 @@ import (
 	"d9s.ch/golang-stack/ssca"
 )
 
-func Test_ya9qxgzn_ExportExactlyPinsTopLevelNames(t *testing.T) {
+func Test_ta0apbnrv8_ExportExactlyPinsTopLevelNames(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name    string
@@ -39,7 +39,7 @@ func Test_ya9qxgzn_ExportExactlyPinsTopLevelNames(t *testing.T) {
 	}
 }
 
-func Test_w6ab7vpa_ExportExactlyPinsDeclaredMembersOfExportedTypes(t *testing.T) {
+func Test_whwkmcz2wp_ExportExactlyPinsDeclaredMembersOfExportedTypes(t *testing.T) {
 	t.Parallel()
 	// The members fixture embeds exported types alone: Base, the generic List and Pair, and
 	// fmt.Stringer, whose members are pinned where they are declared.
@@ -78,7 +78,7 @@ func Test_w6ab7vpa_ExportExactlyPinsDeclaredMembersOfExportedTypes(t *testing.T)
 	}
 }
 
-func Test_p5retkcn_ExportExactlyNamesDeclaredMethodsOfEveryReceiverForm(t *testing.T) {
+func Test_whwkmcz2wp_ExportExactlyNamesDeclaredMethodsOfEveryReceiverForm(t *testing.T) {
 	t.Parallel()
 	// Arrange: receivers in parentheses, which gofmt would remove from a fixture, and of a type with
 	// two type parameters.
@@ -98,7 +98,7 @@ func Test_p5retkcn_ExportExactlyNamesDeclaredMethodsOfEveryReceiverForm(t *testi
 	wantErrors(t, rec, nil)
 }
 
-func Test_kq6xfs75_ExportExactlyPinsMembersPromotedFromUnexportedTypes(t *testing.T) {
+func Test_sye6227b7j_ExportExactlyPinsMembersPromotedFromUnexportedTypes(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/promoted's Box embeds inner, which embeds deep, beside *other and the
 	// exported Base; Shape embeds the unexported interface sizer. The list names what each type
@@ -120,7 +120,7 @@ func Test_kq6xfs75_ExportExactlyPinsMembersPromotedFromUnexportedTypes(t *testin
 	})
 }
 
-func Test_f15gehks_ExportExactlyPinsMethodsOfEmbeddedUnexportedInterfaces(t *testing.T) {
+func Test_t65bw5fef2_ExportExactlyPinsMethodsOfEmbeddedUnexportedInterfaces(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/promotediface's S embeds the unexported interface impl, which declares Do
 	// and embeds io.Closer, and U embeds it through inner. The list names the two types alone.
@@ -137,7 +137,7 @@ func Test_f15gehks_ExportExactlyPinsMethodsOfEmbeddedUnexportedInterfaces(t *tes
 	})
 }
 
-func Test_zt04he09_ExportExactlyPinsMembersOfReachedUnexportedTypes(t *testing.T) {
+func Test_s2bjjr9gck_ExportExactlyPinsMembersOfReachedUnexportedTypes(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/reached's New returns *impl, whose exported field has the type part; the
 	// exported Var holds *kept in a map of slices; Held reaches arg as a type argument, Lanes lane
@@ -167,7 +167,7 @@ func Test_zt04he09_ExportExactlyPinsMembersOfReachedUnexportedTypes(t *testing.T
 	})
 }
 
-func Test_w18wjhpd_ExportExactlyReadsThePackageWithoutItsTestFiles(t *testing.T) {
+func Test_mz9m3gbtr3_ExportExactlyReadsThePackageWithoutItsTestFiles(t *testing.T) {
 	t.Parallel()
 	// Arrange: export_test.go declares methods on the package's types: Peek, whose result is the
 	// unexported hidden; Debug on the unexported inner that Pub embeds; and Name on Pub, which would
@@ -189,7 +189,7 @@ func Test_w18wjhpd_ExportExactlyReadsThePackageWithoutItsTestFiles(t *testing.T)
 	wantErrors(t, rec, nil)
 }
 
-func Test_xx09j5mk_ExportExactlyRejectsInvalidNamesButNotUnexportedTypes(t *testing.T) {
+func Test_xxj27pqzyw_ExportExactlyRejectsInvalidNamesButNotUnexportedTypes(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
@@ -215,7 +215,7 @@ func Test_xx09j5mk_ExportExactlyRejectsInvalidNamesButNotUnexportedTypes(t *test
 	})
 }
 
-func Test_k9zmyj3z_ExportExactlyPinsMethodsPromotedFromEmbeddedDefinedTypes(t *testing.T) {
+func Test_sye6227b7j_ExportExactlyPinsMethodsPromotedFromEmbeddedDefinedTypes(t *testing.T) {
 	t.Parallel()
 	// Arrange: S embeds counter, a type defined over int, and P a pointer to it; counter's method
 	// Inc is theirs.
@@ -237,7 +237,7 @@ func Test_k9zmyj3z_ExportExactlyPinsMethodsPromotedFromEmbeddedDefinedTypes(t *t
 	})
 }
 
-func Test_yzyr9kd3_ExportExactlyNamesMethodsOfAliasReceivers(t *testing.T) {
+func Test_whwkmcz2wp_ExportExactlyNamesMethodsOfAliasReceivers(t *testing.T) {
 	t.Parallel()
 	// Arrange: T's methods are declared on alias, an unexported alias of it, by value and by pointer.
 	rec := record(t)
@@ -255,7 +255,7 @@ func Test_yzyr9kd3_ExportExactlyNamesMethodsOfAliasReceivers(t *testing.T) {
 	wantErrorsEndingIn(t, rec, nil)
 }
 
-func Test_rc2sqpvb_ExportExactlyPinsMembersReachedThroughConstraints(t *testing.T) {
+func Test_s2bjjr9gck_ExportExactlyPinsMembersReachedThroughConstraints(t *testing.T) {
 	t.Parallel()
 	// Arrange: Run's type parameter is constrained by the unexported interface doer, and Box's by a
 	// union whose terms name the unexported small.
@@ -278,7 +278,7 @@ func Test_rc2sqpvb_ExportExactlyPinsMembersReachedThroughConstraints(t *testing.
 	})
 }
 
-func Test_dapg7smb_ExportExactlyPinsTheFieldsOfAnExportedVarsStruct(t *testing.T) {
+func Test_hejb56fz6s_ExportExactlyPinsTheFieldsOfAnExportedVarsStruct(t *testing.T) {
 	t.Parallel()
 	// Arrange: Config is declared with an unnamed struct, which embeds the unexported impl; Ptr points
 	// to one.
@@ -302,7 +302,7 @@ func Test_dapg7smb_ExportExactlyPinsTheFieldsOfAnExportedVarsStruct(t *testing.T
 	})
 }
 
-func Test_z40kt9e2_ExportExactlyPinsMembersOfDefinedTypesWhereTheirTypeIsDeclared(t *testing.T) {
+func Test_ab2rpr9xne_ExportExactlyPinsMembersOfDefinedTypesWhereTheirTypeIsDeclared(t *testing.T) {
 	t.Parallel()
 	// Arrange: T2 is defined over the exported T1, which pins what it gains from impl; T3 over the
 	// unexported inner and C over the unexported interface closer, which nothing else pins.

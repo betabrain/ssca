@@ -10,7 +10,7 @@ import (
 // and inside/http/admin on both sides; in bad, others in inside/store and in inside/httpx, whose
 // path only starts with http's.
 
-func Test_swpp1n25_FuncsBeInsideReportsFunctionsOutsideThePaths(t *testing.T) {
+func Test_dgfb4fa1xm_FuncsBeInsideReportsFunctionsOutsideThePaths(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/inside/bad", []string{
@@ -34,7 +34,7 @@ func Test_swpp1n25_FuncsBeInsideReportsFunctionsOutsideThePaths(t *testing.T) {
 	}
 }
 
-func Test_ngfmcp3q_TypesBeInsideReportsTypesOutsideThePaths(t *testing.T) {
+func Test_dgfb4fa1xm_TypesBeInsideReportsTypesOutsideThePaths(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/inside/bad", []string{
@@ -59,7 +59,7 @@ func Test_ngfmcp3q_TypesBeInsideReportsTypesOutsideThePaths(t *testing.T) {
 	}
 }
 
-func Test_yw5dqj60_BeInsideTheModuleHoldsEveryUnitAndAPathOfNoPackageFails(t *testing.T) {
+func Test_g3n9qpvfg2_BeInsideTheModuleHoldsEveryUnitAndAPathOfNoPackageFails(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/conditions/inside/bad"))
 	const none = `" matches no package of the module, and a rule that names what it does not find proves less than it says`

@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-// The standard-library cache (decision nehegqjq), tested in the package: a test hands the loader a
+// The standard-library cache (spec ADR-0004), tested in the package: a test hands the loader a
 // GOROOT file system of its own, which counts what is opened, and caches that no other test shares.
 // Module directories are relative to this directory, where go test runs.
 
@@ -24,7 +24,7 @@ import (
 // test files.
 const stringsModule = "../../testdata/load/prefix"
 
-func Test_gnmqewhd_SecondLoadOpensNoFileUnderGoroot(t *testing.T) {
+func Test_m4qa3rnaex_SecondLoadOpensNoFileUnderGoroot(t *testing.T) {
 	t.Parallel()
 	// Arrange: a fresh cache over a counting GOROOT, warmed by one Load.
 	goroot := countingGoroot()
@@ -45,7 +45,7 @@ func Test_gnmqewhd_SecondLoadOpensNoFileUnderGoroot(t *testing.T) {
 	}
 }
 
-func Test_zqrxyaca_GoBuildOpensNoTestFileUnderGoroot(t *testing.T) {
+func Test_k4fwp83sq5_GoBuildOpensNoTestFileUnderGoroot(t *testing.T) {
 	t.Parallel()
 	// Arrange: a fresh cache over a counting GOROOT.
 	goroot := countingGoroot()
@@ -64,7 +64,7 @@ func Test_zqrxyaca_GoBuildOpensNoTestFileUnderGoroot(t *testing.T) {
 	}
 }
 
-func Test_d9afpvqh_ImportOnlyGorootVendorsFails(t *testing.T) {
+func Test_p7j2nfagme_ImportOnlyGorootVendorsFails(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
@@ -108,7 +108,7 @@ func Test_d9afpvqh_ImportOnlyGorootVendorsFails(t *testing.T) {
 	}
 }
 
-func Test_bm8g0nn3_WarmCacheLoadsEveryFixtureAsAFreshOne(t *testing.T) {
+func Test_j37qp3qn1p_WarmCacheLoadsEveryFixtureAsAFreshOne(t *testing.T) {
 	t.Parallel()
 	// Arrange: every fixture module, each loaded with a fresh cache, and an order drawn from a
 	// seeded source for one cache that each Load leaves warmer.
@@ -129,7 +129,7 @@ func Test_bm8g0nn3_WarmCacheLoadsEveryFixtureAsAFreshOne(t *testing.T) {
 	}
 }
 
-func Test_c4t8gsq1_LoadsAtOnceShareOneCache(t *testing.T) {
+func Test_q4pfgxjp0r_LoadsAtOnceShareOneCache(t *testing.T) {
 	t.Parallel()
 	// Arrange: every fixture module, each loaded with a fresh cache, and one fresh cache for all.
 	fixtures := fixtureModules(t)
@@ -147,7 +147,7 @@ func Test_c4t8gsq1_LoadsAtOnceShareOneCache(t *testing.T) {
 	}
 }
 
-func Test_axabpry3_LoadFillsTheProcessWideCache(t *testing.T) {
+func Test_kdb7c3q77z_LoadFillsTheProcessWideCache(t *testing.T) {
 	t.Parallel()
 	// Arrange: nothing; Load takes the cache of the host's configuration, which every Load of this
 	// process shares.

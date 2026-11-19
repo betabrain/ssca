@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-// The loads of several build configurations (backlog xefn5y8g): each kept beside its
+// The loads of several build configurations (spec ADR-0008): each kept beside its
 // configuration's standard library, and taken again whatever the order they are declared in.
 
-func Test_ns3nby5f_LoadKeepsTheModuleBesideEachConfigurationsStandardLibrary(t *testing.T) {
+func Test_xhzcvfm6ra_LoadKeepsTheModuleBesideEachConfigurationsStandardLibrary(t *testing.T) {
 	t.Parallel()
 	// Arrange: the module's root as the cache names it, and two configurations.
 	root, rootErr := filepath.Abs(stringsModule)
@@ -32,7 +32,7 @@ func Test_ns3nby5f_LoadKeepsTheModuleBesideEachConfigurationsStandardLibrary(t *
 	}
 }
 
-func Test_r9gbwqf3_TheSameConfigurationsInAnotherOrderTakeTheSameLoads(t *testing.T) {
+func Test_dtjkk4mhs9_TheSameConfigurationsInAnotherOrderTakeTheSameLoads(t *testing.T) {
 	t.Parallel()
 	// Arrange: a fresh shelf, and the module loaded on it for two configurations.
 	linux, linuxErr := NewConfig("linux/amd64", nil)

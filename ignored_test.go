@@ -6,11 +6,11 @@ import (
 	"d9s.ch/golang-stack/ssca"
 )
 
-// The opt-out of a generator script's refusal (backlog cnfh94z7): a file behind //go:build ignore,
+// The opt-out of a generator script's refusal (spec ADR-0014): a file behind //go:build ignore,
 // which no declared configuration builds, is refused as every unbuilt file is, and an opt-out of
-// Ignored names it by its package's import path joined with its name (backlog d08etx4b).
+// Ignored names it by its package's import path joined with its name (spec ADR-0014).
 
-func Test_qf1g8etz_OptOutOfIgnoredExcusesOneGeneratorScript(t *testing.T) {
+func Test_da137vcntw_OptOutOfIgnoredExcusesOneGeneratorScript(t *testing.T) {
 	t.Parallel()
 	const gen = "//go:build ignore\n\npackage main\n\nvar tables = map[string]int{}\n\nfunc main() { tables[\"x\"] = 1 }\n"
 	dir := writeModule(t, map[string]string{
@@ -48,7 +48,7 @@ func Test_qf1g8etz_OptOutOfIgnoredExcusesOneGeneratorScript(t *testing.T) {
 	}
 }
 
-func Test_j5pnsx31_AnOptOutOfIgnoredIsStaleWithoutTheConstraintOrWhenBuilt(t *testing.T) {
+func Test_pxstpw8dmz_AnOptOutOfIgnoredIsStaleWithoutTheConstraintOrWhenBuilt(t *testing.T) {
 	t.Parallel()
 	dir := writeModule(t, map[string]string{
 		"go.mod": goMod, "a.go": "package m\n", "gen.go": "//go:build ignore\n\npackage m\n",
@@ -87,7 +87,7 @@ func Test_j5pnsx31_AnOptOutOfIgnoredIsStaleWithoutTheConstraintOrWhenBuilt(t *te
 	}
 }
 
-func Test_rx5jfbhe_AnOptOutOfIgnoredNamingNoFileOfTheModuleFailsTheLoad(t *testing.T) {
+func Test_zd0kk22kre_AnOptOutOfIgnoredNamingNoFileOfTheModuleFailsTheLoad(t *testing.T) {
 	t.Parallel()
 	// Arrange: tool/gen.go, which the last opt-out names, behind //go:build ignore, and two more
 	// scripts in directories the walk does not list, testdata and a nested module.

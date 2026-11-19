@@ -37,7 +37,7 @@ const (
 	closedEach    = "ssca: testdata/areas/closed/api/api.go:34:6: surface funcs of area api is not closed: closed/api.Each reaches closed/api.Constraint, which no surface open to its users holds [Areas]"
 )
 
-func Test_fgq63cpa_SurfacesAreClosed(t *testing.T) {
+func Test_a74fx1gxrm_SurfacesAreClosed(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/closed"))
 	cases := []areaCase{
@@ -66,7 +66,7 @@ func port(by string) func(code ssca.Code) ssca.Areas {
 	return func(code ssca.Code) ssca.Areas { return shopWith(code, by) }
 }
 
-func Test_p9s97a2s_ImplementedByRequiresAnImplementation(t *testing.T) {
+func Test_z81epxc2tt_ImplementedByRequiresAnImplementation(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(shopGood))
 	cases := []areaCase{
@@ -91,7 +91,7 @@ func Test_p9s97a2s_ImplementedByRequiresAnImplementation(t *testing.T) {
 	}
 }
 
-func Test_xkszty2g_ImplementedByChecksItsArguments(t *testing.T) {
+func Test_nbjartby1s_ImplementedByChecksItsArguments(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(shopGood))
 	const prefix = "ssca: Areas(domain, persistence, http, cmd): "
@@ -130,7 +130,7 @@ func inner(code ssca.Code, grant func(s ssca.AreaSurface) ssca.AreaSurface) ssca
 	return code.Areas(portArea, x, y)
 }
 
-func Test_nxcnzhah_ASurfaceUnderInternalIsImportableByItsUsers(t *testing.T) {
+func Test_zfg4ppfzfk_ASurfaceUnderInternalIsImportableByItsUsers(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/inner"))
 	const refused = "ssca: Areas(port, x, y): surface port of area port: package inner/x/internal/port lies under inner/x/internal, " +

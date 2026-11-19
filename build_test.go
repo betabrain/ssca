@@ -7,7 +7,7 @@ import (
 	"d9s.ch/golang-stack/ssca"
 )
 
-// The build configurations a Load declares (backlog xefn5y8g): each type-checked on its own, the
+// The build configurations a Load declares (spec ADR-0008): each type-checked on its own, the
 // union judged, and a file none builds refused. The modules are written to a temporary directory,
 // so the problems are compared by their ends.
 
@@ -17,7 +17,7 @@ const (
 	notInt  = `cannot use "s" (untyped string constant) as int value in variable declaration`
 )
 
-func Test_e9f3pha1_LoadWithoutBuildLoadsForTheHost(t *testing.T) {
+func Test_wfq2e7jwn5_LoadWithoutBuildLoadsForTheHost(t *testing.T) {
 	t.Parallel()
 	// Arrange: a file built only for the host's GOOS and GOARCH, holding a type error that shows it
 	// is type-checked, and one built only for plan9, which no test host is.
@@ -31,7 +31,7 @@ func Test_e9f3pha1_LoadWithoutBuildLoadsForTheHost(t *testing.T) {
 	wantProblemsEndingIn(t, err, []string{"/" + host + ":3:13: " + notInt, "/b_plan9.go" + unbuilt})
 }
 
-func Test_saxqs03p_DeclaredConfigurationsReplaceTheHosts(t *testing.T) {
+func Test_yeweks7pdq_DeclaredConfigurationsReplaceTheHosts(t *testing.T) {
 	t.Parallel()
 	// Arrange: files for plan9, linux and darwin, one of which every test host builds.
 	dir := writeModule(t, map[string]string{
@@ -45,7 +45,7 @@ func Test_saxqs03p_DeclaredConfigurationsReplaceTheHosts(t *testing.T) {
 	wantProblemsEndingIn(t, err, []string{"/a_darwin.go" + unbuilt, "/a_linux.go" + unbuilt})
 }
 
-func Test_xpm80br9_RulesJudgeTheUnionOfTheConfigurations(t *testing.T) {
+func Test_p1gcns9twm_RulesJudgeTheUnionOfTheConfigurations(t *testing.T) {
 	t.Parallel()
 	// Arrange: a.go, which both configurations build, and a file for each.
 	dir := writeModule(t, map[string]string{
@@ -67,7 +67,7 @@ func Test_xpm80br9_RulesJudgeTheUnionOfTheConfigurations(t *testing.T) {
 	})
 }
 
-func Test_f5pampfa_BuildSetsItsTags(t *testing.T) {
+func Test_vwze5v3j9k_BuildSetsItsTags(t *testing.T) {
 	t.Parallel()
 	dir := writeModule(t, map[string]string{
 		"go.mod": goMod, "a.go": "package m\n",
@@ -96,7 +96,7 @@ func Test_f5pampfa_BuildSetsItsTags(t *testing.T) {
 	}
 }
 
-func Test_d30y1ghk_AProblemNamesTheConfigurationsThatFoundIt(t *testing.T) {
+func Test_ms5pzw2674_AProblemNamesTheConfigurationsThatFoundIt(t *testing.T) {
 	t.Parallel()
 	// Arrange: a type error in a.go, which both configurations build, and one in x_linux.go.
 	dir := writeModule(t, map[string]string{
@@ -114,7 +114,7 @@ func Test_d30y1ghk_AProblemNamesTheConfigurationsThatFoundIt(t *testing.T) {
 	})
 }
 
-func Test_g4886nxp_LoadRefusesAnInvalidOrRepeatedBuild(t *testing.T) {
+func Test_hwk7r60vrd_LoadRefusesAnInvalidOrRepeatedBuild(t *testing.T) {
 	t.Parallel()
 	const call = `ssca: Load(Module("testdata/missing"), `
 	const target = ` is no target the Go release lists: want GOOS/GOARCH as go tool dist list lists them, such as linux/amd64`
@@ -159,7 +159,7 @@ func Test_g4886nxp_LoadRefusesAnInvalidOrRepeatedBuild(t *testing.T) {
 	}
 }
 
-func Test_wphttrnv_LoadsProblemsAreSortedByPosition(t *testing.T) {
+func Test_nnq4ex6wqp_LoadsProblemsAreSortedByPosition(t *testing.T) {
 	t.Parallel()
 	// Arrange: package m/b, which m imports and so is type-checked first, holds a type error, as do
 	// m's a.go; a_plan9.go is refused.
@@ -177,7 +177,7 @@ func Test_wphttrnv_LoadsProblemsAreSortedByPosition(t *testing.T) {
 	wantProblemsEndingIn(t, err, []string{"/a.go:5:13: " + notInt, "/a_plan9.go" + unbuilt, "/b/b.go:3:13: " + notInt})
 }
 
-func Test_c42k7j2k_ExportExactlyReadsTheUnionOfTheConfigurations(t *testing.T) {
+func Test_c6pthv2zzt_ExportExactlyReadsTheUnionOfTheConfigurations(t *testing.T) {
 	t.Parallel()
 	// Arrange: A exported by a.go, L by x_linux.go alone.
 	dir := writeModule(t, map[string]string{
@@ -194,7 +194,7 @@ func Test_c42k7j2k_ExportExactlyReadsTheUnionOfTheConfigurations(t *testing.T) {
 	wantErrorsEndingIn(t, rec, []string{"/a.go:1:1: package m: does not export Z, which is listed [ExportExactly]"})
 }
 
-func Test_zr8qh2b7_AnOptOutOfOneConfigurationsVarIsNotStale(t *testing.T) {
+func Test_p6vyezkwg5_AnOptOutOfOneConfigurationsVarIsNotStale(t *testing.T) {
 	t.Parallel()
 	// Arrange: the var cache, which x_linux.go alone declares, opted out of PackageVar.
 	dir := writeModule(t, map[string]string{
@@ -211,7 +211,7 @@ func Test_zr8qh2b7_AnOptOutOfOneConfigurationsVarIsNotStale(t *testing.T) {
 	wantProblems(t, err, nil)
 }
 
-func Test_f4h4vnqp_AnOptOutOfOneConfigurationsSkipIsNotStale(t *testing.T) {
+func Test_p6vyezkwg5_AnOptOutOfOneConfigurationsSkipIsNotStale(t *testing.T) {
 	t.Parallel()
 	// Arrange: the helper skip and the test that calls it, both of x_linux_test.go, which darwin
 	// leaves out; skip is opted out of Skip.

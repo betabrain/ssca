@@ -15,7 +15,7 @@ type fixtureCase struct {
 	want   []string
 }
 
-func Test_ek55j255_PackagesNotImportReportsForbiddenImports(t *testing.T) {
+func Test_wg4dqpvxkm_PackagesNotImportReportsForbiddenImports(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/notimport/bad", []string{
@@ -40,7 +40,7 @@ func Test_ek55j255_PackagesNotImportReportsForbiddenImports(t *testing.T) {
 	}
 }
 
-func Test_fhe70bcs_FilesNotImportReportsForbiddenImports(t *testing.T) {
+func Test_wg4dqpvxkm_FilesNotImportReportsForbiddenImports(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/notimport/bad", []string{
@@ -66,7 +66,7 @@ func Test_fhe70bcs_FilesNotImportReportsForbiddenImports(t *testing.T) {
 	}
 }
 
-func Test_bmqzrpp7_PackagesOnlyImportReportsOtherImports(t *testing.T) {
+func Test_fv77wexkjk_PackagesOnlyImportReportsOtherImports(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/onlyimport/bad", []string{
@@ -90,7 +90,7 @@ func Test_bmqzrpp7_PackagesOnlyImportReportsOtherImports(t *testing.T) {
 	}
 }
 
-func Test_gcafm498_FilesOnlyImportReportsOtherImports(t *testing.T) {
+func Test_fv77wexkjk_FilesOnlyImportReportsOtherImports(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/onlyimport/bad", []string{
@@ -115,7 +115,7 @@ func Test_gcafm498_FilesOnlyImportReportsOtherImports(t *testing.T) {
 	}
 }
 
-func Test_d42sm8ky_PackagesMatchNameReportsOthers(t *testing.T) {
+func Test_tzszz9tvr4_PackagesMatchNameReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/names/bad", []string{
@@ -139,7 +139,7 @@ func Test_d42sm8ky_PackagesMatchNameReportsOthers(t *testing.T) {
 	}
 }
 
-func Test_hw9em7km_FilesMatchNameReportsOthers(t *testing.T) {
+func Test_tzszz9tvr4_FilesMatchNameReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/names/bad", []string{
@@ -163,7 +163,7 @@ func Test_hw9em7km_FilesMatchNameReportsOthers(t *testing.T) {
 	}
 }
 
-func Test_x2s6e8mq_FuncsMatchNameReportsOthers(t *testing.T) {
+func Test_tzszz9tvr4_FuncsMatchNameReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/names/bad", []string{
@@ -188,7 +188,7 @@ func Test_x2s6e8mq_FuncsMatchNameReportsOthers(t *testing.T) {
 	}
 }
 
-func Test_erxnqy6r_TypesMatchNameReportsOthers(t *testing.T) {
+func Test_tzszz9tvr4_TypesMatchNameReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/names/bad", []string{
@@ -212,7 +212,7 @@ func Test_erxnqy6r_TypesMatchNameReportsOthers(t *testing.T) {
 	}
 }
 
-func Test_tmnwbysy_TestsMatchNameReportsOthers(t *testing.T) {
+func Test_tzszz9tvr4_TestsMatchNameReportsOthers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/names/bad", []string{
@@ -236,7 +236,7 @@ func Test_tmnwbysy_TestsMatchNameReportsOthers(t *testing.T) {
 	}
 }
 
-func Test_cv0js45a_LoadRefusesExportedFuncsWithoutDocComments(t *testing.T) {
+func Test_txm923tgmx_LoadRefusesExportedFuncsWithoutDocComments(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/docs/bad", []string{
@@ -262,7 +262,7 @@ func Test_cv0js45a_LoadRefusesExportedFuncsWithoutDocComments(t *testing.T) {
 	}
 }
 
-func Test_hxky4zfz_LoadRefusesExportedTypesWithoutDocComments(t *testing.T) {
+func Test_esf3jkzx59_LoadRefusesExportedTypesWithoutDocComments(t *testing.T) {
 	t.Parallel()
 	// Arrange: Naked has no doc comment and Wrong's starts with another word; Thing, Other and Item
 	// start with an article, hidden is not exported.
@@ -283,7 +283,7 @@ func Test_hxky4zfz_LoadRefusesExportedTypesWithoutDocComments(t *testing.T) {
 	})
 }
 
-func Test_zksr9ysq_LoadReadsATypeGroupsDocComment(t *testing.T) {
+func Test_b6f5zatxvv_LoadReadsATypeGroupsDocComment(t *testing.T) {
 	t.Parallel()
 	// Arrange: Circle has no doc comment of its own, but its group's starts with its name; Square's
 	// group has one that does not; Loose's group has none.
@@ -304,7 +304,7 @@ func Test_zksr9ysq_LoadReadsATypeGroupsDocComment(t *testing.T) {
 	})
 }
 
-func Test_mfgxvy2g_LoadKeepsATypeNameThatIsAnArticle(t *testing.T) {
+func Test_w7hfbkjbks_LoadKeepsATypeNameThatIsAnArticle(t *testing.T) {
 	t.Parallel()
 	// Arrange: the types A, An and The are documented starting with their names; Box after an
 	// article; Lid after an article and another name.
@@ -324,7 +324,7 @@ func Test_mfgxvy2g_LoadKeepsATypeNameThatIsAnArticle(t *testing.T) {
 	})
 }
 
-func Test_s1we6f63_LoadRefusesExportedConstsAndVarsWithoutDocComments(t *testing.T) {
+func Test_ma95rynmqp_LoadRefusesExportedConstsAndVarsWithoutDocComments(t *testing.T) {
 	t.Parallel()
 	// Arrange: ErrBare has no doc comment and Min's starts otherwise; the group of sizes covers
 	// Small, but Huge's own comment starts otherwise; in the group without a comment, Left's covers
@@ -351,7 +351,7 @@ func Test_s1we6f63_LoadRefusesExportedConstsAndVarsWithoutDocComments(t *testing
 	})
 }
 
-func Test_tgcgf0zc_LoadJudgesTheDocCommentsOfExportedNamesOfNonTestFilesOnly(t *testing.T) {
+func Test_gp8fvfqfwb_LoadJudgesTheDocCommentsOfExportedNamesOfNonTestFilesOnly(t *testing.T) {
 	t.Parallel()
 	// Arrange: Shape.Area is the one name in reach without a doc comment. Out of reach: Shape's
 	// field and Namer's method, the method of the unexported shape, the exported names of a test
@@ -375,7 +375,7 @@ func Test_tgcgf0zc_LoadJudgesTheDocCommentsOfExportedNamesOfNonTestFilesOnly(t *
 	})
 }
 
-func Test_ys3jst5d_OptOutOfDocCommentExcusesOneDeclaration(t *testing.T) {
+func Test_ny4x6hgm88_OptOutOfDocCommentExcusesOneDeclaration(t *testing.T) {
 	t.Parallel()
 	dir := writeModule(t, map[string]string{
 		"go.mod":     "module optout\n\ngo 1.27\n",
@@ -414,7 +414,7 @@ func Test_ys3jst5d_OptOutOfDocCommentExcusesOneDeclaration(t *testing.T) {
 	}
 }
 
-func Test_nw7kr4dd_PackagesNotCallReportsUses(t *testing.T) {
+func Test_ft90z165w9_PackagesNotCallReportsUses(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/calls/bad", []string{
@@ -442,7 +442,7 @@ func Test_nw7kr4dd_PackagesNotCallReportsUses(t *testing.T) {
 	}
 }
 
-func Test_hk7yj2va_FilesNotCallReportsUses(t *testing.T) {
+func Test_ft90z165w9_FilesNotCallReportsUses(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/calls/bad", []string{
@@ -471,7 +471,7 @@ func Test_hk7yj2va_FilesNotCallReportsUses(t *testing.T) {
 	}
 }
 
-func Test_z8ddgqtt_LoadRefusesPackageLevelVarsButTheAllowedKinds(t *testing.T) {
+func Test_cz5v5ygcnr_LoadRefusesPackageLevelVarsButTheAllowedKinds(t *testing.T) {
 	t.Parallel()
 	const other = ", a package-level var other than a sentinel error, a compiled regexp or an embed target [PackageVar]"
 	cases := []fixtureCase{
@@ -501,7 +501,7 @@ func Test_z8ddgqtt_LoadRefusesPackageLevelVarsButTheAllowedKinds(t *testing.T) {
 	}
 }
 
-func Test_dfhq33z0_LoadRefusesEveryPackageLevelVarOfATestFile(t *testing.T) {
+func Test_fkq98ffv45_LoadRefusesEveryPackageLevelVarOfATestFile(t *testing.T) {
 	t.Parallel()
 	// Arrange: a test file declares a sentinel error, a compiled regexp and the blank identifier, an
 	// external test file a plain var, beside a non-test file's sentinel error.
@@ -526,11 +526,11 @@ func Test_dfhq33z0_LoadRefusesEveryPackageLevelVarOfATestFile(t *testing.T) {
 }
 
 // exempt is a module with ssca's path: its internal/load declares stdlibs, as ssca's loader does
-// (nehegqjq), and other in its non-test file and fixture in its test file; its package x declares a
+// (spec ADR-0004), and other in its non-test file and fixture in its test file; its package x declares a
 // stdlibs of its own.
 const exempt = "./testdata/exempt"
 
-func Test_qwf0rfrw_LoadExemptsNoPackageLevelVarByName(t *testing.T) {
+func Test_agzd3mk4yb_LoadExemptsNoPackageLevelVarByName(t *testing.T) {
 	t.Parallel()
 	// Arrange: nothing, the fixture module as it is.
 
@@ -546,10 +546,10 @@ func Test_qwf0rfrw_LoadExemptsNoPackageLevelVarByName(t *testing.T) {
 	})
 }
 
-func Test_ynfyernh_OptOutOfPackageVarExcusesTheNamedVar(t *testing.T) {
+func Test_zptggx1c0c_OptOutOfPackageVarExcusesTheNamedVar(t *testing.T) {
 	t.Parallel()
 	// Arrange: the opt-out names internal/load's stdlibs alone.
-	cache := ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "decision nehegqjq")
+	cache := ssca.OptOut(ssca.PackageVar, "d9s.ch/golang-stack/ssca/internal/load.stdlibs", "spec ADR-0004")
 
 	// Act
 	_, err := ssca.Load(ssca.Module(exempt), cache)
@@ -562,7 +562,7 @@ func Test_ynfyernh_OptOutOfPackageVarExcusesTheNamedVar(t *testing.T) {
 	})
 }
 
-func Test_v6cqpvd5_InvalidOptOutsFailTheLoad(t *testing.T) {
+func Test_qhwgs36baw_InvalidOptOutsFailTheLoad(t *testing.T) {
 	t.Parallel()
 	const file = "Ignored opts out for a file, named by its package's import path and its name joined by a slash, path/name.go"
 	cases := []struct {
@@ -640,7 +640,7 @@ func Test_v6cqpvd5_InvalidOptOutsFailTheLoad(t *testing.T) {
 	}
 }
 
-func Test_z31c163g_StaleOptOutsFailTheLoad(t *testing.T) {
+func Test_vc09783pzr_StaleOptOutsFailTheLoad(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name    string
@@ -687,7 +687,7 @@ func Test_z31c163g_StaleOptOutsFailTheLoad(t *testing.T) {
 	}
 }
 
-func Test_cbh2g10x_LoadReadsSeparatedEmbedDirectives(t *testing.T) {
+func Test_cz5v5ygcnr_LoadReadsSeparatedEmbedDirectives(t *testing.T) {
 	t.Parallel()
 	// Arrange: a //go:embed directive precedes Text across a blank line and a doc comment, Block
 	// across a block comment, and Grouped in a group across a blank line; Other follows Block, which
@@ -709,7 +709,7 @@ func Test_cbh2g10x_LoadReadsSeparatedEmbedDirectives(t *testing.T) {
 	})
 }
 
-func Test_j8mftq10_LoadRefusesInitFunctions(t *testing.T) {
+func Test_fvpazeye80_LoadRefusesInitFunctions(t *testing.T) {
 	t.Parallel()
 	const why = ", which runs before every test and main [Init]"
 	cases := []fixtureCase{
@@ -735,7 +735,7 @@ func Test_j8mftq10_LoadRefusesInitFunctions(t *testing.T) {
 	}
 }
 
-func Test_k05c7f74_OptOutOfInitExcusesOnePackagesInitFunctions(t *testing.T) {
+func Test_yyggcyyt90_OptOutOfInitExcusesOnePackagesInitFunctions(t *testing.T) {
 	t.Parallel()
 	// Arrange: the opt-out names the init functions of core, its non-test and in-package test files',
 	// and leaves those of the external test package core_test.
@@ -750,7 +750,7 @@ func Test_k05c7f74_OptOutOfInitExcusesOnePackagesInitFunctions(t *testing.T) {
 	})
 }
 
-func Test_m9ny54z0_TestFilesNotCallReportsUsesInTests(t *testing.T) {
+func Test_rqw24k1j72_TestFilesNotCallReportsUsesInTests(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/testcalls/bad", []string{
@@ -777,7 +777,7 @@ func Test_m9ny54z0_TestFilesNotCallReportsUsesInTests(t *testing.T) {
 	}
 }
 
-func Test_m317wean_NotCallRejectsNamesThatCanNeverMatch(t *testing.T) {
+func Test_g5zbxd0sak_NotCallRejectsNamesThatCanNeverMatch(t *testing.T) {
 	t.Parallel()
 	// Arrange: module calls declares calls/core.Clock, whose method Now has a value receiver. The
 	// first NotCall names each form a use can match; every other one a name no use can match.
@@ -822,7 +822,7 @@ func Test_m317wean_NotCallRejectsNamesThatCanNeverMatch(t *testing.T) {
 	})
 }
 
-func Test_yk09wxp3_NotCallOnTheZeroCodeAcceptsOnlyBuiltins(t *testing.T) {
+func Test_g5zbxd0sak_NotCallOnTheZeroCodeAcceptsOnlyBuiltins(t *testing.T) {
 	t.Parallel()
 	// Arrange: the zero Code holds no package, so it resolves none.
 	rec := record(t)
@@ -837,7 +837,7 @@ func Test_yk09wxp3_NotCallOnTheZeroCodeAcceptsOnlyBuiltins(t *testing.T) {
 	})
 }
 
-func Test_hebwydbe_NotCallNamesAGenericTypesMethodByItsOrigin(t *testing.T) {
+func Test_yv0sbww54n_NotCallNamesAGenericTypesMethodByItsOrigin(t *testing.T) {
 	t.Parallel()
 	// Arrange: Load calls the method Load of atomic.Pointer[int], and Value takes that of
 	// atomic.Pointer[string] as a value.

@@ -10,7 +10,7 @@ import (
 // imported, in bad, by app, by http, by tool and by domain/rules; in good by app alone. On both
 // sides an in-package test file of http and an external test file of domain import it.
 
-func Test_ma98ah6w_NotBeImportedByReportsTheArgumentsImports(t *testing.T) {
+func Test_xp00fex5pz_NotBeImportedByReportsTheArgumentsImports(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/importedby/bad", []string{
@@ -34,7 +34,7 @@ func Test_ma98ah6w_NotBeImportedByReportsTheArgumentsImports(t *testing.T) {
 	}
 }
 
-func Test_wp5ytdwd_OnlyBeImportedByReportsEveryOtherImporter(t *testing.T) {
+func Test_jvtfph17h6_OnlyBeImportedByReportsEveryOtherImporter(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/importedby/bad", []string{
@@ -61,7 +61,7 @@ func Test_wp5ytdwd_OnlyBeImportedByReportsEveryOtherImporter(t *testing.T) {
 	}
 }
 
-func Test_s53qbc3f_ImportersMustBeASelectionOfTheLoadThatHoldsAPackage(t *testing.T) {
+func Test_yjkya2gxkd_ImportersMustBeASelectionOfTheLoadThatHoldsAPackage(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/conditions/importedby/good"))
 	other := loaded(t, ssca.Module(selectFixture))

@@ -14,7 +14,7 @@ import (
 // The loader tests list what Load loaded by a condition that every file breaks:
 // Files().Must().MatchName("^$").
 
-func Test_brcdnw46_LoadLoadsEveryPackageOfTheModule(t *testing.T) {
+func Test_y2bs1kbj27_LoadLoadsEveryPackageOfTheModule(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/load/tree's go.mod quotes its module path and comments its lines; a imports
 	// a/b by that path. Beside them lie .hidden, _skip, a/testdata and the nested module nested,
@@ -37,7 +37,7 @@ func Test_brcdnw46_LoadLoadsEveryPackageOfTheModule(t *testing.T) {
 	})
 }
 
-func Test_d2dvjtd2_LoadWithoutAnOptionLoadsTheModuleTheTestRunsIn(t *testing.T) {
+func Test_rea48dda8e_LoadWithoutAnOptionLoadsTheModuleTheTestRunsIn(t *testing.T) {
 	// Not parallel: it changes the directory the test runs in.
 	cases := []struct {
 		name string
@@ -80,7 +80,7 @@ func Test_d2dvjtd2_LoadWithoutAnOptionLoadsTheModuleTheTestRunsIn(t *testing.T) 
 	}
 }
 
-func Test_vh2ekz9n_LoadWithoutAnOptionFailsWhereNoGoModLiesAbove(t *testing.T) {
+func Test_s3fc7sq0x3_LoadWithoutAnOptionFailsWhereNoGoModLiesAbove(t *testing.T) {
 	// Not parallel: it changes the directory the test runs in.
 	// Arrange: a temporary directory, which lies in no module.
 	t.Chdir(t.TempDir())
@@ -94,7 +94,7 @@ func Test_vh2ekz9n_LoadWithoutAnOptionFailsWhereNoGoModLiesAbove(t *testing.T) {
 	}
 }
 
-func Test_v7dmrpcg_ModuleNamesAModulesRoot(t *testing.T) {
+func Test_fby4c519m3_ModuleNamesAModulesRoot(t *testing.T) {
 	t.Parallel()
 	wd, err := os.Getwd()
 	if err != nil {
@@ -150,7 +150,7 @@ func Test_v7dmrpcg_ModuleNamesAModulesRoot(t *testing.T) {
 	}
 }
 
-func Test_ch2zqg3b_LoadReturnsTheCodeOrTheZeroCodeAndALoadError(t *testing.T) {
+func Test_qr5p23cr0t_LoadReturnsTheCodeOrTheZeroCodeAndALoadError(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name     string
@@ -188,7 +188,7 @@ func Test_ch2zqg3b_LoadReturnsTheCodeOrTheZeroCodeAndALoadError(t *testing.T) {
 	}
 }
 
-func Test_p4b77dbr_LoadRefusesInvalidOptions(t *testing.T) {
+func Test_swxmkxscd1_LoadRefusesInvalidOptions(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name    string
@@ -231,7 +231,7 @@ func Test_p4b77dbr_LoadRefusesInvalidOptions(t *testing.T) {
 	}
 }
 
-func Test_fd33sdjk_LoadSkipsVendorDirectories(t *testing.T) {
+func Test_y26v6qng1w_LoadSkipsVendorDirectories(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/load/vendored holds a.go and a package under vendor/.
 	rec := record(t)
@@ -247,7 +247,7 @@ func Test_fd33sdjk_LoadSkipsVendorDirectories(t *testing.T) {
 	})
 }
 
-func Test_ah731fk6_LoadRefusesAFileNoConfigurationBuilds(t *testing.T) {
+func Test_gdvwrz8xx5_LoadRefusesAFileNoConfigurationBuilds(t *testing.T) {
 	t.Parallel()
 	// Arrange: besides a.go and c.go, which imports C and is refused for it alone,
 	// testdata/load/constraints holds a file behind //go:build ignore, one behind //go:build cgo, a
@@ -272,7 +272,7 @@ func Test_ah731fk6_LoadRefusesAFileNoConfigurationBuilds(t *testing.T) {
 	}
 }
 
-func Test_qyfn5ss1_LoadRefusesFilesImportingC(t *testing.T) {
+func Test_b4g568596y_LoadRefusesFilesImportingC(t *testing.T) {
 	t.Parallel()
 	// Arrange: besides a.go, testdata/load/cgo holds c.go, which imports C and would not type-check
 	// with cgo disabled, an in-package and an external test file that import C, which go/build
@@ -294,7 +294,7 @@ func Test_qyfn5ss1_LoadRefusesFilesImportingC(t *testing.T) {
 	}
 }
 
-func Test_avwn01cy_LoadFailsOnBrokenCode(t *testing.T) {
+func Test_dmy929dzcg_LoadFailsOnBrokenCode(t *testing.T) {
 	t.Parallel()
 	const goMod = "module broken\n\ngo 1.27\n"
 	cases := []struct {
@@ -353,7 +353,7 @@ func Test_avwn01cy_LoadFailsOnBrokenCode(t *testing.T) {
 	}
 }
 
-func Test_wd4s0a6v_LoadFailsOnAGoModWithoutAModulePathOrUnreadable(t *testing.T) {
+func Test_cm04w378mx_LoadFailsOnAGoModWithoutAModulePathOrUnreadable(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
@@ -380,7 +380,7 @@ func Test_wd4s0a6v_LoadFailsOnAGoModWithoutAModulePathOrUnreadable(t *testing.T)
 	}
 }
 
-func Test_vmg0435b_LoadReturnsEveryErrorOnceInOneLoadError(t *testing.T) {
+func Test_af9e6k1kn3_LoadReturnsEveryErrorOnceInOneLoadError(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/load/typeerrors holds a type error in each of its two files, and a test file,
 	// so that both files are type-checked twice: alone and with the test file.
@@ -401,7 +401,7 @@ func Test_vmg0435b_LoadReturnsEveryErrorOnceInOneLoadError(t *testing.T) {
 	}
 }
 
-func Test_www8fges_LoadReportsSyntaxErrorsAlone(t *testing.T) {
+func Test_bc3g3b94fw_LoadReportsSyntaxErrorsAlone(t *testing.T) {
 	t.Parallel()
 	// Arrange: a.go holds two syntax errors, and b.go uses what a.go would declare.
 	dir := writeModule(t, map[string]string{
@@ -421,7 +421,7 @@ func Test_www8fges_LoadReportsSyntaxErrorsAlone(t *testing.T) {
 	}
 }
 
-func Test_eyazerq4_LoadTellsTheModuleFromAPrefixOfItsPath(t *testing.T) {
+func Test_y8ptgg1q24_LoadTellsTheModuleFromAPrefixOfItsPath(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/load/prefix is module str, and its a.go imports strings.
 	rec := record(t)
@@ -437,7 +437,7 @@ func Test_eyazerq4_LoadTellsTheModuleFromAPrefixOfItsPath(t *testing.T) {
 	})
 }
 
-func Test_q62497et_LoadFailsOnThirdPartyImportsOfTestFiles(t *testing.T) {
+func Test_rw6rc7vkz5_LoadFailsOnThirdPartyImportsOfTestFiles(t *testing.T) {
 	t.Parallel()
 	// Arrange: in testdata/load/thirdparty, a.go imports nothing, the in-package test file imports
 	// testify's assert and the external test file testify's require.
@@ -454,7 +454,7 @@ func Test_q62497et_LoadFailsOnThirdPartyImportsOfTestFiles(t *testing.T) {
 	}
 }
 
-func Test_e551m5wt_LoadChecksHelpersOfExternalTestsAgainstTheTestVariant(t *testing.T) {
+func Test_m5kyshp794_LoadChecksHelpersOfExternalTestsAgainstTheTestVariant(t *testing.T) {
 	t.Parallel()
 	// Arrange: package a has an in-package test file; package helper imports a; a's external test
 	// imports both and uses helper's a.T where a.T is wanted, which go test builds: it compiles
@@ -479,7 +479,7 @@ func Test_e551m5wt_LoadChecksHelpersOfExternalTestsAgainstTheTestVariant(t *test
 	}
 }
 
-func Test_ngf0zp9a_LoadFailsOnImportsFromANestedModule(t *testing.T) {
+func Test_bn0x5brs23_LoadFailsOnImportsFromANestedModule(t *testing.T) {
 	t.Parallel()
 	// Arrange: module outer holds the nested module outer/inner, which go build does not resolve as
 	// a part of outer.
@@ -498,7 +498,7 @@ func Test_ngf0zp9a_LoadFailsOnImportsFromANestedModule(t *testing.T) {
 	wantLoadError(t, err, "outer/inner/deep is in the nested module inner/go.mod")
 }
 
-func Test_zae0md3x_LoadFollowsGosRuleForInternalPackages(t *testing.T) {
+func Test_mr3vs6dzjp_LoadFollowsGosRuleForInternalPackages(t *testing.T) {
 	t.Parallel()
 	const goMod = "module inside\n\ngo 1.27\n"
 	cases := []struct {
@@ -541,7 +541,7 @@ func Test_zae0md3x_LoadFollowsGosRuleForInternalPackages(t *testing.T) {
 	}
 }
 
-func Test_zanhzyjr_LoadResolvesRequiredModulesToOpaquePackages(t *testing.T) {
+func Test_s38pzj0m7k_LoadResolvesRequiredModulesToOpaquePackages(t *testing.T) {
 	t.Parallel()
 	// Arrange: module req requires example.com/dep by a require line and example.com/blockdep in a
 	// require block; a.go and its test file use both beside one call of time.Now.
@@ -564,7 +564,7 @@ func Test_zanhzyjr_LoadResolvesRequiredModulesToOpaquePackages(t *testing.T) {
 	}
 }
 
-func Test_vjxrs9qt_RequiredImportsTakeTheirAssumedNames(t *testing.T) {
+func Test_b4pvakpn1q_RequiredImportsTakeTheirAssumedNames(t *testing.T) {
 	t.Parallel()
 	// Arrange: two required packages imported without a name of their own and used by the names
 	// goimports assumes for them.
@@ -581,7 +581,7 @@ func Test_vjxrs9qt_RequiredImportsTakeTheirAssumedNames(t *testing.T) {
 	wantLoadError(t, err, "")
 }
 
-func Test_mhnx11gc_LoadReadsNoFileOfARequiredModule(t *testing.T) {
+func Test_scdsa70f02_LoadReadsNoFileOfARequiredModule(t *testing.T) {
 	t.Parallel()
 	// Arrange: module main requires example.com/dep and replaces it by the directory dep beside it,
 	// whose only file does not type-check.
@@ -599,7 +599,7 @@ func Test_mhnx11gc_LoadReadsNoFileOfARequiredModule(t *testing.T) {
 	wantLoadError(t, err, "")
 }
 
-func Test_c6g9nw54_LoadSkipsTheDirectoriesGoModIgnores(t *testing.T) {
+func Test_c1b6rwxc1z_LoadSkipsTheDirectoriesGoModIgnores(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/load/ignore's go.mod ignores ./junk by a line, and deep and "./quoted" in a
 	// block; every directory holds one file, b holds only b/deep/c, and a/junk is no ./junk.
@@ -618,7 +618,7 @@ func Test_c6g9nw54_LoadSkipsTheDirectoriesGoModIgnores(t *testing.T) {
 	})
 }
 
-func Test_gjqf6jk5_LoadReadsARequireBlockWithoutASpace(t *testing.T) {
+func Test_d7tm3ehw8b_LoadReadsARequireBlockWithoutASpace(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/load/requireparen's go.mod requires example.com/dep in a block opened by
 	// require(, and a.go uses the package.
@@ -635,7 +635,7 @@ func Test_gjqf6jk5_LoadReadsARequireBlockWithoutASpace(t *testing.T) {
 	})
 }
 
-func Test_vfxnrjmx_LoadFailsOnAnImportCycleThroughATestFile(t *testing.T) {
+func Test_gr0p5zdrg6_LoadFailsOnAnImportCycleThroughATestFile(t *testing.T) {
 	t.Parallel()
 	// Arrange: in testdata/load/testcycle, p's in-package test file imports q, which imports r,
 	// which imports p; p's external test file imports q too, which go test allows.
@@ -651,7 +651,7 @@ func Test_vfxnrjmx_LoadFailsOnAnImportCycleThroughATestFile(t *testing.T) {
 	}
 }
 
-func Test_fbeshbtb_LoadFailsOnImportsOfTheGoCommandsModule(t *testing.T) {
+func Test_f11z8fhgz6_LoadFailsOnImportsOfTheGoCommandsModule(t *testing.T) {
 	t.Parallel()
 	const goMod = "module importscmd\n\ngo 1.27\n"
 	cases := []struct {
@@ -678,7 +678,7 @@ func Test_fbeshbtb_LoadFailsOnImportsOfTheGoCommandsModule(t *testing.T) {
 	}
 }
 
-func Test_jz25qtd1_LoadKeepsTheMembersOfOpaqueEmbeddedTypesUntyped(t *testing.T) {
+func Test_vyjfj4zyrc_LoadKeepsTheMembersOfOpaqueEmbeddedTypesUntyped(t *testing.T) {
 	t.Parallel()
 	// a.go embeds example.com/dep's Base in T, through inner in U, and its Iface in I, and uses what
 	// only they declare; go build compiles it when dep declares them.
@@ -711,7 +711,7 @@ func Test_jz25qtd1_LoadKeepsTheMembersOfOpaqueEmbeddedTypesUntyped(t *testing.T)
 	}
 }
 
-func Test_p21tydck_LoadFailsOnMalformedImportPaths(t *testing.T) {
+func Test_eghn0c5r6w_LoadFailsOnMalformedImportPaths(t *testing.T) {
 	t.Parallel()
 	// Beside the module m in mod lies outside, whose only file does not type-check: a load that reads
 	// it reports that.
@@ -748,7 +748,7 @@ func Test_p21tydck_LoadFailsOnMalformedImportPaths(t *testing.T) {
 	}
 }
 
-func Test_c50r3yfx_LoadFailsOnImportsOfPrograms(t *testing.T) {
+func Test_h4cgeh29ps_LoadFailsOnImportsOfPrograms(t *testing.T) {
 	t.Parallel()
 	// Arrange: lib imports the command tool; tool's external test imports it too, from its own
 	// directory.
@@ -770,7 +770,7 @@ func Test_c50r3yfx_LoadFailsOnImportsOfPrograms(t *testing.T) {
 	}
 }
 
-func Test_s9jkts8c_LoadReportsSyntaxErrorsOfImportedPackagesAlone(t *testing.T) {
+func Test_bc3g3b94fw_LoadReportsSyntaxErrorsOfImportedPackagesAlone(t *testing.T) {
 	t.Parallel()
 	// Arrange: a imports b; b.go does not parse, and c.go uses what it would declare.
 	dir := writeModule(t, map[string]string{
@@ -790,7 +790,7 @@ func Test_s9jkts8c_LoadReportsSyntaxErrorsOfImportedPackagesAlone(t *testing.T) 
 	}
 }
 
-func Test_cbw3raqv_RequiredImportsTakeTheNameGoimportsAssumesAfterAnyVersion(t *testing.T) {
+func Test_b4pvakpn1q_RequiredImportsTakeTheNameGoimportsAssumesAfterAnyVersion(t *testing.T) {
 	t.Parallel()
 	// Arrange: three required packages whose paths end in v1, v0 and v01, used by the names before.
 	dir := writeModule(t, map[string]string{
@@ -806,7 +806,7 @@ func Test_cbw3raqv_RequiredImportsTakeTheNameGoimportsAssumesAfterAnyVersion(t *
 	wantLoadError(t, err, "")
 }
 
-func Test_nssc3psq_LoadDropsUndefinedNamesOfAFileThatDotImportsARequiredPackage(t *testing.T) {
+func Test_q8p6veqn4p_LoadDropsUndefinedNamesOfAFileThatDotImportsARequiredPackage(t *testing.T) {
 	t.Parallel()
 	// Arrange: a.go dot-imports the required example.com/dep and calls Answer; b.go calls missing,
 	// which nothing declares.
@@ -826,7 +826,7 @@ func Test_nssc3psq_LoadDropsUndefinedNamesOfAFileThatDotImportsARequiredPackage(
 	}
 }
 
-func Test_qmm2tv9z_LoadFailsOnUnusedImportsOfRequiredPackages(t *testing.T) {
+func Test_nqtvdxyge3_LoadFailsOnUnusedImportsOfRequiredPackages(t *testing.T) {
 	t.Parallel()
 	// Arrange: a.go imports the required example.com/dep and b.go imports it as d, neither using it;
 	// c.go dot-imports it and e.go imports it blank, and d.go uses it.
@@ -850,7 +850,7 @@ func Test_qmm2tv9z_LoadFailsOnUnusedImportsOfRequiredPackages(t *testing.T) {
 	}
 }
 
-func Test_b96z6afa_LoadFailsOnFunctionsWithoutABody(t *testing.T) {
+func Test_yhcz9swcac_LoadFailsOnFunctionsWithoutABody(t *testing.T) {
 	t.Parallel()
 	const (
 		goMod   = "module bodies\n\ngo 1.27\n"
@@ -890,7 +890,7 @@ func Test_b96z6afa_LoadFailsOnFunctionsWithoutABody(t *testing.T) {
 	}
 }
 
-func Test_ank8r0z1_LoadFailsOnImportPathsThatDifferOnlyInCase(t *testing.T) {
+func Test_zre6b13wj3_LoadFailsOnImportPathsThatDifferOnlyInCase(t *testing.T) {
 	t.Parallel()
 	// Arrange: a.go imports m/sub and m/Sub. Where the file system tells case, sub and Sub are two
 	// directories; where it ignores it, they are one, which holds both files.

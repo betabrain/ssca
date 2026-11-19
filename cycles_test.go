@@ -43,7 +43,7 @@ const (
 	cycleCA = "c uses a at testdata/areas/cycles/c/y/y.go:7:26"
 )
 
-func Test_h60ta7sd_SiblingAreasFormNoCycle(t *testing.T) {
+func Test_agjd3e935t_SiblingAreasFormNoCycle(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/cycles"))
 	cases := []areaCase{
@@ -87,7 +87,7 @@ func allowing(nested bool, names []string, pair [2]string, reason string) func(c
 	}
 }
 
-func Test_pj43cv68_AllowCycleAllowsACycleAndIsStaleWithoutOne(t *testing.T) {
+func Test_g5rhbtr35x_AllowCycleAllowsACycleAndIsStaleWithoutOne(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/cycles"))
 	cases := []areaCase{
@@ -113,7 +113,7 @@ func Test_pj43cv68_AllowCycleAllowsACycleAndIsStaleWithoutOne(t *testing.T) {
 	}
 }
 
-func Test_gd57sn92_AllowCycleChecksItsArguments(t *testing.T) {
+func Test_jbf45m34q5_AllowCycleChecksItsArguments(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module("./testdata/areas/cycles"))
 	const prefix = `ssca: Areas(a, b, ax, cycles)`

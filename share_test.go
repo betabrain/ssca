@@ -12,9 +12,9 @@ import (
 )
 
 // A loaded Code is shared: by the tests that judge one module, at once, and by every Load of the
-// module while its files are unchanged (decisions b1cgakjt and nehegqjq).
+// module while its files are unchanged (spec ADR-0007 and ADR-0004).
 
-func Test_kn3vx0g0_ACodeSharedByParallelTestsJudgesAsOneOfItsOwn(t *testing.T) {
+func Test_h2mfz0kyvb_ACodeSharedByParallelTestsJudgesAsOneOfItsOwn(t *testing.T) {
 	t.Parallel()
 	// One Code of testdata/skips/across, its helpers' skips opted out, on which rules of every kind
 	// run at once, each several times; a rule that wrote into the Code would race with the others
@@ -66,7 +66,7 @@ func Test_kn3vx0g0_ACodeSharedByParallelTestsJudgesAsOneOfItsOwn(t *testing.T) {
 	}
 }
 
-func Test_nmsrrrh1_ALoadFromAnotherDirectoryNamesFilesRelativeToItsOwn(t *testing.T) {
+func Test_xkstdn9shy_ALoadFromAnotherDirectoryNamesFilesRelativeToItsOwn(t *testing.T) {
 	// Not parallel: it changes the directory the test runs in.
 	cases := []struct {
 		name   string
@@ -103,7 +103,7 @@ func Test_nmsrrrh1_ALoadFromAnotherDirectoryNamesFilesRelativeToItsOwn(t *testin
 	}
 }
 
-func Test_xaavhhhr_ALoadAfterAFileChangedLoadsAfresh(t *testing.T) {
+func Test_vrkaapff6k_ALoadAfterAFileChangedLoadsAfresh(t *testing.T) {
 	t.Parallel()
 	const goMod = "module m\n\ngo 1.27\n"
 	later := time.Date(2030, time.January, 2, 3, 4, 5, 0, time.UTC)
@@ -158,7 +158,7 @@ func Test_xaavhhhr_ALoadAfterAFileChangedLoadsAfresh(t *testing.T) {
 	}
 }
 
-func Test_rgbhferv_LoadsWithOtherOptOutsShareOneLoad(t *testing.T) {
+func Test_eenq3af9j1_LoadsWithOtherOptOutsShareOneLoad(t *testing.T) {
 	t.Parallel()
 	// Arrange: a module whose var cache only an opt-out lets load, loaded once with it.
 	dir := writeModule(t, map[string]string{

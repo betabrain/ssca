@@ -66,7 +66,7 @@ const (
 	testWeb  = "ssca: testdata/select/web/web_test.go:5:6: test TestWeb: name does not match ^$ [MatchName]"
 )
 
-func Test_j04ktwde_AtKeepsExactlyTheNamedPackages(t *testing.T) {
+func Test_sts3w9pf1a_AtKeepsExactlyTheNamedPackages(t *testing.T) {
 	t.Parallel()
 	// Arrange: select/web/api lies below select/web; select/appcore only starts with core's letters
 	// after select/.
@@ -80,7 +80,7 @@ func Test_j04ktwde_AtKeepsExactlyTheNamedPackages(t *testing.T) {
 	wantErrors(t, rec, []string{pkgCore, pkgWeb})
 }
 
-func Test_t4x11bkg_InsideKeepsEachNamedPackageAndThoseBelowIt(t *testing.T) {
+func Test_gefxskp2c1_InsideKeepsEachNamedPackageAndThoseBelowIt(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	const letters = `Packages().Inside("select/app").AllowEmpty().Must().MatchName("^$")`
@@ -109,7 +109,7 @@ func Test_t4x11bkg_InsideKeepsEachNamedPackageAndThoseBelowIt(t *testing.T) {
 	}
 }
 
-func Test_vh0kpec3_AtAndInsideFailOnAnArgumentThatMatchesNothing(t *testing.T) {
+func Test_p347z3je1j_AtAndInsideFailOnAnArgumentThatMatchesNothing(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	const (
@@ -161,7 +161,7 @@ func Test_vh0kpec3_AtAndInsideFailOnAnArgumentThatMatchesNothing(t *testing.T) {
 	}
 }
 
-func Test_jhrpvy60_AtAndInsideMatchOnlyTheModulesOwnPackages(t *testing.T) {
+func Test_js99yh7spe_AtAndInsideMatchOnlyTheModulesOwnPackages(t *testing.T) {
 	t.Parallel()
 	// The loaded packages are the module's own, so neither a package of the standard library nor
 	// std, the standard library, matches one of them.
@@ -192,7 +192,7 @@ func Test_jhrpvy60_AtAndInsideMatchOnlyTheModulesOwnPackages(t *testing.T) {
 	}
 }
 
-func Test_rcnrmtz6_AtAndInsideTakePathsNotPatterns(t *testing.T) {
+func Test_j5jmjn7bnt_AtAndInsideTakePathsNotPatterns(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
@@ -214,7 +214,7 @@ func Test_rcnrmtz6_AtAndInsideTakePathsNotPatterns(t *testing.T) {
 	})
 }
 
-func Test_fs5d3pyq_FilesHoldEveryFileOfTheSelectedPackages(t *testing.T) {
+func Test_a19bzsrm8p_FilesHoldEveryFileOfTheSelectedPackages(t *testing.T) {
 	t.Parallel()
 	// Arrange: core's test file is of package core, web's of package web_test.
 	rec := record(t)
@@ -227,7 +227,7 @@ func Test_fs5d3pyq_FilesHoldEveryFileOfTheSelectedPackages(t *testing.T) {
 	wantErrors(t, rec, []string{fileCore, fileCoreTest, fileWeb, fileWebTest})
 }
 
-func Test_yea6vkyz_FuncsHoldEveryFunctionOfTheSelectedFiles(t *testing.T) {
+func Test_a19bzsrm8p_FuncsHoldEveryFunctionOfTheSelectedFiles(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	all := []string{funcRun, funcHelper, funcStart, funcStop, funcNext, funcTestCore, funcHelperInTest, funcFuzzCore}
@@ -253,7 +253,7 @@ func Test_yea6vkyz_FuncsHoldEveryFunctionOfTheSelectedFiles(t *testing.T) {
 	}
 }
 
-func Test_pwfjk6nr_TypesHoldEveryTypeOfTheSelectedFiles(t *testing.T) {
+func Test_a19bzsrm8p_TypesHoldEveryTypeOfTheSelectedFiles(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	all := []string{typeEngine, typeState, typeFixture}
@@ -279,7 +279,7 @@ func Test_pwfjk6nr_TypesHoldEveryTypeOfTheSelectedFiles(t *testing.T) {
 	}
 }
 
-func Test_s2sn3p12_TestsHoldEveryTestOfTheSelectedFiles(t *testing.T) {
+func Test_a19bzsrm8p_TestsHoldEveryTestOfTheSelectedFiles(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	all := []string{testCore, testFuzz, testWeb}
@@ -304,7 +304,7 @@ func Test_s2sn3p12_TestsHoldEveryTestOfTheSelectedFiles(t *testing.T) {
 	}
 }
 
-func Test_s5pty1s7_FuncsStartFromEveryFile(t *testing.T) {
+func Test_jd0sg179b4_FuncsStartFromEveryFile(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
@@ -320,7 +320,7 @@ func Test_s5pty1s7_FuncsStartFromEveryFile(t *testing.T) {
 	})
 }
 
-func Test_m4gpz68b_TypesStartFromEveryFile(t *testing.T) {
+func Test_jd0sg179b4_TypesStartFromEveryFile(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
@@ -333,7 +333,7 @@ func Test_m4gpz68b_TypesStartFromEveryFile(t *testing.T) {
 	wantErrors(t, rec, []string{typeServer, typeEngine, typeState, typeFixture, typePage})
 }
 
-func Test_vh4hyzvt_TestKeepsTestFilesAndWhatTheyDeclare(t *testing.T) {
+func Test_xhjz3hydpy_TestKeepsTestFilesAndWhatTheyDeclare(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	cases := []selectCase{
@@ -356,7 +356,7 @@ func Test_vh4hyzvt_TestKeepsTestFilesAndWhatTheyDeclare(t *testing.T) {
 	}
 }
 
-func Test_jx49g7j8_NonTestKeepsTheOthers(t *testing.T) {
+func Test_xhjz3hydpy_NonTestKeepsTheOthers(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	cases := []selectCase{
@@ -381,7 +381,7 @@ func Test_jx49g7j8_NonTestKeepsTheOthers(t *testing.T) {
 	}
 }
 
-func Test_fhwqv1tx_ExportedKeepsExportedFuncs(t *testing.T) {
+func Test_y1z5j5g47n_ExportedKeepsExportedFuncs(t *testing.T) {
 	t.Parallel()
 	// Arrange: state.Next has an exported name on an unexported receiver.
 	rec := record(t)
@@ -394,7 +394,7 @@ func Test_fhwqv1tx_ExportedKeepsExportedFuncs(t *testing.T) {
 	wantErrors(t, rec, []string{funcServe, funcRun, funcStart, funcTestCore, funcFuzzCore, funcGet, funcHandle, funcTestWeb})
 }
 
-func Test_ppzt0ra1_ExportedReadsAliasReceivers(t *testing.T) {
+func Test_y1z5j5g47n_ExportedReadsAliasReceivers(t *testing.T) {
 	t.Parallel()
 	// Arrange: Close is declared on alias, an unexported alias of the exported T, and Peek on Shown,
 	// an exported alias of the unexported hidden, and Show on Shown in parentheses; hide is declared on
@@ -419,7 +419,7 @@ func Test_ppzt0ra1_ExportedReadsAliasReceivers(t *testing.T) {
 	})
 }
 
-func Test_ejbcx81d_ExportedKeepsExportedTypes(t *testing.T) {
+func Test_y1z5j5g47n_ExportedKeepsExportedTypes(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	rec := record(t)
@@ -432,7 +432,7 @@ func Test_ejbcx81d_ExportedKeepsExportedTypes(t *testing.T) {
 	wantErrors(t, rec, []string{typeServer, typeEngine, typePage})
 }
 
-func Test_bn5y7y0r_UnexportedKeepsTheOthers(t *testing.T) {
+func Test_y1z5j5g47n_UnexportedKeepsTheOthers(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	cases := []selectCase{
@@ -454,7 +454,7 @@ func Test_bn5y7y0r_UnexportedKeepsTheOthers(t *testing.T) {
 	}
 }
 
-func Test_rkdk9t5m_NameSelectorsKeepByTheUnitsName(t *testing.T) {
+func Test_nycwymx31r_NameSelectorsKeepByTheUnitsName(t *testing.T) {
 	t.Parallel()
 	// A package by its name, not its path (api lies in select/web/api); a file by its base name; a
 	// method by its own name, not Type.Method.
@@ -487,7 +487,7 @@ func Test_rkdk9t5m_NameSelectorsKeepByTheUnitsName(t *testing.T) {
 	}
 }
 
-func Test_em33tsp5_NameSelectorsFailNothingOfTheirOwn(t *testing.T) {
+func Test_z75cyt7694_NameSelectorsFailNothingOfTheirOwn(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	const invalid = `ssca: Funcs().NameStartsWith().NameEndsWith("").NameContains("a", "").NameMatches("(").NameMatches().Must().MatchName("^$"): `
@@ -521,7 +521,7 @@ func Test_em33tsp5_NameSelectorsFailNothingOfTheirOwn(t *testing.T) {
 	}
 }
 
-func Test_wzmhnb12_SetOperationsCombineSelectionsOfOneKind(t *testing.T) {
+func Test_fdy67rb8e8_SetOperationsCombineSelectionsOfOneKind(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(selectFixture))
 	cases := []selectCase{

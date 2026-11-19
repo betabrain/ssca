@@ -7,7 +7,7 @@ import (
 	"d9s.ch/golang-stack/ssca"
 )
 
-func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
+func Test_mynyc82743_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/tests holds TestMain, a benchmark, an example, helpers, a method, names
 	// whose rest starts with a lower-case letter (Testlower, Testzed, Testaé), functions of the
@@ -30,7 +30,7 @@ func Test_gy5gc35w_TestsSelectsTestAndFuzzFunctions(t *testing.T) {
 	})
 }
 
-func Test_xc1y668x_TestsLeavesOutTestsWithoutABody(t *testing.T) {
+func Test_hq2z2ek5xy_TestsLeavesOutTestsWithoutABody(t *testing.T) {
 	t.Parallel()
 	// Arrange: TestNoBody is declared without a body, as one a //go:wasmimport directive imports,
 	// the one function without a body a load holds.
@@ -49,7 +49,7 @@ func Test_xc1y668x_TestsLeavesOutTestsWithoutABody(t *testing.T) {
 	wantErrorsEndingIn(t, rec, []string{"/a_test.go:8:6: test TestWithBody: name does not match ^$ [MatchName]"})
 }
 
-func Test_demdvhpc_LoadRefusesTestsWithoutTheirMarkersInOrder(t *testing.T) {
+func Test_mmskjg8vye_LoadRefusesTestsWithoutTheirMarkersInOrder(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/aaa/bad", []string{
@@ -77,7 +77,7 @@ func Test_demdvhpc_LoadRefusesTestsWithoutTheirMarkersInOrder(t *testing.T) {
 	}
 }
 
-func Test_yvmam7f1_LoadRefusesMarkersOutsideTheCaseLiterals(t *testing.T) {
+func Test_kh4hcp2yak_LoadRefusesMarkersOutsideTheCaseLiterals(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/table/bad", []string{
@@ -104,7 +104,7 @@ func Test_yvmam7f1_LoadRefusesMarkersOutsideTheCaseLiterals(t *testing.T) {
 	}
 }
 
-func Test_xy4pfscg_LoadJudgesTheMarkersOfEachCaseLiteral(t *testing.T) {
+func Test_v1gg7srf1j_LoadJudgesTheMarkersOfEachCaseLiteral(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/subtests/bad", []string{
@@ -133,7 +133,7 @@ func Test_xy4pfscg_LoadJudgesTheMarkersOfEachCaseLiteral(t *testing.T) {
 	}
 }
 
-func Test_dfk611fv_TestsJudgesLowerCaseByTheFirstRune(t *testing.T) {
+func Test_ba5n9nhq4p_TestsJudgesLowerCaseByTheFirstRune(t *testing.T) {
 	t.Parallel()
 	// Arrange: é is a lower-case letter outside ASCII, so go test does not run Testé; É is upper
 	// case, so it runs TestÉtat, which carries the markers.
@@ -152,7 +152,7 @@ func Test_dfk611fv_TestsJudgesLowerCaseByTheFirstRune(t *testing.T) {
 	wantErrorsEndingIn(t, rec, []string{"/a_test.go:7:6: test TestÉtat: name does not match ^$ [MatchName]"})
 }
 
-func Test_rz1fpv4e_LoadJudgesCasesRunThroughHelpers(t *testing.T) {
+func Test_mv8m9mh0vb_LoadJudgesCasesRunThroughHelpers(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/helpers runs subtests through helpers of its package: run passes its
 	// literal to t.Run, wrapped calls it inside a t.Run literal, through hands it to run, and the
@@ -169,7 +169,7 @@ func Test_rz1fpv4e_LoadJudgesCasesRunThroughHelpers(t *testing.T) {
 	})
 }
 
-func Test_ev4mprty_LoadRefusesSkipsOfTestsAndTheirHelpers(t *testing.T) {
+func Test_dkb01nf83h_LoadRefusesSkipsOfTestsAndTheirHelpers(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/skip/bad", []string{
@@ -196,7 +196,7 @@ func Test_ev4mprty_LoadRefusesSkipsOfTestsAndTheirHelpers(t *testing.T) {
 	}
 }
 
-func Test_ksb5kgxa_OptOutOfSkipExcusesOneFunctionsSkips(t *testing.T) {
+func Test_t1bfv32vfb_OptOutOfSkipExcusesOneFunctionsSkips(t *testing.T) {
 	t.Parallel()
 	const bad = "./testdata/conditions/skip/bad"
 	cases := []struct {
@@ -232,7 +232,7 @@ func Test_ksb5kgxa_OptOutOfSkipExcusesOneFunctionsSkips(t *testing.T) {
 	}
 }
 
-func Test_h6dqw8rn_LoadSeesSkipsThroughFunctionValues(t *testing.T) {
+func Test_jtdvxr9s69_LoadSeesSkipsThroughFunctionValues(t *testing.T) {
 	t.Parallel()
 	// Arrange: testdata/skips/values takes Skip and SkipNow as method values, kept in a variable,
 	// passed to a call or returned by a helper, and takes the helper requireTool as a value.
@@ -250,7 +250,7 @@ func Test_h6dqw8rn_LoadSeesSkipsThroughFunctionValues(t *testing.T) {
 	})
 }
 
-func Test_nk5a95zc_LoadFollowsHelpersIntoTheModulesOtherPackages(t *testing.T) {
+func Test_gtvja9b3zs_LoadFollowsHelpersIntoTheModulesOtherPackages(t *testing.T) {
 	t.Parallel()
 	// testdata/skips/across: a's tests call testenv.Need and the method testenv.Env.Require, both of
 	// across/internal/testenv, directly and through fixture.Setup; each skips.
@@ -283,7 +283,7 @@ func Test_nk5a95zc_LoadFollowsHelpersIntoTheModulesOtherPackages(t *testing.T) {
 	}
 }
 
-func Test_mh2m90mp_LoadRefusesActPhasesOfOtherThanOneOperation(t *testing.T) {
+func Test_fw4fnqh0qt_LoadRefusesActPhasesOfOtherThanOneOperation(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/act/bad", []string{
@@ -321,7 +321,7 @@ func Test_mh2m90mp_LoadRefusesActPhasesOfOtherThanOneOperation(t *testing.T) {
 	}
 }
 
-func Test_fx6ze2je_LoadRefusesAssertPhasesThatCannotFail(t *testing.T) {
+func Test_b6tzvnz53r_LoadRefusesAssertPhasesThatCannotFail(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/assert/bad", []string{
@@ -355,7 +355,7 @@ func Test_fx6ze2je_LoadRefusesAssertPhasesThatCannotFail(t *testing.T) {
 	}
 }
 
-func Test_phpjs9dt_LoadRefusesReturnsBeforeTheAssert(t *testing.T) {
+func Test_v0dm6kp2ef_LoadRefusesReturnsBeforeTheAssert(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/early/bad", []string{
@@ -382,7 +382,7 @@ func Test_phpjs9dt_LoadRefusesReturnsBeforeTheAssert(t *testing.T) {
 	}
 }
 
-func Test_j0hvcm6h_LoadFollowsPackageLevelVarsIntoTheirValues(t *testing.T) {
+func Test_jtdvxr9s69_LoadFollowsPackageLevelVarsIntoTheirValues(t *testing.T) {
 	t.Parallel()
 	// Arrange: p's export_test.go hands its external tests requireTool through the var RequireTool,
 	// and a literal that skips through the var SkipLiteral; both vars are opted out of PackageVar.
@@ -411,7 +411,7 @@ func Test_j0hvcm6h_LoadFollowsPackageLevelVarsIntoTheirValues(t *testing.T) {
 	})
 }
 
-func Test_a4md9kgp_LoadRefusesEverySkipNoTestIsFollowedTo(t *testing.T) {
+func Test_h91a5bv5ny_LoadRefusesEverySkipNoTestIsFollowedTo(t *testing.T) {
 	t.Parallel()
 	// testdata/skips/unreached: fmt calls the String method that skips; a skip in a plain function
 	// and one in a method named as testing.TB's Helper are reached by no call Load follows, an
@@ -457,7 +457,7 @@ func Test_a4md9kgp_LoadRefusesEverySkipNoTestIsFollowedTo(t *testing.T) {
 	}
 }
 
-func Test_wb4jq37h_LoadNamesNoFunctionForAnExternalTestsOwnSkip(t *testing.T) {
+func Test_dkb01nf83h_LoadNamesNoFunctionForAnExternalTestsOwnSkip(t *testing.T) {
 	t.Parallel()
 	// Arrange: an external test skips in its own body.
 	dir := writeModule(t, map[string]string{
@@ -473,7 +473,7 @@ func Test_wb4jq37h_LoadNamesNoFunctionForAnExternalTestsOwnSkip(t *testing.T) {
 	wantProblemsEndingIn(t, err, []string{"/p/p_test.go:7:2: test TestDirect skips [Skip]"})
 }
 
-func Test_j53yfwrm_LoadFindsLiteralsInWhatTheActAssignsTo(t *testing.T) {
+func Test_fw4fnqh0qt_LoadFindsLiteralsInWhatTheActAssignsTo(t *testing.T) {
 	t.Parallel()
 	// Arrange: the Act calls a function literal in the index it assigns to.
 	dir := writeModule(t, map[string]string{
@@ -489,7 +489,7 @@ func Test_j53yfwrm_LoadFindsLiteralsInWhatTheActAssignsTo(t *testing.T) {
 	wantProblemsEndingIn(t, err, []string{"/a_test.go:10:2: test TestX: the Act calls a function literal [OneAct]"})
 }
 
-func Test_be7p0p24_LoadReadsTheAssertOfACaseClause(t *testing.T) {
+func Test_b6tzvnz53r_LoadReadsTheAssertOfACaseClause(t *testing.T) {
 	t.Parallel()
 	// Arrange: TestSwitch holds its phases in a switch's case clause and asserts; TestHollow holds
 	// them in a select's clause and only logs.
@@ -514,7 +514,7 @@ func Test_be7p0p24_LoadReadsTheAssertOfACaseClause(t *testing.T) {
 	})
 }
 
-func Test_x1j8c1nn_LoadAsksAHelperAboutEachParameter(t *testing.T) {
+func Test_mv8m9mh0vb_LoadAsksAHelperAboutEachParameter(t *testing.T) {
 	t.Parallel()
 	// Arrange: both hands its parameter to pick twice, first as pick's skip, which pick does not
 	// run, then as its run, which pick passes to t.Run; TestTwo passes both two literals.
@@ -535,7 +535,7 @@ func Test_x1j8c1nn_LoadAsksAHelperAboutEachParameter(t *testing.T) {
 	wantProblems(t, err, nil)
 }
 
-func Test_fv7p7ee5_LoadJudgesEveryTestOfTheModuleUnderEveryConfiguration(t *testing.T) {
+func Test_rdxb5zbkg5_LoadJudgesEveryTestOfTheModuleUnderEveryConfiguration(t *testing.T) {
 	t.Parallel()
 	// Arrange: a's test is in shape; b's TestB, in a file both configurations build, has no Act, and
 	// its TestL, in a file linux/amd64 alone builds, an Assert that fails nothing.

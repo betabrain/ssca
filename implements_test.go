@@ -28,7 +28,7 @@ const (
 	kindNumber  = "ssca: testdata/kinds/shapes/shapes.go:39:6: type Number: name does not match ^$ [MatchName]"
 )
 
-func Test_c80bbrej_ImplementingAndNotImplementingPartitionTheTypes(t *testing.T) {
+func Test_q701ptmk9h_ImplementingAndNotImplementingPartitionTheTypes(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(kindsFixture))
 	cases := []selectCase{
@@ -56,7 +56,7 @@ func Test_c80bbrej_ImplementingAndNotImplementingPartitionTheTypes(t *testing.T)
 	}
 }
 
-func Test_y35r3e7f_EmbeddingAndNotEmbeddingPartitionTheTypes(t *testing.T) {
+func Test_c309w5gn9s_EmbeddingAndNotEmbeddingPartitionTheTypes(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(kindsFixture))
 	cases := []selectCase{
@@ -82,7 +82,7 @@ func Test_y35r3e7f_EmbeddingAndNotEmbeddingPartitionTheTypes(t *testing.T) {
 	}
 }
 
-func Test_d9qbmwbr_InterfacesAndNonInterfacesPartitionTheTypes(t *testing.T) {
+func Test_sqyd3vst31_InterfacesAndNonInterfacesPartitionTheTypes(t *testing.T) {
 	t.Parallel()
 	code := loaded(t, ssca.Module(kindsFixture))
 	cases := []selectCase{
@@ -111,7 +111,7 @@ func Test_d9qbmwbr_InterfacesAndNonInterfacesPartitionTheTypes(t *testing.T) {
 // generic Box implement it through their pointers on both sides, and Cache in good alone; in web,
 // Handler implements it in bad alone.
 
-func Test_n95ekh34_ImplementReportsTypesThatDoNotImplement(t *testing.T) {
+func Test_axas9y35yf_ImplementReportsTypesThatDoNotImplement(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/implements/bad", []string{
@@ -135,7 +135,7 @@ func Test_n95ekh34_ImplementReportsTypesThatDoNotImplement(t *testing.T) {
 	}
 }
 
-func Test_gxc7bk3k_NotImplementReportsTypesThatImplement(t *testing.T) {
+func Test_axas9y35yf_NotImplementReportsTypesThatImplement(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/implements/bad", []string{

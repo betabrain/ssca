@@ -31,7 +31,7 @@ const (
 	refTestArgs = "testdata/conditions/references/bad/core/core_test.go:10:14: uses os.Args [NotReference]"
 )
 
-func Test_v9gc5b1z_PackagesNotReferenceReportsUses(t *testing.T) {
+func Test_qdxmaxeaa6_PackagesNotReferenceReportsUses(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/references/bad", []string{
@@ -56,7 +56,7 @@ func Test_v9gc5b1z_PackagesNotReferenceReportsUses(t *testing.T) {
 	}
 }
 
-func Test_gyfv4dnr_FilesNotReferenceReportsUses(t *testing.T) {
+func Test_qdxmaxeaa6_FilesNotReferenceReportsUses(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/references/bad", []string{
@@ -81,7 +81,7 @@ func Test_gyfv4dnr_FilesNotReferenceReportsUses(t *testing.T) {
 	}
 }
 
-func Test_xy526ayr_FuncsNotReferenceReportsUsesInTheSelectedFunctions(t *testing.T) {
+func Test_qdxmaxeaa6_FuncsNotReferenceReportsUsesInTheSelectedFunctions(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/references/bad", []string{
@@ -106,7 +106,7 @@ func Test_xy526ayr_FuncsNotReferenceReportsUsesInTheSelectedFunctions(t *testing
 	}
 }
 
-func Test_hws3pbkh_NotReferenceRejectsNamesThatCanNeverMatch(t *testing.T) {
+func Test_qynytrar45_NotReferenceRejectsNamesThatCanNeverMatch(t *testing.T) {
 	t.Parallel()
 	// Arrange: the first NotReference names each form a use can match; every other one a name no
 	// use can match.
@@ -141,7 +141,7 @@ func Test_hws3pbkh_NotReferenceRejectsNamesThatCanNeverMatch(t *testing.T) {
 	})
 }
 
-func Test_smggt0vq_FuncsNotCallReportsUsesInTheSelectedFunctions(t *testing.T) {
+func Test_x1nps6gtwd_FuncsNotCallReportsUsesInTheSelectedFunctions(t *testing.T) {
 	t.Parallel()
 	cases := []fixtureCase{
 		{"bad", "./testdata/conditions/funccalls/bad", []string{

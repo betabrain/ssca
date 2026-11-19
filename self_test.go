@@ -12,7 +12,7 @@ import (
 // ssca applied to itself: the rules of its decisions, checked on its own module. The fixture tests
 // prove that each condition fires on code that breaks it, so a pass here is evidence.
 
-func Test_z3ydpykt_OnlyTheLoaderTouchesTheFileSystem(t *testing.T) {
+func Test_yszvae8e23_OnlyTheLoaderTouchesTheFileSystem(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -25,7 +25,7 @@ func Test_z3ydpykt_OnlyTheLoaderTouchesTheFileSystem(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_vj6j1prn_NoFileImportsC(t *testing.T) {
+func Test_jabtfcew4q_NoFileImportsC(t *testing.T) {
 	t.Parallel()
 	// Arrange: nothing, the files are read as they are, as go/parser reads them.
 
@@ -45,7 +45,7 @@ func Test_vj6j1prn_NoFileImportsC(t *testing.T) {
 	}
 }
 
-func Test_bq1eqvdm_LoadOfSscaRefusesNothingButTheCacheItOptsOutOf(t *testing.T) {
+func Test_deqbvzemtf_LoadOfSscaRefusesNothingButTheCacheItOptsOutOf(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name    string
@@ -71,7 +71,7 @@ func Test_bq1eqvdm_LoadOfSscaRefusesNothingButTheCacheItOptsOutOf(t *testing.T) 
 	}
 }
 
-func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
+func Test_hzhh1m1hft_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	want := []string{
@@ -99,7 +99,7 @@ func Test_mvnakzvh_EveryConditionFixtureHasGoodAndBad(t *testing.T) {
 	}
 }
 
-func Test_bf8nnsfa_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
+func Test_a3kcs6p7s8_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -111,9 +111,9 @@ func Test_bf8nnsfa_OwnTestFilesCallNoForbiddenFunctions(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
+func Test_bbf3vc2wkv_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
-	// Arrange: the surface criterion wkyhhn84 of ssca's interface decision states.
+	// Arrange: the surface criterion bbf3vc2wkv of ssca's interface decision states.
 	code := own(t)
 	surface := []string{
 		"Load", "Option", "Module", "Build", "OptOut", "LoadError", "LoadError.Error", "LoadError.Problems",
@@ -146,7 +146,7 @@ func Test_wmkhtyp9_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_ve34d8aj_OwnCodeCallsNoForbiddenFunctions(t *testing.T) {
+func Test_kac8p0rvwd_OwnCodeCallsNoForbiddenFunctions(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -158,7 +158,7 @@ func Test_ve34d8aj_OwnCodeCallsNoForbiddenFunctions(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_y38xrfqx_OwnCodeImportsOnlyTheStandardLibrary(t *testing.T) {
+func Test_x4n25dncgq_OwnCodeImportsOnlyTheStandardLibrary(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -170,7 +170,7 @@ func Test_y38xrfqx_OwnCodeImportsOnlyTheStandardLibrary(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_xkh5tqss_OwnCodeStartsNoProcess(t *testing.T) {
+func Test_qf96vxk3hd_OwnCodeStartsNoProcess(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -182,7 +182,7 @@ func Test_xkh5tqss_OwnCodeStartsNoProcess(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_fhw1480x_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *testing.T) {
+func Test_fsm97vxvz4_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		pkg     string
@@ -210,10 +210,10 @@ func Test_fhw1480x_EachPackageImportsOnlyItsListedPackagesUnicodeIncluded(t *tes
 	}
 }
 
-func Test_cpzc07bh_OwnTestFilesImportOnlyTheStandardLibraryAndThePublicPackage(t *testing.T) {
+func Test_nr4cz98y40_OwnTestFilesImportOnlyTheStandardLibraryAndThePublicPackage(t *testing.T) {
 	t.Parallel()
 	// Arrange: internal/load's in-package tests import the standard library alone, as every other
-	// test file of ssca does besides d9s.ch/golang-stack/ssca (nehegqjq).
+	// test file of ssca does besides d9s.ch/golang-stack/ssca (spec ADR-0004).
 	code := own(t)
 
 	// Act
@@ -223,7 +223,7 @@ func Test_cpzc07bh_OwnTestFilesImportOnlyTheStandardLibraryAndThePublicPackage(t
 	rule.Check(t)
 }
 
-func Test_vnvj93hj_OwnCodeReadsNoClockEnvironmentOrGlobalRandomness(t *testing.T) {
+func Test_ymrdty3he7_OwnCodeReadsNoClockEnvironmentOrGlobalRandomness(t *testing.T) {
 	t.Parallel()
 	// Arrange: the clock, the environment, and every top-level function of math/rand and
 	// math/rand/v2 that draws from the global source; their constructors are not hidden inputs.
@@ -248,7 +248,7 @@ func Test_vnvj93hj_OwnCodeReadsNoClockEnvironmentOrGlobalRandomness(t *testing.T
 	rule.Check(t)
 }
 
-func Test_g4s484tw_OwnCodeNeitherPrintsNorExits(t *testing.T) {
+func Test_y0y2htrz1x_OwnCodeNeitherPrintsNorExits(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -260,9 +260,9 @@ func Test_g4s484tw_OwnCodeNeitherPrintsNorExits(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_zcjk9ags_ModelSurfaceIsTheDecidedOne(t *testing.T) {
+func Test_x10pzqw39k_ModelSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
-	// Arrange: the surface criterion veba0pr9 states.
+	// Arrange: the surface criterion x10pzqw39k states.
 	code := own(t)
 	surface := []string{
 		"Module", "Module.Fset", "Module.Packages", "Module.Imported", "Module.IsStandard", "NewModule",
@@ -277,9 +277,9 @@ func Test_zcjk9ags_ModelSurfaceIsTheDecidedOne(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_tr5dhmbk_LoaderSurfaceIsTheDecidedOne(t *testing.T) {
+func Test_y1x5nfhs8a_LoaderSurfaceIsTheDecidedOne(t *testing.T) {
 	t.Parallel()
-	// Arrange: the surface criterion m3eggd7k states.
+	// Arrange: the surface criterion y1x5nfhs8a states.
 	code := own(t)
 
 	// Act
@@ -290,7 +290,7 @@ func Test_tr5dhmbk_LoaderSurfaceIsTheDecidedOne(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_sq3q64p2_OwnPackageNamesAreOneLowerCaseWord(t *testing.T) {
+func Test_mfs09jx8ea_OwnPackageNamesAreOneLowerCaseWord(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -302,7 +302,7 @@ func Test_sq3q64p2_OwnPackageNamesAreOneLowerCaseWord(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_vhz1ejj2_OwnFileNamesAreLowerCaseWords(t *testing.T) {
+func Test_mfs09jx8ea_OwnFileNamesAreLowerCaseWords(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -314,7 +314,7 @@ func Test_vhz1ejj2_OwnFileNamesAreLowerCaseWords(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_da43n3eq_OwnFuncNamesAreMixedCaps(t *testing.T) {
+func Test_mfs09jx8ea_OwnFuncNamesAreMixedCaps(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -326,7 +326,7 @@ func Test_da43n3eq_OwnFuncNamesAreMixedCaps(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_kfwsms5x_OwnTypeNamesAreMixedCaps(t *testing.T) {
+func Test_mfs09jx8ea_OwnTypeNamesAreMixedCaps(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -338,7 +338,7 @@ func Test_kfwsms5x_OwnTypeNamesAreMixedCaps(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_vhwarqk2_OwnTestFilesLeaveDirectoryAndTemporaryFilesToTheTest(t *testing.T) {
+func Test_b192xgbmw5_OwnTestFilesLeaveDirectoryAndTemporaryFilesToTheTest(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -350,7 +350,7 @@ func Test_vhwarqk2_OwnTestFilesLeaveDirectoryAndTemporaryFilesToTheTest(t *testi
 	rule.Check(t)
 }
 
-func Test_t3ry8s5z_TheModelImportsNeitherTheLoaderNorThePublicPackage(t *testing.T) {
+func Test_es0jtr0b7g_TheModelImportsNeitherTheLoaderNorThePublicPackage(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -363,7 +363,7 @@ func Test_t3ry8s5z_TheModelImportsNeitherTheLoaderNorThePublicPackage(t *testing
 	rule.Check(t)
 }
 
-func Test_v4vh3q9q_OnlyThePublicPackageImportsTheLoader(t *testing.T) {
+func Test_es0jtr0b7g_OnlyThePublicPackageImportsTheLoader(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -375,7 +375,7 @@ func Test_v4vh3q9q_OnlyThePublicPackageImportsTheLoader(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_nbkvmhwh_OwnPackagesReferenceNeitherArgumentsNorStandardStreams(t *testing.T) {
+func Test_xbgws5k30t_OwnPackagesReferenceNeitherArgumentsNorStandardStreams(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -387,7 +387,7 @@ func Test_nbkvmhwh_OwnPackagesReferenceNeitherArgumentsNorStandardStreams(t *tes
 	rule.Check(t)
 }
 
-func Test_d8sbb8hj_OwnTestFilesReferenceNeitherArgumentsNorStandardStreams(t *testing.T) {
+func Test_xbgws5k30t_OwnTestFilesReferenceNeitherArgumentsNorStandardStreams(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -399,7 +399,7 @@ func Test_d8sbb8hj_OwnTestFilesReferenceNeitherArgumentsNorStandardStreams(t *te
 	rule.Check(t)
 }
 
-func Test_f7mnvjtc_OwnFunctionsRecoverFromNothing(t *testing.T) {
+func Test_czqsgmddj8_OwnFunctionsRecoverFromNothing(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -411,7 +411,7 @@ func Test_f7mnvjtc_OwnFunctionsRecoverFromNothing(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_rzhgxkst_OnlyTheConfigurationsContextReadsTheDefaultBuildContext(t *testing.T) {
+func Test_b1h4hqdx75_OnlyTheConfigurationsContextReadsTheDefaultBuildContext(t *testing.T) {
 	t.Parallel()
 	// Arrange: go/build.Default holds what go/build read from the environment, GOROOT and
 	// CGO_ENABLED among it; the loader's Config.context, the one place it enters, turns cgo off.
@@ -425,7 +425,7 @@ func Test_rzhgxkst_OnlyTheConfigurationsContextReadsTheDefaultBuildContext(t *te
 	rule.Check(t)
 }
 
-func Test_x6m4wdqn_OwnConstructorsLieInTheInternalPackages(t *testing.T) {
+func Test_mer9f1wmba_OwnConstructorsLieInTheInternalPackages(t *testing.T) {
 	t.Parallel()
 	// Arrange: the public package has no constructor; Load is the one way to a Code.
 	code := own(t)
@@ -437,7 +437,7 @@ func Test_x6m4wdqn_OwnConstructorsLieInTheInternalPackages(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_v7csag6b_OwnErrorTypesLieInThePublicPackage(t *testing.T) {
+func Test_c31mhbkypg_OwnErrorTypesLieInThePublicPackage(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -449,7 +449,7 @@ func Test_v7csag6b_OwnErrorTypesLieInThePublicPackage(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_chzs8wzv_OwnTypesNamedErrorImplementError(t *testing.T) {
+func Test_c31mhbkypg_OwnTypesNamedErrorImplementError(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
@@ -461,7 +461,7 @@ func Test_chzs8wzv_OwnTypesNamedErrorImplementError(t *testing.T) {
 	rule.Check(t)
 }
 
-func Test_mhhaew6f_ModelTypesAreNeitherErrorsNorStringers(t *testing.T) {
+func Test_wyby9psrnb_ModelTypesAreNeitherErrorsNorStringers(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	code := own(t)
