@@ -1,7 +1,8 @@
 #import "lib.typ": ac, acref, adr
 
 == ADR-0018 · The spec is the source of truth, and tests carry their criterion's id <adr-0018>
-#strong[Status:] accepted. Decided by the owner on 2026-11-19.
+#strong[Status:] accepted. Decided by the owner on 2026-11-19; the diagram tool, d2 in place of
+mermaid, decided on the same day (backlog pep58tax1k).
 
 #strong[Context.] ssca was built inside another repository, whose own traceability model held its
 requirements, decisions and criteria as data and paired them with tests by test ids of eight
@@ -12,9 +13,11 @@ gates.
 #strong[Decision.]
 - The spec lives in `spec/`, written in Typst: `main.typ` includes the parts, `lib.typ` holds the
   `ac` helper, `acceptance.typ` the criteria, each `#ac("<id>")[text]`, grouped under a heading
-  per requirement or decision; the decisions are records `adr-NNNN-<slug>.typ`. Diagrams are
-  mermaid sources in `spec/diagrams/*.mmd`, rendered to SVG and committed. `make spec` renders the
-  diagrams and compiles `spec/ssca-spec.pdf`, which git ignores.
+  per requirement or decision; the decisions are records `adr-NNNN-<slug>.typ`. Diagrams are d2
+  sources in `spec/diagrams/*.d2`, rendered to SVG by the dev shell's d2 and committed. d2 sets
+  their labels in the spec's font, Libertinus Serif, from the dev shell, since typst draws an SVG's
+  text in its own font and ignores the fonts the SVG embeds. `make spec` renders the diagrams and
+  compiles `spec/ssca-spec.pdf`, which git ignores.
 - Every criterion has a freshly minted id of ten characters: the first from
   `abcdefghjkmnpqrstvwxyz`, the other nine from `0123456789abcdefghjkmnpqrstvwxyz`. `make id`
   mints one, during spec and design work.
@@ -30,7 +33,12 @@ gates.
 #strong[Consequences.] A test names its criterion directly, and a reader goes from a failing test
 to the behaviour it verifies by its id. Renaming a test after its criterion changes its name only.
 A test whose criterion is missing, or a criterion no test verifies, fails `make green`. Story work
-is three commits, in order: the spec, the failing tests, the implementation.
+is three commits, in order: the spec, the failing tests, the implementation. A diagram renders
+inside the dev shell on every system it supports, with no browser; d2 has no step numbers, no note
+over two participants and no alt, else or loop frames in a sequence diagram, so the numbers are
+written into the labels, such a note sits on one participant, and the frames are labelled groups.
 
 #strong[Rejected.] Keeping the eight-character ids, which the old repository's tools checked. The
-suffix form `TestName_<id>`. A `make paired` that only warns.
+suffix form `TestName_<id>`. A `make paired` that only warns. For the diagrams: mermaid-cli, which
+needs a headless Chrome that nixpkgs builds only on Linux; Typst's fletcher package, whose layout is
+drawn by hand.

@@ -1,5 +1,5 @@
 # A diagram tool for the spec that runs on darwin
-- **State:** ready
+- **State:** adopted
 - **Tags:** question, spike
 - **Raised:** 2026-11-19
 
@@ -70,4 +70,9 @@ the committed SVGs depend on whatever the host has. Whoever changes a diagram of
     *follows*.
 
 ## Outcome
-- (open)
+- Adopted on 2026-11-19 into spec ADR-0018 (`spec/adr-0018-spec-and-test-ids.typ`): its Decision
+  names d2 sources in `spec/diagrams/*.d2`, rendered by the dev shell's d2 in Libertinus Serif; its
+  Consequences name the sequence diagram's workarounds; its Rejected names mermaid-cli and
+  fletcher. The build and the two diagrams follow in their own commits: d2 and the Libertinus
+  fonts in `flake.nix`, a d2 rule in the `Makefile`'s `make spec`, `chain.d2` and `load.d2` in
+  place of the mermaid sources and `mermaid.json`.
