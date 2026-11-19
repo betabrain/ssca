@@ -2,7 +2,7 @@
 # The gates are those of the 10kpm repository, where ssca was built, for the one module at this
 # repository's root.
 
-.PHONY: tree go hooks green
+.PHONY: tree go hooks green id spec
 
 # make runs the gates as this file says, or not at all (decision eae1czrh of the 10kpm repository).
 # It stops before running anything when its flags would let a failing gate pass: -i ignores a
@@ -70,6 +70,16 @@ override TREE_GIT := GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git
 # at the root (.golangci.yml, .envrc) is checked.
 override TREE_PASS := awk '!/^\.[^\/]+\// && !/(^|\/)\.DS_Store$$/'
 
+# The spec's sources, its rendered diagrams and the PDF make spec compiles from them.
+override SPEC_MMD := $(wildcard spec/diagrams/*.mmd)
+override SPEC_SVG := $(SPEC_MMD:.mmd=.svg)
+override SPEC_TYP := $(wildcard spec/*.typ)
+override SPEC_PDF := spec/ssca-spec.pdf
+
+# The one ignored file the tree check passes over: the spec's PDF, which make spec writes and
+# .gitignore leaves out. It is build output of the committed spec/ sources, and no gate reads it.
+override TREE_PASS_IGNORED := awk '$$0 != "$(SPEC_PDF)"'
+
 # ─── Gates ─────────────────────────────────────────────────────────────────────
 
 # The tree the gates read and the tree git commits are one (decision wwppmdkc of the 10kpm
@@ -80,7 +90,7 @@ tree:
 		untracked="$$(printf '%s\n' "$$untracked" | $(TREE_PASS))"; \
 		test -z "$$untracked" || { echo "$$untracked"; echo "tree: untracked files; stage new files (git add) before make green" >&2; exit 1; }
 	@ignored="$$($(TREE_GIT) ls-files --others --ignored --exclude-standard --directory)" || exit 1; \
-		ignored="$$(printf '%s\n' "$$ignored" | $(TREE_PASS))"; \
+		ignored="$$(printf '%s\n' "$$ignored" | $(TREE_PASS) | $(TREE_PASS_IGNORED))"; \
 		test -z "$$ignored" || { echo "$$ignored"; echo "tree: ignored files the gates would read but git would not commit" >&2; exit 1; }
 
 # Run after changing Go source: gofmt, vet, golangci-lint, the cgo-free build and the tests, the tests
@@ -103,6 +113,26 @@ hooks:
 # holds the git directory, that creating a git worktree writes in its place.
 override HOOKS_PATHS = .githooks $(shell git rev-parse --show-toplevel 2>/dev/null)/.githooks \
 	$(dir $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)).githooks
+
+# id prints a fresh id for a criterion of the spec, during spec and design work: ten characters, the
+# first from abcdefghjkmnpqrstvwxyz, the other nine from 0123456789abcdefghjkmnpqrstvwxyz. A
+# criterion is #ac("<id>")[...] in spec/acceptance.typ, and every test that verifies it is named
+# Test_<id>_Name (AGENTS.md).
+id:
+	@first=$$(LC_ALL=C tr -dc 'abcdefghjkmnpqrstvwxyz' </dev/urandom | head -c 1); \
+		rest=$$(LC_ALL=C tr -dc '0123456789abcdefghjkmnpqrstvwxyz' </dev/urandom | head -c 9); \
+		echo "$$first$$rest"
+
+# spec renders each diagram whose mermaid source is newer than its SVG, with mmdc and text labels so
+# that typst draws them, and compiles spec/main.typ to the PDF with typst's own fonts alone, so that
+# the PDF does not depend on the fonts a machine has. The SVGs are committed; the PDF is not.
+spec: $(SPEC_PDF)
+
+$(SPEC_PDF): $(SPEC_TYP) $(SPEC_SVG)
+	typst compile --ignore-system-fonts spec/main.typ $@
+
+spec/diagrams/%.svg: spec/diagrams/%.mmd spec/diagrams/mermaid.json
+	mmdc -q -c spec/diagrams/mermaid.json -i $< -o $@
 
 # green after changing implementation. Every gate must pass, and the hooks must be set up.
 green:

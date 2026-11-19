@@ -22,6 +22,12 @@
             # base
             pkgs.gnumake
             pkgs.git
+            # spec: make spec compiles spec/main.typ to a PDF. mermaid-cli (mmdc), which renders
+            # spec/diagrams/*.mmd to the SVGs committed beside them, is not here: nixpkgs builds it
+            # with a headless Chrome only on Linux, and on aarch64-darwin it looks for a Chrome that
+            # puppeteer would download at run time. make spec calls mmdc only for a diagram whose
+            # source is newer than its SVG, from PATH outside this shell.
+            pkgs.typst
           ];
         };
       });

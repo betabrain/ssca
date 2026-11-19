@@ -7,3 +7,6 @@
 
 # The Finder's folder metadata, anywhere.
 .DS_Store
+
+# The spec's PDF, which make spec compiles from spec/; the SVGs it renders are committed.
+/spec/ssca-spec.pdf
