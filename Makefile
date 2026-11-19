@@ -2,7 +2,7 @@
 # The gates are those of the 10kpm repository, where ssca was built, for the one module at this
 # repository's root.
 
-.PHONY: tree go hooks green id spec
+.PHONY: tree go hooks green id paired spec
 
 # make runs the gates as this file says, or not at all, as the 10kpm repository decided.
 # It stops before running anything when its flags would let a failing gate pass: -i ignores a
@@ -93,6 +93,35 @@ tree:
 		ignored="$$(printf '%s\n' "$$ignored" | $(TREE_PASS) | $(TREE_PASS_IGNORED))"; \
 		test -z "$$ignored" || { echo "$$ignored"; echo "tree: ignored files the gates would read but git would not commit" >&2; exit 1; }
 
+# paired holds the tests to the spec's criteria (spec ADR-0018). A criterion is #ac("<id>") in
+# spec/*.typ; a test is a func Test... or Fuzz... of a _test.go file outside testdata and the
+# directories whose name starts with a dot, TestMain aside, and names the one criterion it verifies
+# right after its prefix: Test_<id>_Name, Fuzz_<id>_Name. It lists every unpaired item, never
+# stopping at the first: a criterion no test names, a test without exactly one valid id in that
+# place, a test naming an id the spec does not define, and a criterion defined twice, and a spec
+# that defines none; then it prints the counts, and fails if it listed anything.
+override ID_RE := [a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{9}
+paired:
+	@{ grep -HnoE '#ac\("$(ID_RE)"' $(SPEC_TYP) /dev/null | sed -E 's/^([^:]*:[0-9]+):#ac\("(.*)"$$/spec \2 \1/'; \
+		find . \( -name testdata -o -name '.?*' \) -prune -o -type f -name '*_test.go' -print | sort | \
+		xargs grep -HnoE '^func (Test|Fuzz)[A-Za-z0-9_]*\(' | sed -E 's/^([^:]*:[0-9]+):func ([A-Za-z0-9_]*)\($$/test \2 \1/'; } | \
+	awk -v id='$(ID_RE)' ' \
+		$$1 == "spec" { if ($$2 in at) { print "paired: criterion " $$2 " is defined twice, at " at[$$2] " and " $$3; twice++ } \
+			else { at[$$2] = $$3; specs[++nspec] = $$2 } next } \
+		$$1 == "test" && $$2 == "TestMain" { next } \
+		$$1 == "test" { tests++; n = split($$2, seg, "_"); ids = 0; \
+			for (i = 1; i <= n; i++) if (seg[i] ~ ("^" id "$$")) ids++; \
+			if (ids != 1 || $$2 !~ ("^(Test|Fuzz)_" id "_[A-Z]")) { \
+				print "paired: test " $$2 " (" $$3 ") does not carry exactly one id, as Test_<id>_Name"; invalid++; next } \
+			if (!(seg[2] in used)) distinct++; used[seg[2]]++; \
+			if (!(seg[2] in at)) { print "paired: test " $$2 " (" $$3 ") names " seg[2] ", which spec/ does not define"; undefined++ } } \
+		END { if (nspec == 0) { print "paired: spec/ defines no criterion"; untested++ } \
+			for (i = 1; i <= nspec; i++) if (!(specs[i] in used)) { \
+				print "paired: criterion " specs[i] " (" at[specs[i]] ") has no test"; untested++ } \
+			printf "paired: %d criteria, %d tests (%d distinct ids in tests); %d criteria without a test, %d tests without a valid id, %d tests naming an undefined id, %d criteria defined twice\n", \
+				nspec, tests, distinct, untested, invalid, undefined, twice; \
+			exit (untested + invalid + undefined + twice > 0) }'
+
 # Run after changing Go source: gofmt, vet, golangci-lint, the cgo-free build and the tests, the tests
 # with GO_TEST_FLAGS. gofmt fails the gate when it lists a file and when it fails itself, as it does
 # on a file it cannot parse.
@@ -134,9 +163,10 @@ $(SPEC_PDF): $(SPEC_TYP) $(SPEC_SVG)
 spec/diagrams/%.svg: spec/diagrams/%.mmd spec/diagrams/mermaid.json
 	mmdc -q -c spec/diagrams/mermaid.json -i $< -o $@
 
-# green after changing implementation. Every gate must pass, and the hooks must be set up.
+# green after changing implementation. Every gate must pass, the pairing of tests and criteria
+# among them, and the hooks must be set up.
 green:
 	@hooks="$$(git config core.hooksPath)"; for p in $(HOOKS_PATHS); do test "$$hooks" = "$$p" && exit 0; done; \
 		echo "green: core.hooksPath is $${hooks:-unset}, not .githooks; run make hooks" >&2; exit 1
-	@$(MAKE) --no-print-directory tree go
+	@$(MAKE) --no-print-directory tree paired go
 	@echo "green: every gate passes"
