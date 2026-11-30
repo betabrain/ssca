@@ -65,14 +65,14 @@ func (d Default) String() string { return rules.Default(d).String() }
 // ("10kpm/x/load.cache"); a package's init functions, path.init, for Init; and a declaration by
 // name for DocComment, a function, type, const or var as path.Name ("10kpm/x/api.Config"), a method
 // as path.Type.Name; and a file by the import path of its directory's package and its name joined
-// by a slash for Ignored ("10kpm/x/tool/gen.go"), the file of a script at the module's root by the
-// module's path ("10kpm/x/gen.go"). An external test package is
+// by a slash for Ignored ("10kpm/x/tool/gen.go") and Unsafe ("10kpm/x/sys/proc_darwin.go"), a file
+// at the module's root by the module's path ("10kpm/x/gen.go"). An external test package is
 // named by its path, the directory's with _test. A Default that names none of the constants, an
 // empty or blank reason, a scope malformed for its rule's unit, and two OptOuts of one rule and
 // scope fail the Load, reading nothing; an OptOut whose scope names no package of the module, one of
-// Ignored whose scope names no file of a directory the Load walks, a missing file, a directory or a
-// file of testdata or a nested module, and one that leaves out no refusal, stale, fail it too, so
-// that no exception outlives what it excuses.
+// Ignored or Unsafe whose scope names no file of a directory the Load walks, a missing file, a
+// directory or a file of testdata or a nested module, and one that leaves out no refusal, stale,
+// fail it too, so that no exception outlives what it excuses.
 func OptOut(rule Default, scope, reason string) Option {
 	return option{rules.OptOut(rules.Default(rule), scope, reason)}
 }

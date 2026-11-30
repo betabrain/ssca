@@ -78,8 +78,8 @@ found it, `(in darwin/arm64 -tags=integration; linux/amd64)`.
 
 The other fixed defaults refuse what would give a function code no Go file shows, or reach a
 declaration by no reference a rule can see, in non-test and test files alike (spec
-ADR-0012). Each refusal is listed once, however many configurations read its file, and names
-none of them:
+ADR-0012), with no opt-out but for an import of `unsafe` (below). Each refusal is listed once,
+however many configurations read its file, and names none of them:
 
 | Refuses | Where | Rule |
 |---|---|---|
@@ -148,6 +148,7 @@ its `Default` constant as its rule and the scope an opt-out of it names:
 | a `func init`, test files included (GO-10) | its name | `[Init]` | the package's init functions, `10kpm/x/ext.init` |
 | an exported name of a non-test file, but in a package `main`, without a doc comment whose first word is its name (GO-24): a function, a method of an exported type, a type, after an optional A, An or The, a const, a var, a parenthesised group's doc comment standing for its members without one | its name | `[DocComment]` | the declaration, `10kpm/x/api.Config`, a method `10kpm/x/api.Server.Start` |
 | a file whose `//go:build` line is `ignore` alone and that no declared configuration builds, a generator script (above) | its first line | `[Unbuilt]`, opted out of as `Ignored` | the file, `10kpm/x/tool/gen.go` |
+| an import of `unsafe` (above), for a raw system call no wrapper offers (spec ADR-0020) | the import | `[Unsafe]` | the file, `10kpm/x/sys/proc_darwin.go` |
 
 `ssca.OptOut(rule, scope, reason)` takes one of them off for one scope, with the reason that allows
 it, and every other refusal of the rule stands:
@@ -162,7 +163,8 @@ the module, so that no exception outlives what it excuses; a module that does no
 judged by no default, and no opt-out of it is stale. A `Default` that names none of the
 constants, an empty reason, a scope malformed for its rule, and two opt-outs of one rule and scope
 fail the `Load` before it reads anything. A fixed default has no constant, so an opt-out of one
-does not compile. Opt-outs are no part of what the module is cached by: it is judged once per
+does not compile. An opt-out of `Unsafe` names one file, as one of `Ignored` does: every other
+file's import of `unsafe` stays refused, and the file opted out is still read by every other rule. Opt-outs are no part of what the module is cached by: it is judged once per
 process and configuration, and each `Load` leaves out what its own opt-outs name.
 
 - **What a skip is reached through.** `[Skip]` follows a test into the functions of every

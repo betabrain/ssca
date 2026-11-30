@@ -16,11 +16,28 @@ import (
 // no Go file shows, and references that no rule can see. Each refusal is a problem of the load,
 // file:line:col: detail [Rule], kept apart from the load errors, so that a refusal a file holds is
 // listed once whatever configurations read it and names none of them. A file that no declared
-// configuration builds is refused in load.go ([Unbuilt]).
+// configuration builds is refused in load.go ([Unbuilt]). An import of unsafe is the one of them
+// an opt-out names (spec ADR-0020): its refusal carries the rule Unsafe and its file as the scope.
 
-// refuse records the refusal of rule at position, file:line:col, with detail.
+// unsafeRule is the rule an opt-out names to leave out the refusals of a file's imports of unsafe;
+// ssca's Default Unsafe is named so.
+const unsafeRule = "Unsafe"
+
+// refuse records the refusal of rule at position, file:line:col, with detail, which no opt-out
+// leaves out.
 func (l *loader) refuse(position, detail, rule string) {
-	l.refused = append(l.refused, position+": "+detail+" ["+rule+"]")
+	l.refuseIn(position, detail, rule, "")
+}
+
+// refuseIn records the refusal of rule at position, file:line:col, with detail, which an opt-out
+// of rule that names scope leaves out; "" for none.
+func (l *loader) refuseIn(position, detail, rule, scope string) {
+	text := position + ": " + detail + " [" + rule + "]"
+	if scope == "" {
+		l.refused = append(l.refused, Refusal{Text: text})
+		return
+	}
+	l.refused = append(l.refused, Refusal{Text: text, Rule: rule, Scope: scope})
 }
 
 // scanDir lists the files of directory as go build reads them, leaving out those whose names start
@@ -120,12 +137,14 @@ func (l *loader) importOfC(directory, name string, fset *token.FileSet, file *as
 }
 
 // refuseSyntax records what file holds that the defaults refuse by its syntax alone: each import of
-// unsafe, at its path ([Unsafe]), and each //go:linkname directive ([Linkname]), a line comment that
-// starts with it followed by a space, a tab or its end, wherever it stands.
+// unsafe, at its path ([Unsafe]), scoped to the file, and each //go:linkname directive
+// ([Linkname]), a line comment that starts with it followed by a space, a tab or its end, wherever
+// it stands.
 func (l *loader) refuseSyntax(file *ast.File) {
 	for _, spec := range file.Imports {
 		if path, err := strconv.Unquote(spec.Path.Value); err == nil && path == "unsafe" {
-			l.refuse(l.position(spec.Path.Pos()), "imports unsafe, which reaches memory past the types rules read", "Unsafe")
+			scope := l.fileScope(l.fset.File(file.Pos()).Name())
+			l.refuseIn(l.position(spec.Path.Pos()), "imports unsafe, which reaches memory past the types rules read", unsafeRule, scope)
 		}
 	}
 	for _, group := range file.Comments {

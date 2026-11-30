@@ -37,7 +37,8 @@ type Code struct{ c chain.Code }
 // imports C, at that import, read though cgo is disabled and not type-checked ([Cgo]); in a
 // package's directory, a file go build hands to the assembler ([Assembly]) or to another tool, C,
 // C++, Fortran, SWIG or a system object ([OtherSource]), at its first line, whatever the
-// constraints say of it; a //go:linkname directive ([Linkname]); an import of unsafe ([Unsafe]);
+// constraints say of it; a //go:linkname directive ([Linkname]); an import of unsafe ([Unsafe]),
+// but in a file an OptOut of Unsafe names (spec ADR-0020), whose refusals it leaves out;
 // and a use, called or taken as a value, of a method of reflect that reaches code by name,
 // (reflect.Value).Call, CallSlice, Method and MethodByName and (reflect.Type).Method and
 // MethodByName, or of an interface's or constraint's method of the same name and signature, which

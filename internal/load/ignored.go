@@ -47,12 +47,21 @@ func ignoredAlone(file *ast.File) bool {
 // ignore alone, under its scope, the module's path joined with its path relative to the module's
 // root, slash-separated: its directory's import path and its name.
 func (l *loader) recordScript(path string) {
-	if rel, err := filepath.Rel(l.root, path); err == nil {
-		l.scripts[path] = l.path + "/" + filepath.ToSlash(rel)
-	}
+	l.scripts[path] = l.fileScope(path)
 }
 
-// fileProblem returns why scope, the file an opt-out of Ignored names by its directory's import
+// fileScope returns the scope an opt-out names the file at path by, an absolute path under the
+// module's root: the module's path joined with the file's path relative to the root,
+// slash-separated, its directory's import path and its name.
+func (l *loader) fileScope(path string) string {
+	rel, err := filepath.Rel(l.root, path)
+	if err != nil {
+		return ""
+	}
+	return l.path + "/" + filepath.ToSlash(rel)
+}
+
+// fileProblem returns why scope, the file an opt-out of Ignored or Unsafe names by its directory's import
 // path and its name, is no file of a directory the walk lists, dirs; "" when it is one. A scope
 // below no path of the module, the module's own path joined by a slash, names no file of it.
 func (l *loader) fileProblem(scope string, dirs []string) string {

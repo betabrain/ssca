@@ -17,7 +17,8 @@
 // LoadError listing every problem and every refusal of its defaults: a file no declared
 // configuration builds, but a generator script behind //go:build ignore that OptOut(Ignored, file,
 // reason) names, a file importing C, assembly and the other sources go build hands to
-// another tool, //go:linkname, unsafe, calls through reflect by name, and every test out of the
+// another tool, //go:linkname, unsafe, but in a file that OptOut(Unsafe, file, reason) names, calls
+// through reflect by name, and every test out of the
 // shape of GO-32, its markers, its one Act and an Assert that can fail. Its other defaults, plugin,
 // the template packages, skips, fallthrough, naked returns, goto outside tests, package-level vars
 // beyond GO-09's, func init and an exported name without a doc comment that starts with its name,

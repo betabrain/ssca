@@ -49,8 +49,9 @@ import (
 // refusal of one whose //go:build line is ignore alone naming the rule Ignored and the file, by
 // its directory's import path and its name, as its scope (ignored.go), and
 // the fixed defaults of refusals.go refuse a file that imports C, assembly and the other sources
-// go build hands to another tool, //go:linkname, an import of unsafe and a call through reflect by
-// name, each refusal once and naming no configuration. The problems are sorted by file, line and
+// go build hands to another tool, //go:linkname, an import of unsafe, whose refusal names the rule
+// Unsafe and its file as its scope, as Ignored's does, and a call through reflect by name, each
+// refusal once and naming no configuration. The problems are sorted by file, line and
 // column, those that name no position first, every file named relative to the working directory
 // and every position as the file holds it, whatever //line directives say; with several
 // configurations, each problem that type-checking or parsing found names the configurations that
@@ -60,7 +61,7 @@ import (
 // found it: so the caller's defaults are judged once with the module they judge and kept with it,
 // and every Load of a process passes the same judge. A refusal of a default that names its rule and
 // scope is left out where one of optOuts names the same rule and scope; each of optOuts whose
-// paths name no package the walk lists, or, of Ignored, whose scope names no file of a directory
+// paths name no package the walk lists, or, of Ignored or Unsafe, whose scope names no file of a directory
 // the walk lists, is a problem, and once every configuration's module
 // type-checked and was judged, so is each other one that left out no refusal: so the opt-outs of
 // each Load filter the refusals kept with the module, and a module is not loaded again for them.
@@ -177,7 +178,7 @@ func loadThrough(dir string, configs []Config, stds []*stdlib, files *fileSets, 
 	paths := walker.packagePaths(dirs)
 	names := func(o OptOut) string {
 		switch {
-		case o.Rule == ignoredRule:
+		case o.Rule == ignoredRule, o.Rule == unsafeRule:
 			return walker.fileProblem(o.Scope, dirs)
 		case !namesPackage(o, paths):
 			return "its scope names no package of the module"
@@ -462,10 +463,7 @@ func newLoader(root string, std *stdlib, fset *token.FileSet) *loader {
 // refusals judge, unless nil, finds in it to those of the fixed defaults.
 func (l *loader) loadDirs(dirs []string, judge func(model.Module) []Refusal) result {
 	module, err := l.load(dirs)
-	refused := make([]Refusal, 0, len(l.refused))
-	for _, text := range l.refused {
-		refused = append(refused, Refusal{Text: text})
-	}
+	refused := slices.Clone(l.refused)
 	if err != nil {
 		return result{err: err, unbuilt: l.unbuilt, scripts: l.scripts, refused: refused}
 	}
@@ -494,7 +492,7 @@ type loader struct {
 	opaque   map[token.Pos]bool        // the import paths, by position, of the module's imports of a required module
 	unbuilt  []string                  // the files of the walked directories the configuration's constraints leave out
 	scripts  map[string]string         // the .go files of the walked directories behind //go:build ignore alone, by path, each's scope (ignored.go)
-	refused  []string                  // the refusals of the fixed defaults (refusals.go), each naming its file by its absolute path
+	refused  []Refusal                 // the refusals of the fixed defaults (refusals.go), each naming its file by its absolute path, an import of unsafe's scoped to its file
 	errs     []error
 }
 

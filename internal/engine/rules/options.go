@@ -309,7 +309,7 @@ func excuse[X LoaderOptOut](o optOutOption) (X, string) {
 		if !validFuncName(o.scope) {
 			problem = "a declaration, named by its package's import path and its name joined by a dot, path.Name, a method as path.Type.Name"
 		}
-	case Ignored:
+	case Ignored, Unsafe:
 		if !isFileScope(o.scope) {
 			problem = "a file, named by its package's import path and its name joined by a slash, path/name.go"
 		}
@@ -325,7 +325,7 @@ func excuse[X LoaderOptOut](o optOutOption) (X, string) {
 	return X{Rule: o.rule.String(), Scope: o.scope, Paths: paths, Text: text}, ""
 }
 
-// isFileScope reports whether scope names a file as an opt-out of Ignored does, by an import path
+// isFileScope reports whether scope names a file as an opt-out of Ignored or Unsafe does, by an import path
 // and a name joined by a slash: an import path of two elements at least, whose last is the file's
 // name, so neither empty, nor absolute, nor holding an empty, . or .. element or a backslash.
 func isFileScope(scope string) bool { return chain.IsPath(scope) && strings.Contains(scope, "/") }
