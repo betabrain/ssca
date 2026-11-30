@@ -84,7 +84,9 @@ A default is a rule `Load` applies to every load (#adr("0011")). Its refusals ar
 The fixed defaults have no opt-out. A file that no declared configuration builds, by its
 `//go:build` line or its `_GOOS` or `_GOARCH` name, is refused (`[Unbuilt]`), but for a generator
 script (#adr("0014")). What would give a function code no Go file shows, or reach a declaration by
-no reference a rule can see, is refused in non-test and test files alike (#adr("0012")):
+no reference a rule can see, is refused in non-test and test files alike (#adr("0012")), with no
+opt-out but for an import of `unsafe`, which `OptOut(Unsafe, file, reason)` takes off for one file,
+named as `Ignored` names one (#adr("0020")):
 
 #table(
   columns: (1fr, auto, auto),
@@ -95,7 +97,8 @@ no reference a rule can see, is refused in non-test and test files alike (#adr("
   [another source `go build` hands to a tool: C, C++, Objective-C, headers, Fortran, SWIG,
     `.syso`], [the file's first line], [`[OtherSource]`],
   [a `//go:linkname` directive], [the directive], [`[Linkname]`],
-  [an import of `unsafe`, blank and dot imports included], [the import], [`[Unsafe]`],
+  [an import of `unsafe`, blank and dot imports included, but in a file an opt-out of `Unsafe`
+    names (#adr("0020"))], [the import], [`[Unsafe]`],
   [a use of `reflect.Value`'s `Call`, `CallSlice`, `Method` or `MethodByName`, or `reflect.Type`'s
     `Method` or `MethodByName`, or of an interface's or constraint's method of the same name and
     signature], [the method's name], [`[ReflectByName]`],

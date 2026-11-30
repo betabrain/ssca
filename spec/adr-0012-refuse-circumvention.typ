@@ -1,7 +1,8 @@
 #import "lib.typ": ac, acref, adr
 
 == ADR-0012 · Fixed defaults refuse what could circumvent the rules <adr-0012>
-#strong[Status:] accepted. Decided by the owner on 2026-11-18.
+#strong[Status:] accepted; its refusal of `unsafe` superseded by #adr("0020"), which gives it an
+opt-out. Decided by the owner on 2026-11-18.
 
 #strong[Context.] ssca's rules read Go source. Code that no Go file shows, and a reference no rule
 can see, would let a rule pass on code it never saw: a body written in C or assembly, a
@@ -13,7 +14,7 @@ declaration tied to code elsewhere by `//go:linkname`, memory reached past the t
 - in a package's directory, assembly (`[Assembly]`) and the other sources `go build` hands to
   another tool (`[OtherSource]`);
 - a `//go:linkname` directive (`[Linkname]`);
-- an import of `unsafe` (`[Unsafe]`);
+- an import of `unsafe` (`[Unsafe]`), an opt-out of it scoped to one file since #adr("0020");
 - a use of a `reflect` method that reaches code by name, `Value.Call`, `Value.CallSlice`,
   `Value.Method`, `Value.MethodByName`, `Type.Method` and `Type.MethodByName`, or of an
   interface method with the name and signature of one of them (`[ReflectByName]`).

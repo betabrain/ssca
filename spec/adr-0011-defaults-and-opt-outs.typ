@@ -14,8 +14,8 @@ project opts out.
 - A default is a rule `Load` applies to every load. It refuses what it finds, each refusal a
   problem of the `LoadError` in the form `Check` reports a violation, `file:line:col: detail
   [Rule]` (#adr("0005")). A fixed default has no opt-out: the build configurations' `[Unbuilt]`
-  (#adr("0008")), what could circumvent the rules (#adr("0012")) and the test shape
-  (#adr("0013")).
+  (#adr("0008")), what could circumvent the rules (#adr("0012")), but `unsafe`, which has an
+  opt-out since #adr("0020"), and the test shape (#adr("0013")).
 - The defaults a Load can opt out of refuse, in non-test and test files alike: an import of
   `plugin` (`[Plugin]`) or of `text/template` or `html/template` (`[Templates]`, so that
   templating is not disabled outright); a skip a test reaches and every other skip in its binary
