@@ -47,6 +47,10 @@ const (
 	// scope is the file, by its package's import path and its name joined by a slash
 	// ("10kpm/x/tool/gen.go"). A file that another constraint leaves out stays refused, with no opt-out.
 	Ignored
+	// Unsafe refuses an import of unsafe, which reaches memory past the types rules read, in
+	// non-test and test files alike (spec ADR-0020). Its scope is the file, named as for Ignored
+	// ("10kpm/x/sys/proc_darwin.go"): every other file's import of unsafe stays refused.
+	Unsafe
 )
 
 // String names the default as Go source does, Default(n) for a value that is none of them.

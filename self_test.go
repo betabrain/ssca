@@ -117,7 +117,7 @@ func Test_bbf3vc2wkv_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	code := own(t)
 	surface := []string{
 		"Load", "Option", "Module", "Build", "OptOut", "LoadError", "LoadError.Error", "LoadError.Problems",
-		"Default", "Default.String", "Plugin", "Templates", "Skip", "Fallthrough", "NakedReturn", "Goto", "PackageVar", "Init", "DocComment", "Ignored",
+		"Default", "Default.String", "Plugin", "Templates", "Skip", "Fallthrough", "NakedReturn", "Goto", "PackageVar", "Init", "DocComment", "Ignored", "Unsafe",
 		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests", "Code.Area", "Code.Areas",
 		"Area", "Surface", "AreaSurface", "AreaSurface.For", "AreaSurface.Public", "AreaSurface.ImplementedBy", "Selection", "SurfaceNames", "Areas", "Areas.AllowCycle", "Areas.Check",
 		"Packages", "Packages.At", "Packages.Inside", "Packages.NameStartsWith", "Packages.NameEndsWith", "Packages.NameContains", "Packages.NameMatches", "Packages.Or", "Packages.And", "Packages.Except",

@@ -564,20 +564,24 @@ func Test_zptggx1c0c_OptOutOfPackageVarExcusesTheNamedVar(t *testing.T) {
 
 func Test_qhwgs36baw_InvalidOptOutsFailTheLoad(t *testing.T) {
 	t.Parallel()
-	const file = "Ignored opts out for a file, named by its package's import path and its name joined by a slash, path/name.go"
+	const (
+		file       = "Ignored opts out for a file, named by its package's import path and its name joined by a slash, path/name.go"
+		unsafeFile = "Unsafe opts out for a file, named by its package's import path and its name joined by a slash, path/name.go"
+	)
 	cases := []struct {
 		name    string
 		options []ssca.Option
 		want    []string
 	}{
-		{"defaults", []ssca.Option{ssca.OptOut(0, "m.f", "r"), ssca.OptOut(ssca.Ignored+1, "m.f", "r")}, []string{
+		{"defaults", []ssca.Option{ssca.OptOut(0, "m.f", "r"), ssca.OptOut(ssca.Unsafe+1, "m.f", "r")}, []string{
 			`OptOut(Default(0), "m.f", "r"): no default a Load can opt out of: name one of the Default constants`,
-			`OptOut(Default(11), "m.f", "r"): no default a Load can opt out of: name one of the Default constants`,
+			`OptOut(Default(12), "m.f", "r"): no default a Load can opt out of: name one of the Default constants`,
 		}},
-		{"reasons", []ssca.Option{ssca.OptOut(ssca.PackageVar, "m.v", ""), ssca.OptOut(ssca.Skip, "m.f", " \t"), ssca.OptOut(ssca.Ignored, "m/gen.go", "")}, []string{
+		{"reasons", []ssca.Option{ssca.OptOut(ssca.PackageVar, "m.v", ""), ssca.OptOut(ssca.Skip, "m.f", " \t"), ssca.OptOut(ssca.Ignored, "m/gen.go", ""), ssca.OptOut(ssca.Unsafe, "m/raw.go", " ")}, []string{
 			`OptOut(PackageVar, "m.v", ""): an empty reason`,
 			`OptOut(Skip, "m.f", " \t"): an empty reason`,
 			`OptOut(Ignored, "m/gen.go", ""): an empty reason`,
+			`OptOut(Unsafe, "m/raw.go", " "): an empty reason`,
 		}},
 		{"packages", []ssca.Option{ssca.OptOut(ssca.Plugin, "", "r"), ssca.OptOut(ssca.Templates, "a//b", "r"), ssca.OptOut(ssca.Plugin, "m/...", "r")}, []string{
 			`OptOut(Plugin, "", "r"): invalid scope "": Plugin opts out for a package, named by its import path`,
@@ -610,6 +614,8 @@ func Test_qhwgs36baw_InvalidOptOutsFailTheLoad(t *testing.T) {
 			ssca.OptOut(ssca.Ignored, "", "r"), ssca.OptOut(ssca.Ignored, "gen.go", "r"), ssca.OptOut(ssca.Ignored, ".", "r"),
 			ssca.OptOut(ssca.Ignored, "/abs/gen.go", "r"), ssca.OptOut(ssca.Ignored, "m//gen.go", "r"), ssca.OptOut(ssca.Ignored, "m/../gen.go", "r"),
 			ssca.OptOut(ssca.Ignored, "./gen.go", "r"), ssca.OptOut(ssca.Ignored, "../gen.go", "r"), ssca.OptOut(ssca.Ignored, `m\gen.go`, "r"),
+			ssca.OptOut(ssca.Unsafe, "", "r"), ssca.OptOut(ssca.Unsafe, "raw.go", "r"), ssca.OptOut(ssca.Unsafe, "/abs/raw.go", "r"),
+			ssca.OptOut(ssca.Unsafe, "m/../raw.go", "r"), ssca.OptOut(ssca.Unsafe, `m\raw.go`, "r"),
 		}, []string{
 			`OptOut(Ignored, "", "r"): invalid scope "": ` + file,
 			`OptOut(Ignored, "gen.go", "r"): invalid scope "gen.go": ` + file,
@@ -620,6 +626,11 @@ func Test_qhwgs36baw_InvalidOptOutsFailTheLoad(t *testing.T) {
 			`OptOut(Ignored, "./gen.go", "r"): invalid scope "./gen.go": ` + file,
 			`OptOut(Ignored, "../gen.go", "r"): invalid scope "../gen.go": ` + file,
 			`OptOut(Ignored, "m\\gen.go", "r"): invalid scope "m\\gen.go": ` + file,
+			`OptOut(Unsafe, "", "r"): invalid scope "": ` + unsafeFile,
+			`OptOut(Unsafe, "raw.go", "r"): invalid scope "raw.go": ` + unsafeFile,
+			`OptOut(Unsafe, "/abs/raw.go", "r"): invalid scope "/abs/raw.go": ` + unsafeFile,
+			`OptOut(Unsafe, "m/../raw.go", "r"): invalid scope "m/../raw.go": ` + unsafeFile,
+			`OptOut(Unsafe, "m\\raw.go", "r"): invalid scope "m\\raw.go": ` + unsafeFile,
 		}},
 		{"twice", []ssca.Option{ssca.OptOut(ssca.Skip, "m.f", "r"), ssca.OptOut(ssca.Goto, "m.f", "r"), ssca.OptOut(ssca.Skip, "m.f", "again")}, []string{
 			`OptOut(Skip, "m.f", "r") and OptOut(Skip, "m.f", "again") opt out of one default for one scope`,

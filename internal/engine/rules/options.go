@@ -116,6 +116,7 @@ const (
 	Init
 	DocComment
 	Ignored
+	Unsafe
 )
 
 // String names the default as Go source does, Default(n) for a value that is none of them.
@@ -141,6 +142,8 @@ func (d Default) String() string {
 		return "DocComment"
 	case Ignored:
 		return "Ignored"
+	case Unsafe:
+		return "Unsafe"
 	default:
 		return fmt.Sprintf("Default(%d)", int(d))
 	}
