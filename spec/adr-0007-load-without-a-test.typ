@@ -16,8 +16,8 @@ error.
   module whose root is `dir`. A plain `ssca.Load()` is the normal case: the module the test runs
   in, for the host's build, with every default and no opt-out; the directory, the build
   configurations and the opt-outs are optional.
-- `Option` is a sealed interface whose variants `Module`, `Build` (#adr("0008")) and `OptOut`
-  (#adr("0011")) build.
+- `Option` is a sealed interface whose variants `Module`, `Build` (#adr("0008")), `OptOut`
+  (#adr("0011")) and `Markers` (#adr("0021")) build.
 - Load takes no `testing.TB`, so that one loaded `Code` can serve every test that judges its
   module. It returns the `Code` and nil, or the zero `Code`, on which every selection is empty,
   and a `LoadError`, which `errors.As` matches and whose `Problems` lists every problem it found

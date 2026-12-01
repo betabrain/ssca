@@ -125,6 +125,12 @@ out of shape fails every Load of its module.
 A body whose markers are out of shape is refused for its markers alone: its Act and its Assert
 are not judged, so one problem is reported once.
 
+The markers are a convention the Load selects (#adr("0021")): `// Arrange`, `// Act` and
+`// Assert` by default, or, with `Markers(GivenWhenThen)`, `// given`, `// when` and `// then`,
+lower-case, the when phase judged as the Act and the then phase as the Assert, under the same rule
+names. Under `GivenWhenThen`, a marker of `ArrangeActAssert` in a test's body is refused as
+`[AAAMarkers]`; under the default, given, when and then are no markers.
+
 The defaults a Load can opt out of refuse what good practice rules out, in non-test and test files
 alike unless the table says otherwise, each refusal naming its `Default` constant as its rule and
 the scope an opt-out of it names:

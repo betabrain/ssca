@@ -1,8 +1,9 @@
 #import "lib.typ": ac, acref, adr
 
 == ADR-0013 · The test shape is a fixed default, reported once per body <adr-0013>
-#strong[Status:] accepted. Decided by the owner on 2026-11-18; the single report of a body whose
-markers are wrong was settled the same day.
+#strong[Status:] accepted; its markers a choice of the Load since #adr("0021"), which keeps
+`// Arrange`, `// Act` and `// Assert` as the default. Decided by the owner on 2026-11-18; the
+single report of a body whose markers are wrong was settled the same day.
 
 #strong[Context.] A test must have a shape a reader and a program can check: its phases marked
 `// Arrange`, `// Act` and `// Assert`, each once and in order, in its body or, for a test that

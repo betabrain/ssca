@@ -43,3 +43,4 @@ Each record says what was decided, why, and what follows; the criteria a decisio
 #include "adr-0018-spec-and-test-ids.typ"
 #include "adr-0019-api-over-an-engine.typ"
 #include "adr-0020-unsafe-opt-out.typ"
+#include "adr-0021-marker-conventions.typ"

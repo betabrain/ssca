@@ -6,7 +6,9 @@
   columns: (auto, 1fr),
   table.header([*Term*], [*Meaning*]),
   [AAA], [Arrange, Act, Assert: the three marked phases of every test body, each marker once and
-    in order (#adr("0013")).],
+    in order (#adr("0013")); the default convention of markers.],
+  [convention], [The words that mark a test's phases, which a Load selects with
+    `Markers(convention)`: `ArrangeActAssert` by default, or `GivenWhenThen` (#adr("0021")).],
   [area], [A named selection of packages of a load (`Code.Area`), nesting as a tree
     (#adr("0016")). Avoid layer, slice, component, and module, which is a Go module.],
   [build configuration], [A target (`GOOS/GOARCH`) with its tags, declared on `Load` by
