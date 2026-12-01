@@ -209,6 +209,7 @@ func declare[C any, X LoaderOptOut](options []Option, newConfig func(target stri
 			}
 			byKey[key] = render(o)
 			builds = append(builds, build{key: key, config: config})
+		case markersOption:
 		case optOutOption:
 			optOut, problem := excuse[X](o)
 			if problem != "" {
@@ -255,6 +256,8 @@ func render(option Option) string {
 		return chain.Call("Build", chain.Quoted(append([]string{o.target}, o.tags...))...)
 	case optOutOption:
 		return renderOptOut(o)
+	case markersOption:
+		return "Markers(" + o.convention.String() + ")"
 	case nil:
 		return "nil"
 	default:

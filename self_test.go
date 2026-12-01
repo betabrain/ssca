@@ -116,8 +116,9 @@ func Test_bbf3vc2wkv_OwnSurfaceIsTheDecidedOne(t *testing.T) {
 	// Arrange: the surface criterion bbf3vc2wkv of ssca's interface decision states.
 	code := own(t)
 	surface := []string{
-		"Load", "Option", "Module", "Build", "OptOut", "LoadError", "LoadError.Error", "LoadError.Problems",
+		"Load", "Option", "Module", "Build", "OptOut", "Markers", "LoadError", "LoadError.Error", "LoadError.Problems",
 		"Default", "Default.String", "Plugin", "Templates", "Skip", "Fallthrough", "NakedReturn", "Goto", "PackageVar", "Init", "DocComment", "Ignored", "Unsafe",
+		"Convention", "Convention.String", "ArrangeActAssert", "GivenWhenThen",
 		"Code", "Code.Packages", "Code.Files", "Code.Funcs", "Code.Types", "Code.Tests", "Code.Area", "Code.Areas",
 		"Area", "Surface", "AreaSurface", "AreaSurface.For", "AreaSurface.Public", "AreaSurface.ImplementedBy", "Selection", "SurfaceNames", "Areas", "Areas.AllowCycle", "Areas.Check",
 		"Packages", "Packages.At", "Packages.Inside", "Packages.NameStartsWith", "Packages.NameEndsWith", "Packages.NameContains", "Packages.NameMatches", "Packages.Or", "Packages.And", "Packages.Except",
@@ -284,7 +285,7 @@ func Test_y1x5nfhs8a_LoaderSurfaceIsTheDecidedOne(t *testing.T) {
 	code := own(t)
 
 	// Act
-	rule := code.Packages().At("d9s.ch/golang-stack/ssca/internal/load").Must().ExportExactly("Load", "Config", "NewConfig", "Refusal", "Refusal.Text", "Refusal.Rule", "Refusal.Scope",
+	rule := code.Packages().At("d9s.ch/golang-stack/ssca/internal/load").Must().ExportExactly("Load", "Config", "NewConfig", "Refusal", "Refusal.Text", "Refusal.Rule", "Refusal.Scope", "Refusal.Markers",
 		"OptOut", "OptOut.Rule", "OptOut.Scope", "OptOut.Paths", "OptOut.Text")
 
 	// Assert
