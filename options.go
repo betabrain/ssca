@@ -3,13 +3,14 @@ package ssca
 import "d9s.ch/golang-stack/ssca/internal/engine/rules"
 
 // Option is an option of Load: Module names the module, Build declares a build configuration,
-// OptOut takes a default off for a scope. A Load without one loads the module the test runs in for
-// the host's build configuration, every default on.
+// OptOut takes a default off for a scope, Markers selects the convention of the test shape's
+// markers. A Load without one loads the module the test runs in for the host's build
+// configuration, every default on, its tests marked // Arrange, // Act and // Assert.
 //
 //sumtype:decl
 type Option interface{ engine() rules.Option }
 
-// option is what Module, Build and OptOut return: the option as the engine reads it.
+// option is what Module, Build, OptOut and Markers return: the option as the engine reads it.
 type option struct{ spec rules.Option }
 
 func (o option) engine() rules.Option { return o.spec }

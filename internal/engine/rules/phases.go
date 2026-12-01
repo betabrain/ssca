@@ -24,30 +24,34 @@ type phaseBody struct {
 	ok    bool
 }
 
-// phaseBodies returns the bodies of a test whose markers the test-shape default judges, with them.
-func phaseBodies(u chain.TestUnit, h helpers) []phaseBody {
-	marks := marksOf(u)
+// phaseBodies returns the bodies of a test whose markers the test-shape default judges under the
+// convention c, with them; none is ok where the test holds a marker that c refuses.
+func phaseBodies(u chain.TestUnit, h helpers, c Convention) []phaseBody {
+	marks := marksOf(u, c)
 	cases := caseLiterals(u, h)
+	clean := len(foreignFindings(u, c)) == 0
 	if len(cases) == 0 {
-		return []phaseBody{newPhaseBody(u, u.Decl.Body, marks, u.Decl.Name.Pos(), "")}
+		body := newPhaseBody(u, u.Decl.Body, marks, u.Decl.Name.Pos(), "", c)
+		body.ok = body.ok && clean
+		return []phaseBody{body}
 	}
 	inside := func(m mark) bool {
 		return slices.ContainsFunc(cases, func(c caseLiteral) bool { return c.holds(m.pos) })
 	}
 	allInside := !slices.ContainsFunc(marks, func(m mark) bool { return !inside(m) })
 	bodies := make([]phaseBody, 0, len(cases))
-	for _, c := range cases {
-		held := slices.DeleteFunc(slices.Clone(marks), func(m mark) bool { return !c.holds(m.pos) })
-		body := newPhaseBody(u, c.lit.Body, held, c.lit.Pos(), " in the "+c.via+" literal")
-		body.ok = body.ok && allInside
+	for _, lit := range cases {
+		held := slices.DeleteFunc(slices.Clone(marks), func(m mark) bool { return !lit.holds(m.pos) })
+		body := newPhaseBody(u, lit.lit.Body, held, lit.lit.Pos(), " in the "+lit.via+" literal", c)
+		body.ok = body.ok && allInside && clean
 		bodies = append(bodies, body)
 	}
 	return bodies
 }
 
-func newPhaseBody(u chain.TestUnit, body *ast.BlockStmt, marks []mark, at token.Pos, where string) phaseBody {
+func newPhaseBody(u chain.TestUnit, body *ast.BlockStmt, marks []mark, at token.Pos, where string, c Convention) phaseBody {
 	b := phaseBody{body: body, marks: map[string]token.Pos{}, where: where}
-	b.ok = len(judgePhases(u, marks, at, where)) == 0
+	b.ok = len(judgePhases(u, marks, at, where, c)) == 0
 	for _, m := range marks {
 		b.marks[m.phase] = m.pos
 	}
@@ -118,29 +122,30 @@ func clause(stmt ast.Stmt) ([]ast.Stmt, token.Pos, bool) {
 // clause nested in it.
 func (b phaseBody) inBody(pos token.Pos) bool { return innermostList(b.body, pos).node == b.body }
 
-// actFindings judges the Act phase of each body: its markers in the body's own block, and between
-// them exactly one statement, an assignment, a var declaration or a call, that calls no function
-// literal anywhere in it.
-func actFindings(units []chain.TestUnit) []chain.Finding {
+// actFindings judges the Act phase of each body under the convention c: its markers in the body's
+// own block, and between them exactly one statement, an assignment, a var declaration or a call,
+// that calls no function literal anywhere in it.
+func actFindings(units []chain.TestUnit, c Convention) []chain.Finding {
 	var found []chain.Finding
 	helpersFor := helperCache()
+	act, assert := c.act(), c.assert()
 	for _, u := range units {
-		for _, b := range phaseBodies(u, helpersFor(u)) {
+		for _, b := range phaseBodies(u, helpersFor(u), c) {
 			if !b.ok {
 				continue
 			}
-			stmts := b.statementsAfter(b.marks["Act"], b.marks["Assert"])
+			stmts := b.statementsAfter(b.marks[act], b.marks[assert])
 			switch {
-			case !b.inBody(b.marks["Act"]):
-				found = append(found, chain.Finding{Pos: b.marks["Act"], Detail: u.Label() + ": the // Act marker" + b.where + " lies in a nested block, not in the body beside // Assert"})
-			case !b.inBody(b.marks["Assert"]):
-				found = append(found, chain.Finding{Pos: b.marks["Assert"], Detail: u.Label() + ": the // Assert marker" + b.where + " lies in a nested block, not in the body beside // Act"})
+			case !b.inBody(b.marks[act]):
+				found = append(found, chain.Finding{Pos: b.marks[act], Detail: u.Label() + ": the // " + act + " marker" + b.where + " lies in a nested block, not in the body beside // " + assert})
+			case !b.inBody(b.marks[assert]):
+				found = append(found, chain.Finding{Pos: b.marks[assert], Detail: u.Label() + ": the // " + assert + " marker" + b.where + " lies in a nested block, not in the body beside // " + act})
 			case len(stmts) != 1:
-				found = append(found, chain.Finding{Pos: b.marks["Act"], Detail: fmt.Sprintf("%s: the Act phase%s holds %d statements, want one", u.Label(), b.where, len(stmts))})
+				found = append(found, chain.Finding{Pos: b.marks[act], Detail: fmt.Sprintf("%s: the %s phase%s holds %d statements, want one", u.Label(), act, b.where, len(stmts))})
 			case !isOperation(stmts[0]):
-				found = append(found, chain.Finding{Pos: stmts[0].Pos(), Detail: u.Label() + ": the Act" + b.where + " is no assignment, var declaration or call"})
+				found = append(found, chain.Finding{Pos: stmts[0].Pos(), Detail: u.Label() + ": the " + act + b.where + " is no assignment, var declaration or call"})
 			case callsLiteral(stmts[0]):
-				found = append(found, chain.Finding{Pos: stmts[0].Pos(), Detail: u.Label() + ": the Act" + b.where + " calls a function literal"})
+				found = append(found, chain.Finding{Pos: stmts[0].Pos(), Detail: u.Label() + ": the " + act + b.where + " calls a function literal"})
 			}
 		}
 	}
@@ -205,26 +210,27 @@ func holdsLiteral(expr ast.Expr) bool {
 	return holds
 }
 
-// assertFindings judges the Assert phase of each body: at least one statement that can fail the
-// test, and no return that can end the test before it.
-func assertFindings(units []chain.TestUnit) []chain.Finding {
+// assertFindings judges the Assert phase of each body under the convention c: at least one
+// statement that can fail the test, and no return that can end the test before it.
+func assertFindings(units []chain.TestUnit, c Convention) []chain.Finding {
 	var found []chain.Finding
 	helpersFor := helperCache()
+	assert := c.assert()
 	for _, u := range units {
 		h := helpersFor(u)
 		own := ownValuesOf(u, h)
-		bodies := phaseBodies(u, h)
-		found = append(found, outerReturns(u, h)...)
+		bodies := phaseBodies(u, h, c)
+		found = append(found, outerReturns(u, h, c)...)
 		for _, b := range bodies {
 			if !b.ok {
 				continue
 			}
-			for _, ret := range returnsIn(b.body, b.marks["Assert"]) {
-				found = append(found, chain.Finding{Pos: ret.Pos(), Detail: u.Label() + ": a return before the // Assert marker" + b.where + " can end the test before its Assert"})
+			for _, ret := range returnsIn(b.body, b.marks[assert]) {
+				found = append(found, chain.Finding{Pos: ret.Pos(), Detail: u.Label() + ": a return before the // " + assert + " marker" + b.where + " can end the test before its " + assert})
 			}
-			stmts := b.statementsAfter(b.marks["Assert"], token.NoPos)
+			stmts := b.statementsAfter(b.marks[assert], token.NoPos)
 			if !slices.ContainsFunc(stmts, func(stmt ast.Stmt) bool { return canFail(u.File.Info(), h, own, stmt) }) {
-				found = append(found, chain.Finding{Pos: b.marks["Assert"], Detail: u.Label() + ": the Assert phase" + b.where + " holds no statement that can fail the test"})
+				found = append(found, chain.Finding{Pos: b.marks[assert], Detail: u.Label() + ": the " + assert + " phase" + b.where + " holds no statement that can fail the test"})
 			}
 		}
 	}
@@ -233,14 +239,14 @@ func assertFindings(units []chain.TestUnit) []chain.Finding {
 
 // outerReturns reports each return of a test with case literals that lies in its own body, outside
 // every function literal: a test returns nothing, so such a return ends it before the cases it has
-// not run yet, or does nothing.
-func outerReturns(u chain.TestUnit, h helpers) []chain.Finding {
+// not run yet, or does nothing. Its detail names the Asserts as the convention c does.
+func outerReturns(u chain.TestUnit, h helpers, c Convention) []chain.Finding {
 	if len(caseLiterals(u, h)) == 0 {
 		return nil
 	}
 	var found []chain.Finding
 	for _, ret := range returnsIn(u.Decl.Body, token.NoPos) {
-		found = append(found, chain.Finding{Pos: ret.Pos(), Detail: u.Label() + ": a return in the test's body, outside its case literals, can end the test before their Asserts"})
+		found = append(found, chain.Finding{Pos: ret.Pos(), Detail: u.Label() + ": a return in the test's body, outside its case literals, can end the test before their " + c.asserts()})
 	}
 	return found
 }

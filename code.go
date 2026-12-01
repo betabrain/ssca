@@ -53,10 +53,15 @@ type Code struct{ c chain.Code }
 // its own testing value, no return that can end the test before its Assert, no goto, no deferred
 // recover, no recover anywhere in the code its binary holds but in a literal deferred where it
 // stands, and no write of a testing value ([Assertion]). A body whose markers are out of shape is
-// refused for its markers alone, its Act and Assert not judged. The reading is syntactic: a guard
-// that never lets the failing call run passes. A refusal is listed once, however many
-// configurations read its file, and names none of them. Load refuses as well, by defaults an
-// OptOut takes off for a scope (spec ADR-0011), each refusal naming its Default as its rule and
+// refused for its markers alone, its Act and Assert not judged. Those are the markers of the
+// default convention, ArrangeActAssert; under Markers(GivenWhenThen) (spec ADR-0021) they are
+// // given, // when and // then, lower-case, when judged as the Act and then as the Assert, under
+// the same rule names, each detail naming the selected convention's markers, and each marker of
+// ArrangeActAssert in a test's body is refused at the marker ([AAAMarkers]), the body judged for
+// its markers alone; under the default, given, when and then are no markers. The reading is
+// syntactic: a guard that never lets the failing call run passes. A refusal is listed once,
+// however many configurations read its file, and names none of them. Load refuses as well, by
+// defaults an OptOut takes off for a scope (spec ADR-0011), each refusal naming its Default as its rule and
 // the scope that an opt-out of it names: an import of plugin ([Plugin]) or of text/template or
 // html/template ([Templates]), at the import, scoped to its package; a skip ([Skip]), a call or
 // method value of Skip, Skipf or SkipNow of package testing or of any interface, that a test makes
@@ -94,7 +99,7 @@ type Code struct{ c chain.Code }
 // configurations each problem of parsing or type-checking names the configurations that found it.
 // A module is loaded once per test process and configuration while its files are unchanged, by
 // size, mode and modification time, and shared by every Load of it, a failed load included,
-// whatever opt-outs each Load names.
+// whatever opt-outs and markers each Load names.
 func Load(options ...Option) (Code, error) {
 	code, failure := rules.Load(options, Option.engine, load.NewConfig, load.Load)
 	if failure.Failed() {

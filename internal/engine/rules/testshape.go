@@ -5,30 +5,27 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"regexp"
 	"slices"
 
 	"d9s.ch/golang-stack/ssca/internal/engine/chain"
 	"d9s.ch/golang-stack/ssca/internal/model"
 )
 
-// marker is a phase marker comment: // Arrange, // Act or // Assert, optionally followed by a note.
-var marker = regexp.MustCompile(`^//\s*(Arrange|Act|Assert)\b`)
-
 // shapeRefusals is the fixed test-shape default (spec ADR-0013), which Load hands the loader to
-// judge each configuration's module with: every test Tests() selects in the module's packages, its
-// markers ([AAAMarkers]), its Act ([OneAct]), and its Assert with what can end the test before it
-// ([Assertion]). Each refusal is file:line:col: detail [Rule], the file named as its syntax tree
-// names it, by its absolute path.
-func shapeRefusals(module model.Module) []string {
+// judge each configuration's module with, under the convention of markers c (spec ADR-0021): every
+// test Tests() selects in the module's packages, its markers ([AAAMarkers]), its Act ([OneAct]),
+// and its Assert with what can end the test before it ([Assertion]), each detail naming c's markers
+// and phases. Each refusal is file:line:col: detail [Rule], the file named as its syntax tree names
+// it, by its absolute path.
+func shapeRefusals(module model.Module, c Convention) []string {
 	units := chain.TestsOf(chain.FilesOf(module.Packages()))
 	rules := []struct {
 		name  string
 		found []chain.Finding
 	}{
-		{"AAAMarkers", aaaFindings(units)},
-		{"OneAct", actFindings(units)},
-		{"Assertion", append(assertFindings(units), escapeFindings(module, units)...)},
+		{"AAAMarkers", aaaFindings(units, c)},
+		{"OneAct", actFindings(units, c)},
+		{"Assertion", append(assertFindings(units, c), escapeFindings(module, units, c)...)},
 	}
 	var refused []string
 	for _, rule := range rules {
@@ -39,13 +36,11 @@ func shapeRefusals(module model.Module) []string {
 	return refused
 }
 
-// phases returns the markers in the order a test holds them.
-func phases() []string { return []string{"Arrange", "Act", "Assert"} }
-
-// aaaFindings judges the markers of each test (GO-32): a test without a case literal holds each
-// phase once and in order in its body; a test with case literals holds every marker inside them,
-// each outermost literal each phase once and in order.
-func aaaFindings(units []chain.TestUnit) []chain.Finding {
+// aaaFindings judges the markers of each test (GO-32) under the convention c: a test without a
+// case literal holds each phase once and in order in its body; a test with case literals holds
+// every marker inside them, each outermost literal each phase once and in order; and no test holds
+// a marker of the convention c refuses (Convention.foreign).
+func aaaFindings(units []chain.TestUnit, c Convention) []chain.Finding {
 	var found []chain.Finding
 	helpers := map[string]helpers{}
 	for _, u := range units {
@@ -54,7 +49,7 @@ func aaaFindings(units []chain.TestUnit) []chain.Finding {
 			h = helpersOf(u.Pkg)
 			helpers[u.Pkg.Path()] = h
 		}
-		found = append(found, aaaOf(u, h)...)
+		found = append(found, aaaOf(u, h, c)...)
 	}
 	return found
 }
@@ -285,7 +280,7 @@ func testingCall(info *types.Info, call *ast.CallExpr) string {
 	}
 }
 
-// mark is one phase marker of a test: its phase and where it is.
+// mark is one phase marker of a test: its phase, as its marker names it, and where it is.
 type mark struct {
 	phase string
 	pos   token.Pos
@@ -302,31 +297,46 @@ func (c caseLiteral) holds(pos token.Pos) bool {
 	return pos > c.lit.Body.Lbrace && pos < c.lit.Body.Rbrace
 }
 
-func aaaOf(u chain.TestUnit, h helpers) []chain.Finding {
-	marks := marksOf(u)
+func aaaOf(u chain.TestUnit, h helpers, c Convention) []chain.Finding {
+	foreign := foreignFindings(u, c)
+	marks := marksOf(u, c)
 	cases := caseLiterals(u, h)
 	if len(cases) == 0 {
-		return judgePhases(u, marks, u.Decl.Name.Pos(), "")
+		return append(judgePhases(u, marks, u.Decl.Name.Pos(), "", c), foreign...)
 	}
 	var outside []chain.Finding
 	for _, m := range marks {
-		if !slices.ContainsFunc(cases, func(c caseLiteral) bool { return c.holds(m.pos) }) {
+		if !slices.ContainsFunc(cases, func(lit caseLiteral) bool { return lit.holds(m.pos) }) {
 			outside = append(outside, chain.Finding{Pos: m.pos, Detail: u.Label() + ": // " + m.phase + " outside the " + cases[0].via + " literal"})
 		}
 	}
 	if len(outside) > 0 {
-		return outside
+		return append(outside, foreign...)
 	}
-	var found []chain.Finding
-	for _, c := range cases {
-		inside := slices.DeleteFunc(slices.Clone(marks), func(m mark) bool { return !c.holds(m.pos) })
-		found = append(found, judgePhases(u, inside, c.lit.Pos(), " in the "+c.via+" literal")...)
+	found := foreign
+	for _, lit := range cases {
+		inside := slices.DeleteFunc(slices.Clone(marks), func(m mark) bool { return !lit.holds(m.pos) })
+		found = append(found, judgePhases(u, inside, lit.lit.Pos(), " in the "+lit.via+" literal", c)...)
 	}
 	return found
 }
 
-// marksOf returns the markers in a test's body, in source order.
-func marksOf(u chain.TestUnit) []mark {
+// foreignFindings refuses each marker in a test's body of the convention c refuses, at the marker:
+// under GivenWhenThen, a test half rewritten from ArrangeActAssert is refused, not half judged.
+func foreignFindings(u chain.TestUnit, c Convention) []chain.Finding {
+	other, ok := c.foreign()
+	if !ok {
+		return nil
+	}
+	var found []chain.Finding
+	for _, m := range marksOf(u, other) {
+		found = append(found, chain.Finding{Pos: m.pos, Detail: u.Label() + ": // " + m.phase + " is a marker of " + other.String() + ", and the Load selects " + c.String()})
+	}
+	return found
+}
+
+// marksOf returns the markers of the convention c in a test's body, in source order.
+func marksOf(u chain.TestUnit, c Convention) []mark {
 	body := u.Decl.Body
 	var marks []mark
 	for _, group := range u.File.Syntax().Comments {
@@ -334,7 +344,7 @@ func marksOf(u chain.TestUnit) []mark {
 			if comment.Pos() < body.Lbrace || comment.Pos() > body.Rbrace {
 				continue
 			}
-			if m := marker.FindStringSubmatch(comment.Text); m != nil {
+			if m := c.marker().FindStringSubmatch(comment.Text); m != nil {
 				marks = append(marks, mark{phase: m[1], pos: comment.Pos()})
 			}
 		}
@@ -342,15 +352,15 @@ func marksOf(u chain.TestUnit) []mark {
 	return marks
 }
 
-// judgePhases judges the markers of one body: each phase once, then in order. A missing phase is
-// reported at missingAt, its message ending in where.
-func judgePhases(u chain.TestUnit, marks []mark, missingAt token.Pos, where string) []chain.Finding {
+// judgePhases judges the markers of one body under the convention c: each phase once, then in
+// order. A missing phase is reported at missingAt, its message ending in where.
+func judgePhases(u chain.TestUnit, marks []mark, missingAt token.Pos, where string, c Convention) []chain.Finding {
 	at := map[string][]token.Pos{}
 	for _, m := range marks {
 		at[m.phase] = append(at[m.phase], m.pos)
 	}
 	var found []chain.Finding
-	order := phases()
+	order := c.phases()
 	for _, phase := range order {
 		switch len(at[phase]) {
 		case 0:

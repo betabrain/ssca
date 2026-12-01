@@ -24,12 +24,16 @@ type scoped struct {
 }
 
 // refusals is the judge Load hands the loader: the refusals of the fixed test shape
-// (shapeRefusals) and those of every opt-out-able default over the packages the load walked, each
-// file:line:col: detail [Rule], the file named as its syntax tree names it, by its absolute path.
+// (shapeRefusals) under every convention of markers, each carrying the convention it holds under,
+// so that each Load keeps its own convention's (spec ADR-0021), and those of every opt-out-able
+// default over the packages the load walked, each file:line:col: detail [Rule], the file named as
+// its syntax tree names it, by its absolute path.
 func refusals[R LoaderRefusal](module model.Module) []R {
 	var out []R
-	for _, text := range shapeRefusals(module) {
-		out = append(out, R{Text: text})
+	for _, c := range conventions() {
+		for _, text := range shapeRefusals(module, c) {
+			out = append(out, R{Text: text, Markers: c.String()})
+		}
 	}
 	units := chain.TestsOf(chain.FilesOf(module.Packages()))
 	statements := statementRefusals(module)

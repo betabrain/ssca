@@ -107,6 +107,37 @@ defaults as well (spec ADR-0013): one test out of shape fails every `Load` of it
 A body whose markers are out of shape is refused for its markers alone: its Act and its Assert
 are not judged, so one problem is reported once.
 
+The markers are a convention the `Load` selects (spec ADR-0021). A module whose tests are written
+given, when, then selects it with `Markers`, and every rule above holds as it is, under the same
+rule names, with `// given` for the Arrange, `// when` for the Act and `// then` for the Assert,
+lower-case:
+
+```go
+code, err := ssca.Load(ssca.Markers(ssca.GivenWhenThen))
+```
+
+```go
+func TestStoreKeepsWhatItIsGiven(t *testing.T) {
+	// given: an empty store
+	s := store.New()
+
+	// when
+	s.Put("k", "v")
+
+	// then
+	if got := s.Get("k"); got != "v" {
+		t.Errorf("Get: %q, want %q", got, "v")
+	}
+}
+```
+
+The refusals then name the convention's markers and phases (`no // when marker [AAAMarkers]`,
+`the when phase holds 2 statements, want one [OneAct]`), and a `// Arrange`, `// Act` or
+`// Assert` marker left in a test's body is refused, so that a module holds one convention. The
+default, `ssca.ArrangeActAssert`, is what a `Load` without `Markers` selects; under it, a comment
+that starts with given, when or then is a comment like any other. One `Markers` per `Load`: a
+second one, or a `Convention` that is none of the constants, fails the `Load`.
+
 - **What a test phase is.** `[OneAct]` wants the Act and Assert markers in the body's own block
   and reads the one statement between them; `[Assertion]` reads the statements after the Assert
   marker in the innermost block, or case clause of a `switch` or `select`, that holds it. An

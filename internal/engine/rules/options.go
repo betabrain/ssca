@@ -16,7 +16,7 @@ import (
 // The options of Load as the engine reads them, and Load, which declares them, loads the module
 // through the loader the public package hands it and judges it by the defaults.
 
-// Option is an option of Load: a Module, a Build or an OptOut.
+// Option is an option of Load: a Module, a Build, an OptOut or a Markers.
 //
 //sumtype:decl
 type Option interface{ option() }
@@ -37,7 +37,7 @@ func OptOut(rule Default, scope, reason string) Option {
 // LoaderRefusal is the loader's Refusal as a constraint: the engine builds one without importing
 // the loader.
 type LoaderRefusal interface {
-	~struct{ Text, Rule, Scope string }
+	~struct{ Text, Rule, Scope, Markers string }
 }
 
 // LoaderOptOut is the loader's OptOut as a constraint: the engine builds one without importing
@@ -52,12 +52,13 @@ type LoaderOptOut interface {
 }
 
 // Load loads the module the options declare, each read by spec, through the loader's newConfig
-// and load, judged by the defaults (refusals): it returns the loaded module, or the failure that
-// lists every problem, the call as written with it, when the options are invalid or the load
+// and load, judged by the defaults (refusals) under the convention of markers the options select,
+// whose name load keeps the test shape's refusals of: it returns the loaded module, or the failure
+// that lists every problem, the call as written with it, when the options are invalid or the load
 // fails. A nil option is read as nil.
 func Load[O any, C any, X LoaderOptOut, R LoaderRefusal](options []O, spec func(O) Option,
 	newConfig func(target string, tags []string) (C, error),
-	load func(dir string, configs []C, judge func(model.Module) []R, optOuts []X) ([]model.Module, types.Importer, func(string) string, error),
+	load func(dir string, configs []C, judge func(model.Module) []R, optOuts []X, markers string) ([]model.Module, types.Importer, func(string) string, error),
 ) (chain.Code, Failure) {
 	specs := make([]Option, len(options))
 	for i, o := range options {
@@ -70,7 +71,7 @@ func Load[O any, C any, X LoaderOptOut, R LoaderRefusal](options []O, spec func(
 	if len(problems) > 0 {
 		return chain.Code{}, Failure{call: call, problems: problems}
 	}
-	modules, imports, rel, err := load(d.dir, d.configs, refusals[R], d.optOuts)
+	modules, imports, rel, err := load(d.dir, d.configs, refusals[R], d.optOuts, d.markers.String())
 	if err != nil {
 		return chain.Code{}, Failure{call: call, problems: problemsOf(err)}
 	}
@@ -164,21 +165,24 @@ func (buildOption) option() {}
 
 // declaration is what a Load's options declare: the directory they name the module by, "" for the
 // module the test runs in; the build configurations, none for the host's alone, ordered by their
-// target and tags, so that the configurations declared in any order are one Load's; and the
-// opt-outs, in the order written.
+// target and tags, so that the configurations declared in any order are one Load's; the opt-outs,
+// in the order written; and the convention of markers, ArrangeActAssert unless a Markers selects
+// another.
 type declaration[C, X any] struct {
 	dir     string
 	configs []C
 	builds  string // the configurations, ordered, as one key
 	optOuts []X
+	markers Convention
 }
 
 // declare returns what the options declare, or their problems: a nil Option, an empty Module
 // directory, more than one Module, an invalid Build, two Builds of one configuration, an invalid
-// OptOut, and two OptOuts of one rule and scope.
+// OptOut, two OptOuts of one rule and scope, a Markers that names no convention, and more than one
+// Markers.
 func declare[C any, X LoaderOptOut](options []Option, newConfig func(target string, tags []string) (C, error)) (declaration[C, X], []string) {
-	var problems, modules []string
-	var d declaration[C, X]
+	var problems, modules, markers []string
+	d := declaration[C, X]{markers: ArrangeActAssert}
 	type build struct {
 		key    string
 		config C
@@ -210,6 +214,12 @@ func declare[C any, X LoaderOptOut](options []Option, newConfig func(target stri
 			byKey[key] = render(o)
 			builds = append(builds, build{key: key, config: config})
 		case markersOption:
+			markers = append(markers, render(o))
+			if !o.convention.valid() {
+				problems = append(problems, render(o)+": no convention of markers: name one of the Convention constants")
+				continue
+			}
+			d.markers = o.convention
 		case optOutOption:
 			optOut, problem := excuse[X](o)
 			if problem != "" {
@@ -227,6 +237,9 @@ func declare[C any, X LoaderOptOut](options []Option, newConfig func(target stri
 	}
 	if len(modules) > 1 {
 		problems = append(problems, fmt.Sprintf("%d Module options, and a Load loads one module", len(modules)))
+	}
+	if len(markers) > 1 {
+		problems = append(problems, fmt.Sprintf("%d Markers options, and a Load holds its tests to one convention", len(markers)))
 	}
 	slices.SortFunc(builds, func(a, b build) int { return strings.Compare(a.key, b.key) })
 	keys := make([]string, 0, len(builds))

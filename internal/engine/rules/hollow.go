@@ -68,8 +68,9 @@ func dispatched(fn *types.Func, funcs map[token.Pos]helper) []helper {
 // one in a literal deferred where it stands, which ends that literal's caller alone. A test that
 // defers a function calling recover turns a panic of its Arrange or Act into a test that ends
 // without its Assert, and a function value can reach a defer in more ways than any rule follows: by
-// a name, a var, a field, an interface, a returned value.
-func escapeFindings(module model.Module, units []chain.TestUnit) []chain.Finding {
+// a name, a var, a field, an interface, a returned value. Each detail names the Act and the Assert
+// as the convention c does.
+func escapeFindings(module model.Module, units []chain.TestUnit, c Convention) []chain.Finding {
 	var found []chain.Finding
 	for _, u := range units {
 		info := u.File.Info()
@@ -77,18 +78,18 @@ func escapeFindings(module model.Module, units []chain.TestUnit) []chain.Finding
 			switch n := node.(type) {
 			case *ast.BranchStmt:
 				if n.Tok == token.GOTO {
-					found = append(found, chain.Finding{Pos: n.Pos(), Detail: u.Label() + ": a goto can jump past the Act or the Assert"})
+					found = append(found, chain.Finding{Pos: n.Pos(), Detail: u.Label() + ": a goto can jump past the " + c.act() + " or the " + c.assert()})
 				}
 			case *ast.DeferStmt:
 				if defersRecover(info, n.Call) {
-					found = append(found, chain.Finding{Pos: n.Pos(), Detail: u.Label() + ": a deferred recover can end the test before its Assert"})
+					found = append(found, chain.Finding{Pos: n.Pos(), Detail: u.Label() + ": a deferred recover can end the test before its " + c.assert()})
 				}
 			}
 			return true
 		})
 		found = append(found, writeFindings(u)...)
 	}
-	return append(found, recoverFindings(binaryFiles(module, units))...)
+	return append(found, recoverFindings(binaryFiles(module, units), c)...)
 }
 
 // defersRecover reports whether the deferred call is of recover itself or of a function literal,
@@ -130,8 +131,9 @@ func callsRecover(info *types.Info, body *ast.BlockStmt) bool {
 // recoverFindings reports each call of the builtin recover in files but those that a defer calls
 // itself (defer recover(), the test's to report) and those in the body of a function literal
 // deferred where it stands, outside the literals in that body: any other function, method or
-// literal that calls recover can be deferred by a test.
-func recoverFindings(files []model.File) []chain.Finding {
+// literal that calls recover can be deferred by a test. Each detail names the Assert as the
+// convention c does.
+func recoverFindings(files []model.File, c Convention) []chain.Finding {
 	var found []chain.Finding
 	for _, file := range files {
 		info := file.Info()
@@ -161,7 +163,7 @@ func recoverFindings(files []model.File) []chain.Finding {
 				return true
 			}
 			found = append(found, chain.Finding{Pos: call.Pos(), Detail: "recover in " + declaredIn(info, stack, call.Pos()) +
-				" outside a function literal deferred where it stands: a test can defer what calls it, and end before its Assert"})
+				" outside a function literal deferred where it stands: a test can defer what calls it, and end before its " + c.assert()})
 			return true
 		})
 	}

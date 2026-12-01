@@ -153,7 +153,7 @@ func Test_kdb7c3q77z_LoadFillsTheProcessWideCache(t *testing.T) {
 	// process shares.
 
 	// Act
-	_, _, _, err := Load(stringsModule, nil, nil, nil)
+	_, _, _, err := Load(stringsModule, nil, nil, nil, "")
 	// Assert
 	if err != nil {
 		t.Fatalf("load: %v", err)
