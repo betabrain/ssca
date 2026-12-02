@@ -1,9 +1,0 @@
-{
-  "id": "fz59d6et",
-  "area": "ssca",
-  "category": "quality",
-  "state": "accepted",
-  "title": "Rules are safe to compose",
-  "description": "A chain offers only the steps its grammar allows next, and deriving one rule from a selection never changes another derived from the same selection.",
-  "criteria": []
-}

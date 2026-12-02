@@ -416,7 +416,7 @@ and compiles `spec/ssca-spec.pdf`. Each criterion has an id, and every test is n
 `Test_<id>_Name` after the one criterion it verifies. The `spec ADR-NNNN` this file cites are the
 spec's decision records. How to work in this repository, from spec to code, is in
 [AGENTS.md](AGENTS.md). The records of the 10kpm repository that ssca was built under, with the
-map from their ids to the spec's, are kept as history in [`docs/10kpm-rtm/`](docs/10kpm-rtm/).
+map from their ids to the spec's, stayed in that private repository and are not part of ssca.
 
 ## Limits
 

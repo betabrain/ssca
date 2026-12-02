@@ -1,9 +1,0 @@
-{
-  "id": "bkwfam3v",
-  "area": "ssca",
-  "category": "quality",
-  "state": "accepted",
-  "title": "Failures are actionable and repeatable",
-  "description": "A failure names where the code breaks the rule, so that a reader can go there from the test output; the same code yields the same failures in the same order.",
-  "criteria": []
-}
