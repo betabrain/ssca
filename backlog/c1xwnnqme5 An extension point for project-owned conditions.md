@@ -1,4 +1,4 @@
-# An extension point for a project's own conditions
+# An extension point for project-owned conditions
 - **State:** open
 - **Tags:** idea
 - **Raised:** 2026-11-15

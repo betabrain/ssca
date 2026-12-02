@@ -1,4 +1,4 @@
-# ssca's go line against an older one of a module that adopts it
+# The go line of ssca against an older one of a module that adopts it
 - **State:** open
 - **Tags:** question
 - **Raised:** 2026-11-19
