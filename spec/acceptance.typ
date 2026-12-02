@@ -563,3 +563,8 @@ Architecture is stated as areas, named selections of packages that nest as a tre
 == #adr("0021") · A Load selects the test shape's markers, Arrange-Act-Assert by default <crit-adr-0021>
 
 #ac("cjwq193e20")[Load fails, naming the options as written and reading nothing, on a Markers whose Convention names none of the constants: Markers(Convention(0)): no convention of markers: name one of the Convention constants; and on more than one Markers option, the same convention twice included: 2 Markers options, and a Load holds its tests to one convention.]
+
+
+== #adr("0022") · ssca is fetched through a public mirror, so every path it tracks fits a module zip <crit-adr-0022>
+
+#ac("wsrtrr6kj9")[Every path in the git index of ssca's repository, those of its fixture modules and of the directories at its root whose name starts with a dot included, is a file path that module.CheckFilePath of golang.org\/x\/mod accepts: valid UTF-8, not empty, with no double slash and no trailing slash; each element between slashes not empty, not dots alone, not ending in a dot, made only of Unicode letters, ASCII digits, the space and !\#\$%&()+,-.=\@\[\]^\_{}\~; and no element whose part before its first dot is a device name Windows reserves (CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9), in any case. The paths are read from the index file of versions 2, 3 and 4, with SHA-1 or SHA-256 hashes, as git wrote them; a split or sparse index is reported as unread.]

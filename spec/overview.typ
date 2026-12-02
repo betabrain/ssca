@@ -57,6 +57,10 @@ the decisions that govern them, whose criteria carry the tests.
   [ssca's own tests apply ssca's rules to ssca, and every condition is proven on fixtures where it
     must fire, since a self-check proves nothing if the checker is broken in the way it checks.],
   [#adr("0017")],
+  [ssca is fetchable as a module \ (constraint)],
+  [The go command builds a module zip of any of its tags, fetched through its public mirror: every
+    path it tracks is a file path a zip accepts.],
+  [#adr("0022")],
 )
 
 The parts of the functional requirement, each a section of the acceptance criteria:
