@@ -11,6 +11,39 @@ Why it exists: the rules of the 10kpm repository, where ssca was built (its `rul
 reviewer remembers is soon broken. ssca turns those rules into tests, and it is held to them
 itself: its own tests apply every rule it offers to its own code.
 
+## Getting it
+
+ssca's module path is `d9s.ch/golang-stack/ssca`, and it stays that. Its canonical repository is
+on d9s.ch (`ssh://git@d9s.ch:5507/golang-stack/ssca.git`, the remote `origin`), which the go
+command cannot fetch from outside. A public mirror, <https://github.com/betabrain/ssca> (the remote
+`github`), carries `main` and every release tag. A module depends on ssca by its own path and
+replaces that by the mirror, at the same version in both lines:
+
+```
+require d9s.ch/golang-stack/ssca v0.0.6
+
+replace d9s.ch/golang-stack/ssca => github.com/betabrain/ssca v0.0.6
+```
+
+Or, with a checkout of ssca beside it, by a replace with a directory, as mina does:
+
+```
+replace d9s.ch/golang-stack/ssca => ../path/to/ssca
+```
+
+ssca's `go.mod` says `go 1.27`, so a module that requires it must say at least that too.
+
+The go command fetches a module as a zip, and refuses a zip that holds a file path
+`module.CheckFilePath` of `golang.org/x/mod` rejects: an apostrophe or a colon in a file name, for
+instance. So every path ssca's repository tracks is one it accepts, and a test holds every tracked
+path to it (spec ADR-0022).
+
+**For maintainers:** push `main` and every tag to both remotes, `origin` first and then `github`
+(`git push origin main --tags`, then `git push github main --tags`), so that the mirror never
+lacks a release `origin` has. The commit protocol in [AGENTS.md](AGENTS.md) says "push"; in this
+repository that means both remotes. It is said here rather than there because that protocol is
+worded alike in other repositories, which have one remote.
+
 ## Using it
 
 A test loads a whole module, selects the units to judge, states conditions and checks them:
